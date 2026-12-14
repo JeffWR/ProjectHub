@@ -19,6 +19,7 @@
 		Copy,
 		Gauge
 	} from 'lucide-svelte';
+	import BranchReviews from '$lib/components/BranchReviews.svelte';
 
 	let data = null;
 	let loading = false;
@@ -497,6 +498,11 @@
 					</label>
 				</div>
 			</section>
+
+			<!-- BRANCHES TO REVIEW (full-width row) -->
+			<section class="card branches-row">
+				<BranchReviews />
+			</section>
 		</div>
 	</div>
 
@@ -852,6 +858,10 @@
 		font-size: 0.8rem;
 	}
 
+	.branches-row {
+		grid-column: 1 / -1;
+		max-height: 380px;
+	}
 	@media (max-width: 1100px) {
 		.grid {
 			grid-template-columns: 1fr 1fr;
