@@ -153,7 +153,7 @@
 	}
 
 	$: connectCmd = newToken
-		? `python3 agent.py hub connect --url ${hq.supabaseUrl} --key ${hq.supabaseAnonKey} --token ${newToken}`
+		? `python3 agent.py hq connect --url ${hq.supabaseUrl} --key ${hq.supabaseAnonKey} --token ${newToken}`
 		: '';
 
 	function copy(text) {
