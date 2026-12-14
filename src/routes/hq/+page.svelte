@@ -499,7 +499,6 @@
 				</div>
 			</section>
 
-			<!-- BRANCHES TO REVIEW (full-width row) -->
 			<section class="card branches-row">
 				<BranchReviews />
 			</section>
