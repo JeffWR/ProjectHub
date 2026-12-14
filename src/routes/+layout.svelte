@@ -1,6 +1,6 @@
 <script>
 	import { page } from '$app/stores';
-	import { Timer, ListTodo, BarChart3, Hexagon, User } from 'lucide-svelte';
+	import { Timer, ListTodo, BarChart3, Hexagon, User, Building2 } from 'lucide-svelte';
 	import Toast from '$lib/components/Toast.svelte';
 	import SettingsModal from '$lib/components/SettingsModal.svelte';
 	import SyncStatus from '$lib/components/SyncStatus.svelte';
@@ -130,6 +130,13 @@
 				>
 					<BarChart3 size={18} /> Stats
 				</a>
+				<a
+					href="/hq"
+					class:active={$page.url.pathname === '/hq'}
+					bind:this={navLinks['/hq']}
+				>
+					<Building2 size={18} /> HQ
+				</a>
 			</div>
 		</div>
 
@@ -175,6 +182,10 @@
 		<a href="/stats" class:active={$page.url.pathname === '/stats'}>
 			<BarChart3 size={22} />
 			<span>Stats</span>
+		</a>
+		<a href="/hq" class:active={$page.url.pathname === '/hq'}>
+			<Building2 size={22} />
+			<span>HQ</span>
 		</a>
 		<button
 			class="bottom-nav-btn"

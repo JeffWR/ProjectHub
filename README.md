@@ -41,6 +41,18 @@ ProjectHub combines task management with time-tracking capabilities, featuring a
 - **Sync Queue**: Failed operations automatically retry when connection restored
 - **Status Indicators**: Clear offline/online status with last sync time
 
+## 🏢 HQ: agent command center
+
+`/hq` is where you run your AI agents like a company: send orders (now or tonight),
+set rules, focus and insights every agent must follow, hire/pause agents, set the token
+budget (% of a Claude 5-hour window), hit the pause switch, and read finishing reports.
+
+Your computer runs [overnight-agent](https://github.com/JeffWR/overnight-agent). Press
+**Connect a computer** on the HQ page and run the line it shows; the computer then checks
+in every 10 minutes, claims due orders and posts reports back. It holds only a device
+token (stored here as a SHA-256 hash) and can call only `hq_agent_pull` and
+`hq_agent_report`. Schema, RLS and those functions: `supabase-hq.sql`.
+
 ## 🔒 Security
 
 ### Authentication
