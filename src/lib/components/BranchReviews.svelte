@@ -128,7 +128,7 @@
 <div class="br-header">
 	<h3><GitBranch size={18} /> Branches to review</h3>
 	<button class="refresh-btn" on:click={fetchBranches} disabled={loading} title="Refresh">
-		<RefreshCw size={14} class={loading ? 'spin' : ''} />
+		<span class="spin-wrap" class:spinning={loading}><RefreshCw size={14} /></span>
 	</button>
 </div>
 
@@ -234,7 +234,10 @@
 		opacity: 0.4;
 		cursor: default;
 	}
-	:global(.spin) {
+	.spin-wrap {
+		display: inline-flex;
+	}
+	.spinning {
 		animation: spin 1s linear infinite;
 	}
 	@keyframes spin {

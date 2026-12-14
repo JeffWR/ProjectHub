@@ -861,6 +861,7 @@
 	.branches-row {
 		grid-column: 1 / -1;
 		max-height: 380px;
+		overflow-y: auto;
 	}
 	@media (max-width: 1100px) {
 		.grid {
