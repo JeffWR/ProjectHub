@@ -43,7 +43,7 @@ create index if not exists hq_orders_project on public.hq_orders (project_id);
 
 -- ── ROW LEVEL SECURITY ───────────────────────────────────────────────────────
 -- Owner-only: same pattern as supabase-hq.sql using hq_is_owner().
--- Running this twice will error on duplicate policy names (same as hq); drop first if re-running.
+-- This script is idempotent and safe to re-run; policies are dropped before creating.
 do $$
 declare t text;
 begin
