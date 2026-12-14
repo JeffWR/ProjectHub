@@ -186,6 +186,12 @@
 		<h2>HQ is for you only</h2>
 		<p>Sign in from the profile button (top right) to command your agents.</p>
 	</div>
+{:else if data?.private}
+	<div class="center-msg">
+		<Shield size={40} />
+		<h2>HQ is private</h2>
+		<p>This command center belongs to the site's owner.</p>
+	</div>
 {:else if !data}
 	<div class="center-msg">
 		{#if loadError}

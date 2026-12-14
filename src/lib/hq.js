@@ -11,6 +11,9 @@ async function q(promise) {
 }
 
 export async function loadAll() {
+	const { data: owner, error: ownerErr } = await supabase.rpc('hq_is_owner');
+	if (ownerErr) throw new Error(ownerErr.message);
+	if (!owner) return { private: true };
 	const [agents, orders, rules, reports, devices, settings] = await Promise.all([
 		q(supabase.from('hq_agents').select('*').order('created_at')),
 		q(supabase.from('hq_orders').select('*').order('created_at', { ascending: false }).limit(60)),

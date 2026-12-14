@@ -196,3 +196,39 @@ revoke all on function public.hq_agent_pull(text, jsonb, boolean) from public;
 revoke all on function public.hq_agent_report(text, uuid, text, text, text, numeric, text) from public;
 grant execute on function public.hq_agent_pull(text, jsonb, boolean) to anon, authenticated;
 grant execute on function public.hq_agent_report(text, uuid, text, text, text, numeric, text) to anon, authenticated;
+
+-- ── PRIVATE TO YOU: only accounts listed in hq_owners can use HQ ──────────────
+-- The site is public and anyone can sign up; without this a stranger would get an
+-- (empty) HQ of their own. With it, HQ tables refuse every account not listed here.
+create table if not exists public.hq_owners (
+	user_id uuid primary key references auth.users on delete cascade,
+	added_at timestamptz not null default now()
+);
+alter table public.hq_owners enable row level security;
+drop policy if exists "hq_owners self" on public.hq_owners;
+create policy "hq_owners self" on public.hq_owners for select to authenticated
+	using ((select auth.uid()) = user_id);
+
+create or replace function public.hq_is_owner()
+returns boolean
+language sql stable security definer set search_path = public as $$
+	select exists (select 1 from public.hq_owners where user_id = auth.uid())
+$$;
+revoke all on function public.hq_is_owner() from public, anon;
+grant execute on function public.hq_is_owner() to authenticated;
+
+do $$
+declare t text;
+begin
+	foreach t in array array['hq_agents', 'hq_orders', 'hq_rules', 'hq_reports', 'hq_settings', 'hq_devices']
+	loop
+		execute format('drop policy if exists "%s owner" on public.%I', t, t);
+		execute format(
+			'create policy "%s owner" on public.%I for all to authenticated '
+			'using ((select auth.uid()) = user_id and (select public.hq_is_owner())) '
+			'with check ((select auth.uid()) = user_id and (select public.hq_is_owner()))', t, t);
+	end loop;
+end $$;
+
+-- Add yourself once (Supabase SQL editor):
+--   insert into public.hq_owners (user_id) select id from auth.users where email = '<your email>';
