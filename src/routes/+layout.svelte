@@ -1,6 +1,6 @@
 <script>
 	import { page } from '$app/stores';
-	import { Timer, ListTodo, BarChart3, Hexagon, User, Building2, CalendarDays } from 'lucide-svelte';
+	import { Timer, ListTodo, BarChart3, Hexagon, User, Building2, CalendarDays, Activity } from 'lucide-svelte';
 	import Toast from '$lib/components/Toast.svelte';
 	import SettingsModal from '$lib/components/SettingsModal.svelte';
 	import SyncStatus from '$lib/components/SyncStatus.svelte';
@@ -131,18 +131,25 @@
 					<BarChart3 size={18} /> Stats
 				</a>
 				<a
-					href="/hq"
-					class:active={$page.url.pathname === '/hq'}
-					bind:this={navLinks['/hq']}
-				>
-					<Building2 size={18} /> HQ
-				</a>
-				<a
 					href="/today"
 					class:active={$page.url.pathname === '/today'}
 					bind:this={navLinks['/today']}
 				>
 					<CalendarDays size={18} /> Today
+				</a>
+				<a
+					href="/training"
+					class:active={$page.url.pathname === '/training'}
+					bind:this={navLinks['/training']}
+				>
+					<Activity size={18} /> Training
+				</a>
+				<a
+					href="/hq"
+					class:active={$page.url.pathname === '/hq'}
+					bind:this={navLinks['/hq']}
+				>
+					<Building2 size={18} /> HQ
 				</a>
 			</div>
 		</div>
@@ -190,13 +197,17 @@
 			<BarChart3 size={22} />
 			<span>Stats</span>
 		</a>
-		<a href="/hq" class:active={$page.url.pathname === '/hq'}>
-			<Building2 size={22} />
-			<span>HQ</span>
-		</a>
 		<a href="/today" class:active={$page.url.pathname === '/today'}>
 			<CalendarDays size={22} />
 			<span>Today</span>
+		</a>
+		<a href="/training" class:active={$page.url.pathname === '/training'}>
+			<Activity size={22} />
+			<span>Training</span>
+		</a>
+		<a href="/hq" class:active={$page.url.pathname === '/hq'}>
+			<Building2 size={22} />
+			<span>HQ</span>
 		</a>
 		<button
 			class="bottom-nav-btn"
