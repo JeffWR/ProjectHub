@@ -453,6 +453,11 @@
 	.training {
 		width: 100%;
 		max-width: 1100px;
+		/* The layout's <main> centers its child and hides overflow, so a page taller
+		   than the window lost its top. Fill the height and scroll inside instead. */
+		height: 100%;
+		overflow-y: auto;
+		box-sizing: border-box;
 		margin: 0 auto;
 		padding: 24px 24px 48px;
 		display: flex;
@@ -776,7 +781,7 @@
 
 	/* ── MOBILE ── */
 	@media (max-width: 768px) {
-		.training { padding: 16px 16px 80px; gap: 16px; }
+		.training { padding: 16px 16px 80px; gap: 16px; height: auto; overflow: visible; }
 		.sport-row { grid-template-columns: 1fr; }
 		.main-grid { grid-template-columns: 1fr; }
 		.sf-grid { grid-template-columns: 1fr 1fr; }
