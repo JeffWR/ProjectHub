@@ -1,6 +1,6 @@
 <script>
 	import { page } from '$app/stores';
-	import { Timer, ListTodo, BarChart3, Hexagon, User, Building2, CalendarDays, Activity, Briefcase } from 'lucide-svelte';
+	import { Timer, ListTodo, BarChart3, Hexagon, User, Building2, CalendarDays, Activity, Briefcase, GitBranch } from 'lucide-svelte';
 	import Toast from '$lib/components/Toast.svelte';
 	import SettingsModal from '$lib/components/SettingsModal.svelte';
 	import SyncStatus from '$lib/components/SyncStatus.svelte';
