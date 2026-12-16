@@ -1,9 +1,10 @@
 <script>
 	import { page } from '$app/stores';
-	import { Timer, ListTodo, BarChart3, Hexagon, User, Building2 } from 'lucide-svelte';
+	import { Timer, ListTodo, BarChart3, Hexagon, User, Building2, Bell } from 'lucide-svelte';
 	import Toast from '$lib/components/Toast.svelte';
 	import SettingsModal from '$lib/components/SettingsModal.svelte';
 	import SyncStatus from '$lib/components/SyncStatus.svelte';
+	import ReminderBell from '$lib/components/ReminderBell.svelte';
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
@@ -137,6 +138,13 @@
 				>
 					<Building2 size={18} /> HQ
 				</a>
+				<a
+					href="/reminders"
+					class:active={$page.url.pathname === '/reminders'}
+					bind:this={navLinks['/reminders']}
+				>
+					<Bell size={18} /> Reminders
+				</a>
 			</div>
 		</div>
 
@@ -145,6 +153,7 @@
 		</div>
 
 		<div class="nav-right">
+			<ReminderBell />
 			<button
 				class="profile-btn"
 				on:click={() => (showSettings = true)}
@@ -186,6 +195,10 @@
 		<a href="/hq" class:active={$page.url.pathname === '/hq'}>
 			<Building2 size={22} />
 			<span>HQ</span>
+		</a>
+		<a href="/reminders" class:active={$page.url.pathname === '/reminders'}>
+			<Bell size={22} />
+			<span>Reminders</span>
 		</a>
 		<button
 			class="bottom-nav-btn"
@@ -326,6 +339,9 @@
 
 	.nav-right {
 		z-index: 10;
+		display: flex;
+		align-items: center;
+		gap: 10px;
 	}
 
 	.profile-btn {
