@@ -165,7 +165,7 @@
 	const SPORT_COLOR = { swim: '#38bdf8', bike: '#f59e0b', run: '#34d399' };
 
 	// ── Recent activities ────────────────────────────────────────────────────
-	$: recent = (data?.activities ?? []).slice(0, 15);
+	$: recent = (data?.activities ?? []).slice(0, 8);
 
 	const SPORT_ICON = { swim: '🏊', bike: '🚴', run: '🏃', strength: '🏋️', other: '⚡' };
 
@@ -261,11 +261,11 @@
 					{/if}
 					{#if planned[sport] > 0}
 						<div class="sc-plan">
-							Plan: {planned[sport]}m
+							Plan: {planned[sport]}m · {Math.round((actual[sport].secs / 60 / planned[sport]) * 100)}% done
 							<div class="progress-bar">
 								<div
 									class="progress-fill"
-									style="width: {Math.min(100, (actual[sport].secs / 60 / planned[sport]) * 100)}%"
+									style="width: {Math.min(100, (actual[sport].secs / 60 / planned[sport]) * 100)}%; background: {SPORT_COLOR[sport]}"
 								></div>
 							</div>
 						</div>
@@ -278,6 +278,7 @@
 		<div class="main-grid">
 
 			<!-- ── 12-WEEK VOLUME CHART ──────────────────────────────────── -->
+			<div class="left-col">
 			<section class="card chart-card">
 				<h3>12-week volume</h3>
 				<div class="chart-scroll">
@@ -362,6 +363,58 @@
 				</div>
 			</section>
 
+				<!-- Recent activities -->
+				<section class="card">
+					<h3>Recent activities</h3>
+
+					<!-- Log a workout by hand -->
+					<form on:submit|preventDefault={submitLog} class="log-form">
+						<input type="date" bind:value={lf.date} class="narrow" aria-label="Date" />
+						<select bind:value={lf.sport} class="narrow" aria-label="Sport">
+							{#each ['swim', 'bike', 'run', 'strength', 'other'] as s}
+								<option value={s}>{s}</option>
+							{/each}
+						</select>
+						<input bind:value={lf.name} placeholder="What did you do?" class="grow" aria-label="Name" />
+						<label class="mini">min<input type="number" min="1" max="900" bind:value={lf.minutes} /></label>
+						<label class="mini">km<input type="number" min="0" step="0.1" bind:value={lf.km} /></label>
+						<label class="mini" title="Effort, 1 easy to 10 all-out">RPE<input type="number" min="1" max="10" bind:value={lf.rpe} /></label>
+						<label class="mini">HR<input type="number" min="40" max="230" bind:value={lf.avg_hr} /></label>
+						<button class="icon-btn primary-icon" type="submit" title="Log workout (≈ TSS {lfTss})">
+							<Plus size={16} />
+						</button>
+					</form>
+					<p class="muted small log-hint">Logs by hand until Strava is connected. Estimated load: TSS {lfTss}.</p>
+
+					{#if recent.length === 0}
+						<p class="muted small">No activities yet. Log one above, or run <code>strava-sync</code> to import from Strava.</p>
+					{:else}
+						<ul class="activity-list">
+							{#each recent as a (a.id)}
+								<li class="act-row">
+									<span class="act-icon">{SPORT_ICON[a.sport] ?? '⚡'}</span>
+									<div class="act-main">
+										<span class="act-name">{a.name || a.sport}</span>
+										<span class="act-meta muted">
+											{fmtDate(a.start)} ·
+											{tr.fmtDuration(a.moving_time_s)}
+											{#if a.distance_m > 0} · {tr.fmtDist(a.distance_m)}{/if}
+											{#if a.avg_hr} · {Math.round(a.avg_hr)} bpm{/if}
+											{#if a.tss_est} · TSS {Math.round(a.tss_est)}{/if}
+										</span>
+									</div>
+									{#if !a.strava_id}
+										<button class="del-btn" on:click={() => act(() => tr.deleteActivity(a.id), 'Removed')} title="Delete">
+											<Trash2 size={14} />
+										</button>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</section>
+			</div><!-- .left-col -->
+
 			<!-- ── PLAN + ACTIVITIES ─────────────────────────────────────── -->
 			<div class="right-col">
 
@@ -430,57 +483,6 @@
 					{/if}
 				</section>
 
-				<!-- Recent activities -->
-				<section class="card">
-					<h3>Recent activities</h3>
-
-					<!-- Log a workout by hand -->
-					<form on:submit|preventDefault={submitLog} class="log-form">
-						<input type="date" bind:value={lf.date} class="narrow" aria-label="Date" />
-						<select bind:value={lf.sport} class="narrow" aria-label="Sport">
-							{#each ['swim', 'bike', 'run', 'strength', 'other'] as s}
-								<option value={s}>{s}</option>
-							{/each}
-						</select>
-						<input bind:value={lf.name} placeholder="What did you do?" class="grow" aria-label="Name" />
-						<label class="mini">min<input type="number" min="1" max="900" bind:value={lf.minutes} /></label>
-						<label class="mini">km<input type="number" min="0" step="0.1" bind:value={lf.km} /></label>
-						<label class="mini" title="Effort, 1 easy to 10 all-out">RPE<input type="number" min="1" max="10" bind:value={lf.rpe} /></label>
-						<label class="mini">HR<input type="number" min="40" max="230" bind:value={lf.avg_hr} /></label>
-						<button class="icon-btn primary-icon" type="submit" title="Log workout (≈ TSS {lfTss})">
-							<Plus size={16} />
-						</button>
-					</form>
-					<p class="muted small log-hint">Logs by hand until Strava is connected. Estimated load: TSS {lfTss}.</p>
-
-					{#if recent.length === 0}
-						<p class="muted small">No activities yet. Log one above, or run <code>strava-sync</code> to import from Strava.</p>
-					{:else}
-						<ul class="activity-list">
-							{#each recent as a (a.id)}
-								<li class="act-row">
-									<span class="act-icon">{SPORT_ICON[a.sport] ?? '⚡'}</span>
-									<div class="act-main">
-										<span class="act-name">{a.name || a.sport}</span>
-										<span class="act-meta muted">
-											{fmtDate(a.start)} ·
-											{tr.fmtDuration(a.moving_time_s)}
-											{#if a.distance_m > 0} · {tr.fmtDist(a.distance_m)}{/if}
-											{#if a.avg_hr} · {Math.round(a.avg_hr)} bpm{/if}
-											{#if a.tss_est} · TSS {Math.round(a.tss_est)}{/if}
-										</span>
-									</div>
-									{#if !a.strava_id}
-										<button class="del-btn" on:click={() => act(() => tr.deleteActivity(a.id), 'Removed')} title="Delete">
-											<Trash2 size={14} />
-										</button>
-									{/if}
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				</section>
-
 			</div><!-- .right-col -->
 		</div><!-- .main-grid -->
 	</div><!-- .training -->
@@ -541,7 +543,7 @@
 		font-size: 0.75rem;
 		opacity: 0.8;
 	}
-	.log-form .mini input { width: 56px; }
+	.log-form .mini input { width: 72px; padding: 8px; }
 	.log-hint { margin: 6px 0 12px; }
 
 	/* ── CARDS ── */
@@ -630,6 +632,12 @@
 	}
 
 	/* ── MAIN GRID ── */
+	.left-col {
+		display: flex;
+		flex-direction: column;
+		gap: 20px;
+		min-width: 0;
+	}
 	.main-grid {
 		display: grid;
 		grid-template-columns: 1fr 380px;
