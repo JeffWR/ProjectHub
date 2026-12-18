@@ -1,6 +1,29 @@
 <script>
 	import { page } from '$app/stores';
-	import { Timer, ListTodo, BarChart3, Hexagon, User, Building2, Activity } from 'lucide-svelte';
+	import {
+		Timer,
+		ListTodo,
+		BarChart3,
+		Hexagon,
+		User,
+		Building2,
+		Activity,
+		CalendarDays,
+		Clapperboard,
+		BookOpen
+	} from 'lucide-svelte';
+
+	// One list for both navs, so a new page is one line here.
+	const NAV = [
+		{ href: '/today', label: 'Today', icon: CalendarDays },
+		{ href: '/tasks', label: 'Tasks', icon: ListTodo },
+		{ href: '/timer', label: 'Timer', icon: Timer },
+		{ href: '/stats', label: 'Stats', icon: BarChart3 },
+		{ href: '/training', label: 'Training', icon: Activity },
+		{ href: '/study', label: 'Study', icon: BookOpen },
+		{ href: '/content', label: 'Content', icon: Clapperboard },
+		{ href: '/hq', label: 'HQ', icon: Building2 }
+	];
 	import Toast from '$lib/components/Toast.svelte';
 	import SettingsModal from '$lib/components/SettingsModal.svelte';
 	import SyncStatus from '$lib/components/SyncStatus.svelte';
@@ -109,41 +132,16 @@
 		<div class="nav-center">
 			<div class="nav-links-wrapper">
 				{#if indicatorStyle}<div class="nav-indicator" style={indicatorStyle}></div>{/if}
-				<a
-					href="/tasks"
-					class:active={$page.url.pathname === '/tasks'}
-					bind:this={navLinks['/tasks']}
-				>
-					<ListTodo size={18} /> Tasks
-				</a>
-				<a
-					href="/timer"
-					class:active={$page.url.pathname === '/timer'}
-					bind:this={navLinks['/timer']}
-				>
-					<Timer size={18} /> Timer
-				</a>
-				<a
-					href="/stats"
-					class:active={$page.url.pathname === '/stats'}
-					bind:this={navLinks['/stats']}
-				>
-					<BarChart3 size={18} /> Stats
-				</a>
-				<a
-					href="/hq"
-					class:active={$page.url.pathname === '/hq'}
-					bind:this={navLinks['/hq']}
-				>
-					<Building2 size={18} /> HQ
-				</a>
-				<a
-					href="/training"
-					class:active={$page.url.pathname === '/training'}
-					bind:this={navLinks['/training']}
-				>
-					<Activity size={18} /> Training
-				</a>
+				{#each NAV as n (n.href)}
+					<a
+						href={n.href}
+						class:active={$page.url.pathname === n.href}
+						bind:this={navLinks[n.href]}
+						title={n.label}
+					>
+						<svelte:component this={n.icon} size={18} /> <span class="label">{n.label}</span>
+					</a>
+				{/each}
 			</div>
 		</div>
 
@@ -178,26 +176,12 @@
 
 	<!-- Mobile bottom nav -->
 	<nav class="bottom-nav">
-		<a href="/tasks" class:active={$page.url.pathname === '/tasks'}>
-			<ListTodo size={22} />
-			<span>Tasks</span>
-		</a>
-		<a href="/timer" class:active={$page.url.pathname === '/timer'}>
-			<Timer size={22} />
-			<span>Timer</span>
-		</a>
-		<a href="/stats" class:active={$page.url.pathname === '/stats'}>
-			<BarChart3 size={22} />
-			<span>Stats</span>
-		</a>
-		<a href="/hq" class:active={$page.url.pathname === '/hq'}>
-			<Building2 size={22} />
-			<span>HQ</span>
-		</a>
-		<a href="/training" class:active={$page.url.pathname === '/training'}>
-			<Activity size={22} />
-			<span>Training</span>
-		</a>
+		{#each NAV as n (n.href)}
+			<a href={n.href} class:active={$page.url.pathname === n.href}>
+				<svelte:component this={n.icon} size={22} />
+				<span>{n.label}</span>
+			</a>
+		{/each}
 		<button
 			class="bottom-nav-btn"
 			on:click={() => (showSettings = true)}
@@ -308,7 +292,7 @@
 	a {
 		color: var(--text-secondary);
 		text-decoration: none;
-		padding: 10px 24px;
+		padding: 10px 16px;
 		border-radius: 40px;
 		display: flex;
 		align-items: center;
@@ -327,6 +311,16 @@
 	a.active {
 		color: var(--color-primary);
 		font-weight: 600;
+	}
+
+	/* eight pages: drop the labels before the links run into the sync pill */
+	@media (max-width: 1640px) and (min-width: 769px) {
+		.nav-links-wrapper .label {
+			display: none;
+		}
+		.nav-links-wrapper a {
+			padding: 10px 14px;
+		}
 	}
 
 	.nav-sync {
@@ -425,11 +419,13 @@
 			-webkit-backdrop-filter: blur(20px);
 			z-index: 100;
 			padding-bottom: env(safe-area-inset-bottom);
+			overflow-x: auto;
+			scrollbar-width: none;
 		}
 
 		.bottom-nav a,
 		.bottom-nav-btn {
-			flex: 1;
+			flex: 1 0 60px; /* 9 items: the bar scrolls sideways on narrow phones */
 			display: flex;
 			flex-direction: column;
 			align-items: center;
