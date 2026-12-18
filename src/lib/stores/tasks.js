@@ -54,7 +54,8 @@ const processQueue = async () => {
 
     syncStatus.set('syncing');
     const currentUser = get(user);
-    if (!currentUser) {
+    if (!currentUser || cacheOwner() !== currentUser.id) {
+        // queued changes belong to whoever owns this cache; loadTasks() sorts that out
         syncStatus.set('idle');
         return;
     }
@@ -124,6 +125,72 @@ if (browser) {
     tasks.subscribe(value => localStorage.setItem('tasks', JSON.stringify(value)));
 }
 
+// --- 2b. WHOSE DATA IS IN THIS BROWSER? ---
+// localStorage is shared by everyone who uses this browser, so we record which
+// account the cached tasks belong to. When someone else signs in, the old cache is
+// dropped instead of being shown (or synced) under the new account. Tasks made while
+// signed out ("guest") are moved into the account that signs in next.
+const OWNER_KEY = 'ph_cache_owner';
+const GUEST = 'guest';
+const cacheOwner = () => (browser ? localStorage.getItem(OWNER_KEY) : null);
+const setCacheOwner = (id) => browser && localStorage.setItem(OWNER_KEY, id);
+
+const clearLocalTasks = () => {
+    tasks.set([]);
+    if (browser) localStorage.removeItem('syncQueue');
+};
+
+async function importGuestTasks(currentUser, local) {
+    const rows = local.map((t, i) => ({
+        id: t.id,
+        user_id: currentUser.id,
+        title: t.title,
+        description: t.description ?? '',
+        priority: t.priority ?? 'Medium',
+        est_time: t.estTime ?? 25,
+        time_spent: t.timeSpent ?? 0,
+        status: t.status ?? 'todo',
+        completed_at: t.completedAt ?? null,
+        position: t.position ?? i
+    }));
+    // ignoreDuplicates: a task id that already exists (in any account) is skipped
+    const { error } = await supabase.from('tasks').upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
+    if (error) {
+        console.error('Could not move guest tasks into the account:', error);
+        return;
+    }
+    addToast(`Saved ${rows.length} task${rows.length === 1 ? '' : 's'} from this browser to your account`, 'success');
+}
+
+// Called before every cloud load. Returns once the cache is safe to merge with.
+// loadTasks() can fire several times at sign-in, so concurrent calls share one run.
+let claiming = null;
+export function claimLocalCache(currentUser) {
+    if (!browser || cacheOwner() === currentUser.id) return claiming ?? Promise.resolve();
+    const owner = cacheOwner();
+    setCacheOwner(currentUser.id); // claim first so a second call can't import twice
+    claiming = (async () => {
+        if (owner === GUEST) {
+            const local = get(tasks);
+            localStorage.removeItem('syncQueue');
+            if (local.length) await importGuestTasks(currentUser, local);
+        } else if (owner) {
+            clearLocalTasks(); // another account's cache: never show or sync it
+        }
+        // owner == null: cache from before this check existed; keep the old behaviour
+    })().finally(() => (claiming = null));
+    return claiming;
+}
+
+if (browser) {
+    supabase.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_OUT') {
+            clearLocalTasks();
+            setCacheOwner(GUEST);
+        }
+    });
+}
+
 // --- 3. CLOUD SYNC FUNCTIONS (NEW) ---
 
 // LOAD: Pulls from Supabase when app starts
@@ -133,6 +200,7 @@ export const loadTasks = async () => {
 
     try {
         syncStatus.set('syncing');
+        await claimLocalCache(currentUser);
 
         const { data, error } = await supabase
             .from('tasks')
@@ -181,6 +249,7 @@ export const addTask = async (formData) => {
     // 1. Create Local Model (Optimistic UI)
     const newTask = createTaskModel(formData);
     const currentUser = get(user);
+    if (!currentUser && !cacheOwner()) setCacheOwner(GUEST);
 
     // Update Store Immediately - add at top (position 0)
     tasks.update(all => {

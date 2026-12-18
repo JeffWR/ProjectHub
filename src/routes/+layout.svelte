@@ -7,13 +7,16 @@
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import { user } from '$lib/stores/auth';
+	import { user, hqMember } from '$lib/stores/auth';
 	import { loadTasks } from '$lib/stores/tasks';
 	import { settings } from '$lib/stores/settings';
 	import { themes } from '$lib/themes';
 	import { addToast } from '$lib/stores/toast';
 
 	let showSettings = false;
+	let guestBannerClosed = browser && sessionStorage.getItem('ph_guest_banner') === 'closed';
+	// Re-run the nav indicator when the HQ tab appears or disappears
+	$: ($hqMember, browser && setTimeout(recalcIndicator, 0));
 
 	// Prevent hydration flash for user icon
 	let hydrated = false;
@@ -130,13 +133,11 @@
 				>
 					<BarChart3 size={18} /> Stats
 				</a>
-				<a
-					href="/hq"
-					class:active={$page.url.pathname === '/hq'}
-					bind:this={navLinks['/hq']}
-				>
-					<Building2 size={18} /> HQ
-				</a>
+				{#if $hqMember}
+					<a href="/hq" class:active={$page.url.pathname === '/hq'} bind:this={navLinks['/hq']}>
+						<Building2 size={18} /> HQ
+					</a>
+				{/if}
 			</div>
 		</div>
 
@@ -165,6 +166,23 @@
 		</div>
 	</nav>
 
+	{#if hydrated && !$user && !guestBannerClosed}
+		<div class="guest-banner" role="status">
+			<span>Your tasks are only saved in this browser.</span>
+			<button class="guest-cta" on:click={() => (showSettings = true)}>
+				Create a free account
+			</button>
+			<button
+				class="guest-close"
+				aria-label="Dismiss"
+				on:click={() => {
+					guestBannerClosed = true;
+					sessionStorage.setItem('ph_guest_banner', 'closed');
+				}}>×</button
+			>
+		</div>
+	{/if}
+
 	<main>
 		<slot />
 	</main>
@@ -183,10 +201,12 @@
 			<BarChart3 size={22} />
 			<span>Stats</span>
 		</a>
-		<a href="/hq" class:active={$page.url.pathname === '/hq'}>
-			<Building2 size={22} />
-			<span>HQ</span>
-		</a>
+		{#if $hqMember}
+			<a href="/hq" class:active={$page.url.pathname === '/hq'}>
+				<Building2 size={22} />
+				<span>HQ</span>
+			</a>
+		{/if}
 		<button
 			class="bottom-nav-btn"
 			on:click={() => (showSettings = true)}
@@ -460,5 +480,37 @@
 			font-weight: 700;
 			font-size: 0.75rem;
 		}
+	}
+
+	/* Signed-out nudge: shown until the visitor makes an account or dismisses it */
+	.guest-banner {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 12px;
+		flex-wrap: wrap;
+		margin: 0 auto;
+		padding: 8px 16px;
+		font-size: 0.9rem;
+		color: var(--text-muted);
+		background: var(--surface);
+		border-bottom: 1px solid var(--border-strong);
+	}
+	.guest-cta {
+		background: var(--color-primary);
+		color: white;
+		border: none;
+		border-radius: 999px;
+		padding: 6px 14px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.guest-close {
+		background: transparent;
+		border: none;
+		color: var(--text-faint);
+		font-size: 1.2rem;
+		cursor: pointer;
+		line-height: 1;
 	}
 </style>
