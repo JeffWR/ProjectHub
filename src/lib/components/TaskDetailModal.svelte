@@ -352,16 +352,15 @@
 	}
 
 	.btn-save {
-		background: white;
-		color: var(--color-primary);
+		background: var(--color-primary);
+		color: var(--on-primary);
 		border: none;
-		padding: 0 40px;
-		height: 50px;
-		border-radius: 16px;
-		font-weight: 800;
-		font-size: 1rem;
+		padding: 0 28px;
+		height: 46px;
+		border-radius: 999px;
+		font-weight: 600;
+		font-size: 0.95rem;
 		cursor: pointer;
-		box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
 		transition: transform 0.1s;
 	}
 	.btn-save:hover {
