@@ -268,6 +268,27 @@
 				<!-- Training -->
 				<section class="card">
 					<h3><Dumbbell size={16} /> Training Today</h3>
+					{#each data.plan ?? [] as p (p.id)}
+						<div class="plan-row" class:done={p.done}>
+							<button
+								class="plan-check"
+								title={p.done ? 'Mark not done' : 'Mark done'}
+								on:click={async () => {
+									try {
+										await td.setPlanDone(p.id, !p.done);
+										p.done = !p.done;
+										data = data;
+									} catch (e) {
+										addToast(e.message, 'error');
+									}
+								}}>{p.done ? '✓' : ''}</button
+							>
+							<div class="plan-body">
+								<strong>{p.title || p.sport}</strong>
+								<span class="muted small">{p.sport} · {p.target_minutes} min · from your plan</span>
+							</div>
+						</div>
+					{/each}
 					{#if trainingEvents.length}
 						{#each trainingEvents as ev}
 							<div class="training-ev" style="border-left-color: {KIND_BORDER.training}">
@@ -277,7 +298,11 @@
 							</div>
 						{/each}
 					{:else}
-						<p class="muted small">No training block scheduled — add one in the timeline.</p>
+						{#if !(data.plan ?? []).length}
+							<p class="muted small">
+								Nothing planned today. Add sessions on <a href="/training">Training</a> or a block in the timeline.
+							</p>
+						{/if}
 					{/if}
 				</section>
 
@@ -960,5 +985,35 @@
 		.timeline-card {
 			height: 500px;
 		}
+	}
+	.plan-row {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 8px 10px;
+		margin-bottom: 8px;
+		border-radius: 10px;
+		background: var(--input-bg);
+		border: 1px solid var(--border);
+	}
+	.plan-row.done .plan-body {
+		opacity: 0.55;
+	}
+	.plan-check {
+		width: 22px;
+		height: 22px;
+		flex: 0 0 22px;
+		border-radius: 50%;
+		border: 2px solid var(--border-strong);
+		background: none;
+		color: var(--text-primary);
+		font-size: 12px;
+		line-height: 1;
+		cursor: pointer;
+		padding: 0;
+	}
+	.plan-body {
+		display: flex;
+		flex-direction: column;
 	}
 </style>

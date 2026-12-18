@@ -57,11 +57,27 @@ export async function loadToday() {
 
 	return {
 		brief,
+		plan: await loadPlanToday(),
 		events: events ?? [],
 		activeOrders: activeOrders ?? [],
 		focusRules: focusRules ?? []
 	};
 }
+
+// Today's sessions from the Training plan (supabase-training.sql). Empty if Training isn't set up.
+async function loadPlanToday() {
+	const n = new Date();
+	const day = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+	const { data, error } = await supabase
+		.from('training_plan')
+		.select('id,sport,title,target_minutes,done')
+		.eq('date', day)
+		.order('created_at');
+	return error ? [] : (data ?? []);
+}
+
+export const setPlanDone = (id, done) =>
+	q(supabase.from('training_plan').update({ done }).eq('id', id).select().single());
 
 export const addEvent = (ev) => q(supabase.from('hq_events').insert(ev).select().single());
 export const updateEvent = (id, patch) =>

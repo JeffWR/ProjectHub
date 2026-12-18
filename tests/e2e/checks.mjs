@@ -63,6 +63,14 @@ export const checks = {
 		ok(e && e.title === 'Bike trainer', 'block saved');
 		ok(e && new Date(e.start).getHours() === 20 && dayOf(e.start) === dayOf(evening.toISOString()), 'at 8:30 PM, a block lands on today, not tomorrow');
 	},
+	'today-plan': async ({ page, go, ok, w, settle }) => {
+		await go('/today');
+		const row = page.locator('.plan-row').first();
+		ok(await row.count() === 1, "today's Training-plan session shows on Today");
+		await row.locator('.plan-check').click();
+		await settle();
+		ok(w('training_plan', 'PATCH')[0]?.body.done === true, 'ticking it marks the plan session done');
+	},
 	'content': async ({ page, go, ok, w, settle, tables }) => {
 		await go('/content');
 		await page.getByRole('button', { name: /New item/ }).click(); await settle();
