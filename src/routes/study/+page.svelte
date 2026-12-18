@@ -897,7 +897,7 @@
 		.study { padding: 16px 16px 80px; }
 
 		.grid {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 			overflow-y: visible;
 			height: auto;
 		}
@@ -905,6 +905,12 @@
 		.col-left, .col-right {
 			overflow-y: visible;
 			height: auto;
+			min-width: 0;
 		}
+
+		/* phone: deadline rows wrap instead of running off the right edge */
+		.deadline-item { flex-wrap: wrap; }
+		.dl-main { flex-wrap: wrap; min-width: 0; }
+		.dl-meta { margin-left: auto; }
 	}
 </style>
