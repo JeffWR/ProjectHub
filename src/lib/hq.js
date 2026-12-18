@@ -148,6 +148,11 @@ export async function loadPitches() {
 // Keep also queues a follow-up order, so the agent gets the branch merge-ready tonight.
 export async function decidePitch(p, decision, note = '', nightAt = '23:30') {
 	let order_id = p.order_id ?? null;
+	// Undo / change of mind: call off the merge-prep order if no computer has picked it up yet.
+	if (decision !== 'keep' && order_id) {
+		await supabase.from('hq_orders').update({ status: 'cancelled' }).eq('id', order_id).eq('status', 'queued');
+		order_id = null;
+	}
 	if (decision === 'keep' && !order_id) {
 		const o = await addOrder({
 			title: `Get "${p.title}" ready to merge`,
