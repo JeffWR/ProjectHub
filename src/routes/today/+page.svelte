@@ -67,8 +67,8 @@
 	const TL_START = 6; // 6 am
 	const TL_END = 23; // 11 pm
 	const TL_MINS = (TL_END - TL_START) * 60; // 1020
-	const TL_PX_PER_MIN = 2.5; // 1 pixel per 24s → 40px/hr
-	const TL_HEIGHT = TL_MINS * TL_PX_PER_MIN; // 2550px total
+	const TL_PX_PER_MIN = 1; // 60px per hour: a full morning fits on a laptop screen
+	const TL_HEIGHT = TL_MINS * TL_PX_PER_MIN; // 1020px total
 
 	function evTop(ev) {
 		const d = new Date(ev.start);
@@ -87,6 +87,13 @@
 	}
 
 	let nowY = nowTop();
+	let tlScroll;
+	let scrolledToNow = false;
+	// Open the schedule at "an hour ago" instead of 6 AM.
+	$: if (tlScroll && data && !scrolledToNow) {
+		scrolledToNow = true;
+		tlScroll.scrollTop = Math.max(0, (nowY >= 0 ? nowY : 0) - 60 * TL_PX_PER_MIN);
+	}
 	onMount(() => {
 		const t = setInterval(() => (nowY = nowTop()), 60000);
 		return () => clearInterval(t);
@@ -310,7 +317,7 @@
 						<button class="ghost-sm" on:click={openNew}><Plus size={14} /> Add block</button>
 					</div>
 
-					<div class="tl-scroll">
+					<div class="tl-scroll" bind:this={tlScroll}>
 						<div class="tl-body" style="height: {TL_HEIGHT}px">
 							<!-- Hour labels + grid lines -->
 							{#each Array(TL_END - TL_START) as _, i}
