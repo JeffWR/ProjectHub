@@ -162,7 +162,7 @@
 		flex-direction: column;
 		gap: 20px;
 		color: var(--text-primary);
-		font-family: sans-serif;
+		font-family: inherit;
 	}
 	/* Hide scrollbar on the modal itself */
 	.modal-glass::-webkit-scrollbar {
