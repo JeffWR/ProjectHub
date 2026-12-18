@@ -129,3 +129,50 @@ export function ago(ts) {
 
 export const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 export const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+// ── pitch desk (supabase-hq-pitches.sql) ──
+// Returns null when the table isn't there yet, so HQ still works without it.
+export async function loadPitches() {
+	const { data, error } = await supabase
+		.from('hq_pitches')
+		.select('*')
+		.order('created_at', { ascending: false })
+		.limit(60);
+	if (error) {
+		if (/hq_pitches|does not exist|schema cache/i.test(error.message)) return null;
+		throw new Error(error.message);
+	}
+	return data;
+}
+
+// Keep also queues a follow-up order, so the agent gets the branch merge-ready tonight.
+export async function decidePitch(p, decision, note = '', nightAt = '23:30') {
+	let order_id = p.order_id ?? null;
+	if (decision === 'keep' && !order_id) {
+		const o = await addOrder({
+			title: `Get "${p.title}" ready to merge`,
+			instructions:
+				`You pitched ${p.repo} ${p.branch}${p.pr_number ? ` (PR #${p.pr_number})` : ''} and I kept it.` +
+				` Update it onto the latest main, fix conflicts and anything the review notes say, run the build,` +
+				` and mark the PR ready for review. Do not merge.${note ? `\nMy notes: ${note}` : ''}`,
+			skill: 'code',
+			priority: 2,
+			run_after: nextNight(nightAt).toISOString()
+		});
+		order_id = o.id;
+	}
+	return q(
+		supabase
+			.from('hq_pitches')
+			.update({
+				decision,
+				note,
+				order_id,
+				decided_at: decision === 'pending' ? null : new Date().toISOString(),
+				acted_at: null
+			})
+			.eq('id', p.id)
+			.select()
+			.single()
+	);
+}
