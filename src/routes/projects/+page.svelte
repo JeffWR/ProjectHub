@@ -17,8 +17,12 @@
 		Edit2,
 		Save,
 		GitBranch,
+		GitCommitHorizontal,
+		GitPullRequest,
+		AlertCircle,
 		Clock
 	} from 'lucide-svelte';
+	import { fetchRepoActivity } from '$lib/github';
 
 	let data = null;
 	let loading = false;
@@ -186,6 +190,33 @@
 	$: sortedProjects = [...filteredProjects].sort(
 		(a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
 	);
+
+	// ── GitHub activity ──
+	let ghData = null;
+	let ghLoading = false;
+	let ghLoadedId = null;
+
+	$: if (selectedProject && selectedProject.id !== ghLoadedId) {
+		ghLoadedId = selectedProject.id;
+		if (selectedProject.repo_url) {
+			loadGithub(selectedProject.repo_url);
+		} else {
+			ghData = null;
+			ghLoading = false;
+		}
+	}
+	$: if (!selectedProject) {
+		ghData = null;
+		ghLoading = false;
+		ghLoadedId = null;
+	}
+
+	async function loadGithub(url) {
+		ghLoading = true;
+		ghData = null;
+		ghData = await fetchRepoActivity(url);
+		ghLoading = false;
+	}
 </script>
 
 {#if !$user}
@@ -332,6 +363,69 @@
 								</a>
 							{/if}
 						</div>
+
+						<!-- GITHUB ACTIVITY -->
+						{#if selectedProject.repo_url}
+							<div class="gh-section">
+								<h4 class="section-label"><GitBranch size={12} /> GitHub Activity</h4>
+
+								{#if ghLoading}
+									<p class="muted small">Loading activity…</p>
+								{:else if ghData?.rateLimited}
+									<div class="gh-notice">
+										<AlertCircle size={13} />
+										GitHub API rate limited — cached results shown when available.
+									</div>
+								{:else if ghData?.error}
+									<div class="gh-notice">
+										<AlertCircle size={13} />
+										{ghData.error}
+									</div>
+								{:else if ghData}
+									{#if ghData.commits.length}
+										<div class="gh-block">
+											<div class="gh-sublabel"><GitCommitHorizontal size={11} /> Recent commits</div>
+											{#each ghData.commits as c (c.sha)}
+												<div class="gh-row">
+													<a class="sha" href={c.url} target="_blank" rel="noopener noreferrer">{c.sha}</a>
+													<span class="gh-msg">{c.message}</span>
+													<span class="gh-when">{ago(c.date)}</span>
+												</div>
+											{/each}
+										</div>
+									{/if}
+
+									{#if ghData.prs.length}
+										<div class="gh-block">
+											<div class="gh-sublabel"><GitPullRequest size={11} /> Open PRs ({ghData.prs.length})</div>
+											{#each ghData.prs as p (p.number)}
+												<div class="gh-row">
+													<span class="sha">#{p.number}</span>
+													<a class="gh-msg" href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a>
+													<span class="gh-when">{p.author}</span>
+												</div>
+											{/each}
+										</div>
+									{/if}
+
+									{#if ghData.overnightBranches.length}
+										<div class="gh-block">
+											<div class="gh-sublabel"><GitBranch size={11} /> overnight/* branches ({ghData.overnightBranches.length})</div>
+											{#each ghData.overnightBranches as b (b.name)}
+												<div class="gh-row">
+													<a class="gh-branch" href={b.url} target="_blank" rel="noopener noreferrer">{b.name}</a>
+													<span class="sha">{b.sha}</span>
+												</div>
+											{/each}
+										</div>
+									{/if}
+
+									{#if !ghData.commits.length && !ghData.prs.length && !ghData.overnightBranches.length}
+										<p class="muted small">No recent activity found.</p>
+									{/if}
+								{/if}
+							</div>
+						{/if}
 
 						<h4 class="section-label">HQ Orders ({projectOrders.length})</h4>
 						{#if projectOrders.length === 0}
@@ -945,6 +1039,86 @@
 	}
 	.ml-auto {
 		margin-left: auto;
+	}
+
+	/* ── GITHUB ACTIVITY ── */
+	.gh-section {
+		border-top: 1px solid var(--border);
+		padding-top: 4px;
+	}
+	.gh-block {
+		margin-bottom: 10px;
+	}
+	.gh-sublabel {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		font-size: 0.72rem;
+		color: var(--text-muted);
+		margin-bottom: 4px;
+	}
+	.gh-row {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		padding: 4px 0;
+		border-bottom: 1px solid var(--border);
+		overflow: hidden;
+	}
+	.gh-row:last-child {
+		border-bottom: none;
+	}
+	.sha {
+		font-family: 'Courier New', monospace;
+		font-size: 0.7rem;
+		color: var(--text-muted);
+		background: var(--input-bg);
+		padding: 1px 5px;
+		border-radius: 4px;
+		flex-shrink: 0;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	.sha:hover {
+		color: var(--text-primary);
+	}
+	.gh-msg {
+		flex: 1;
+		font-size: 0.8rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--text-secondary);
+		text-decoration: none;
+	}
+	.gh-msg:hover {
+		color: var(--text-primary);
+	}
+	.gh-when {
+		font-size: 0.72rem;
+		color: var(--text-muted);
+		flex-shrink: 0;
+	}
+	.gh-branch {
+		flex: 1;
+		font-size: 0.78rem;
+		font-family: 'Courier New', monospace;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--text-secondary);
+		text-decoration: none;
+	}
+	.gh-branch:hover {
+		color: var(--text-primary);
+	}
+	.gh-notice {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 0.8rem;
+		color: var(--text-muted);
+		padding: 6px 0;
 	}
 
 	/* ── SHARED BUTTONS ── */
