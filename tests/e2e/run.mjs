@@ -8,8 +8,6 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { mockSupabase, MOCK_URL } from './mock.mjs';
-import { checks } from './checks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'tests/e2e/out');
@@ -19,7 +17,10 @@ const arg = (k, d) => {
 };
 const only = arg('--only', '')?.split(',').filter(Boolean);
 const tz = arg('--tz', 'America/Los_Angeles');
-process.env.TZ = tz; // checks compare dates in the same zone as the browser
+process.env.TZ = tz; // fixtures and checks use the same zone as the browser
+// Imported after TZ is set: the sample data is built from local times.
+const { mockSupabase, MOCK_URL } = await import('./mock.mjs');
+const { checks } = await import('./checks.mjs');
 const shots = !process.argv.includes('--no-shots');
 const PORT = 5199;
 const PAGES = ['/today', '/tasks', '/timer', '/stats', '/training', '/study', '/content', '/hq'];
