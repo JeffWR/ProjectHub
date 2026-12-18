@@ -65,11 +65,16 @@ create index if not exists training_plan_user_date
     on public.training_plan (user_id, date);
 
 -- ── ROW LEVEL SECURITY: each signed-in user sees only their own rows ─────────
+-- strava_tokens: RLS on and NO policies, so only the edge function (service role)
+-- can read or write tokens. The browser never sees them.
+alter table public.strava_tokens enable row level security;
+drop policy if exists "strava_tokens owner" on public.strava_tokens;
+
 do $$
 declare t text;
 begin
     foreach t in array array[
-        'training_activities', 'training_plan', 'training_settings', 'strava_tokens'
+        'training_activities', 'training_plan', 'training_settings'
     ]
     loop
         execute format('alter table public.%I enable row level security', t);

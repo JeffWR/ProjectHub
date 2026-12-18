@@ -29,8 +29,8 @@ export async function loadAll() {
 			supabase
 				.from('training_plan')
 				.select('*')
-				.gte('date', ws.toISOString().slice(0, 10))
-				.lt('date', we.toISOString().slice(0, 10))
+				.gte('date', localDate(ws))
+				.lt('date', localDate(we))
 				.order('date')
 		)
 	]);
@@ -40,6 +40,49 @@ export async function loadAll() {
 		activities: activities ?? [],
 		plan: plan ?? []
 	};
+}
+
+/** "YYYY-MM-DD" in the browser's time zone (toISOString would give UTC,
+ *  which is already tomorrow on a California evening). */
+export function localDate(d = new Date()) {
+	const p = (n) => String(n).padStart(2, '0');
+	return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** A plan row's date column ("YYYY-MM-DD") as a local Date. */
+export function parseDay(s) {
+	return new Date(s + 'T00:00:00');
+}
+
+/** Rough TSS from duration and effort (RPE 1-10), for workouts logged by hand.
+ *  TSS = hours x IF^2 x 100, with RPE 5 ~ IF 0.75 (endurance) and RPE 10 ~ IF 1.0. */
+export function estimateTss(minutes, rpe) {
+	const intensity = 0.5 + Math.min(10, Math.max(1, rpe)) * 0.05;
+	return Math.round((minutes / 60) * intensity * intensity * 100);
+}
+
+/** Log a workout by hand (no Strava needed). */
+export async function logActivity({ date, sport, name, minutes, km, rpe, avg_hr }) {
+	const start = new Date(`${date}T07:00:00`);
+	return q(
+		supabase
+			.from('training_activities')
+			.insert({
+				sport,
+				name: name || sport,
+				start: start.toISOString(),
+				moving_time_s: Math.round(minutes * 60),
+				distance_m: Math.round((Number(km) || 0) * 1000),
+				avg_hr: avg_hr ? Number(avg_hr) : null,
+				tss_est: estimateTss(minutes, rpe)
+			})
+			.select()
+			.single()
+	);
+}
+
+export async function deleteActivity(id) {
+	return q(supabase.from('training_activities').delete().eq('id', id).is('strava_id', null));
 }
 
 /** Returns the most recent Sunday (00:00:00 local) on or before d. */

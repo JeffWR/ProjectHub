@@ -24,7 +24,19 @@
 	let pf = { date: todayStr(), sport: 'run', title: '', target_minutes: 60, target_tss: 50, notes: '' };
 
 	function todayStr() {
-		return new Date().toISOString().slice(0, 10);
+		return tr.localDate();
+	}
+
+	// Log-a-workout form (works without Strava)
+	let lf = { date: todayStr(), sport: 'run', name: '', minutes: 45, km: '', rpe: 5, avg_hr: '' };
+	$: lfTss = tr.estimateTss(lf.minutes || 0, lf.rpe);
+
+	async function submitLog() {
+		if (!lf.minutes || lf.minutes <= 0) return;
+		await act(async () => {
+			await tr.logActivity({ ...lf, name: lf.name.trim() });
+			lf = { ...lf, name: '', km: '', avg_hr: '' };
+		}, 'Workout logged');
 	}
 
 	async function refresh() {
@@ -402,7 +414,7 @@
 										{#if row.done}<Check size={14} />{:else}<span class="circle"></span>{/if}
 									</button>
 									<span class="pr-sport" style="color: {SPORT_COLOR[row.sport] ?? 'currentColor'}">{row.sport}</span>
-									<span class="pr-date">{new Date(row.date).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+									<span class="pr-date">{tr.parseDay(row.date).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</span>
 									<span class="pr-title">{row.title}</span>
 									<span class="pr-time muted">{row.target_minutes}m</span>
 									<button
@@ -421,8 +433,28 @@
 				<!-- Recent activities -->
 				<section class="card">
 					<h3>Recent activities</h3>
+
+					<!-- Log a workout by hand -->
+					<form on:submit|preventDefault={submitLog} class="log-form">
+						<input type="date" bind:value={lf.date} class="narrow" aria-label="Date" />
+						<select bind:value={lf.sport} class="narrow" aria-label="Sport">
+							{#each ['swim', 'bike', 'run', 'strength', 'other'] as s}
+								<option value={s}>{s}</option>
+							{/each}
+						</select>
+						<input bind:value={lf.name} placeholder="What did you do?" class="grow" aria-label="Name" />
+						<label class="mini">min<input type="number" min="1" max="900" bind:value={lf.minutes} /></label>
+						<label class="mini">km<input type="number" min="0" step="0.1" bind:value={lf.km} /></label>
+						<label class="mini" title="Effort, 1 easy to 10 all-out">RPE<input type="number" min="1" max="10" bind:value={lf.rpe} /></label>
+						<label class="mini">HR<input type="number" min="40" max="230" bind:value={lf.avg_hr} /></label>
+						<button class="icon-btn primary-icon" type="submit" title="Log workout (≈ TSS {lfTss})">
+							<Plus size={16} />
+						</button>
+					</form>
+					<p class="muted small log-hint">Logs by hand until Strava is connected. Estimated load: TSS {lfTss}.</p>
+
 					{#if recent.length === 0}
-						<p class="muted small">No activities yet. Run <code>strava-sync</code> to import.</p>
+						<p class="muted small">No activities yet. Log one above, or run <code>strava-sync</code> to import from Strava.</p>
 					{:else}
 						<ul class="activity-list">
 							{#each recent as a (a.id)}
@@ -438,6 +470,11 @@
 											{#if a.tss_est} · TSS {Math.round(a.tss_est)}{/if}
 										</span>
 									</div>
+									{#if !a.strava_id}
+										<button class="del-btn" on:click={() => act(() => tr.deleteActivity(a.id), 'Removed')} title="Delete">
+											<Trash2 size={14} />
+										</button>
+									{/if}
 								</li>
 							{/each}
 						</ul>
@@ -489,6 +526,23 @@
 		font-weight: 500;
 		opacity: 0.7;
 	}
+
+	/* ── LOG FORM ── */
+	.log-form {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		align-items: center;
+	}
+	.log-form .mini {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		font-size: 0.75rem;
+		opacity: 0.8;
+	}
+	.log-form .mini input { width: 56px; }
+	.log-hint { margin: 6px 0 12px; }
 
 	/* ── CARDS ── */
 	.card {

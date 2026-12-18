@@ -9,14 +9,11 @@
  *   STRAVA_CLIENT_SECRET  – from the same page
  *
  * One-time OAuth flow (run once to get the first token):
- *   1. Open in a browser (replace YOUR_CLIENT_ID):
- *      https://www.strava.com/oauth/authorize
- *        ?client_id=YOUR_CLIENT_ID
- *        &redirect_uri=https://<project-ref>.supabase.co/functions/v1/strava-sync
- *        &response_type=code
- *        &approval_prompt=force
- *        &scope=read,activity:read_all
- *   2. After approving, Strava redirects to this function with ?code=...
+ *   1. The signed-in user POSTs ?action=connect (with their JWT). The function
+ *      answers { url } — the Strava authorize URL with a signed `state`.
+ *   2. After approving, Strava redirects to this function with ?code=...&state=...
+ *      A state that wasn't signed here is refused, so nobody can attach a token to
+ *      another user's account.
  *      The function exchanges the code, stores the token, and responds with "OK".
  *   3. Subsequent calls (no ?code param) refresh the token automatically and sync.
  *
@@ -64,6 +61,23 @@ function estimateTss(movingTimeSecs: number, avgWatts: number | null, ftp: numbe
   return Math.round(if_ * if_ * hours * 100);
 }
 
+/** Signs the OAuth `state` so a Strava redirect can only attach tokens to the
+ *  user who started it. state = "<user_id>.<hex hmac(user_id)>", keyed by the client secret. */
+async function sign(userId: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
+  );
+  const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(userId));
+  return Array.from(new Uint8Array(mac)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function verifyState(state: string | null, secret: string): Promise<string | null> {
+  if (!state) return null;
+  const [userId, mac] = state.split('.');
+  if (!userId || !mac) return null;
+  return (await sign(userId, secret)) === mac ? userId : null;
+}
+
 Deno.serve(async (req: Request) => {
   const url = new URL(req.url);
   const code = url.searchParams.get('code');
@@ -82,9 +96,10 @@ Deno.serve(async (req: Request) => {
 
   // ── STEP 1: OAuth code exchange (one-time) ──────────────────────────────
   if (code) {
-    const userId = url.searchParams.get('state'); // passed through OAuth state param
+    // state was signed by the ?action=connect step below; reject anything else.
+    const userId = await verifyState(url.searchParams.get('state'), clientSecret);
     if (!userId) {
-      return new Response('Missing state (user_id) param in OAuth redirect', { status: 400 });
+      return new Response('Invalid or missing OAuth state. Start again from /training.', { status: 400 });
     }
 
     const res = await fetch(STRAVA_TOKEN_URL, {
@@ -128,6 +143,21 @@ Deno.serve(async (req: Request) => {
   const { data: { user }, error: userErr } = await userClient.auth.getUser();
   if (userErr || !user) {
     return new Response('Unauthorized', { status: 401 });
+  }
+
+  // ?action=connect: return the Strava authorize URL with a signed state for this user.
+  if (url.searchParams.get('action') === 'connect') {
+    const redirect = `${supabaseUrl}/functions/v1/strava-sync`;
+    const authorize = new URL('https://www.strava.com/oauth/authorize');
+    authorize.searchParams.set('client_id', clientId);
+    authorize.searchParams.set('redirect_uri', redirect);
+    authorize.searchParams.set('response_type', 'code');
+    authorize.searchParams.set('approval_prompt', 'auto');
+    authorize.searchParams.set('scope', 'read,activity:read_all');
+    authorize.searchParams.set('state', `${user.id}.${await sign(user.id, clientSecret)}`);
+    return new Response(JSON.stringify({ url: authorize.toString() }), {
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 
   // Load the user's token row.
