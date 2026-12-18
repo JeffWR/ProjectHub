@@ -138,7 +138,8 @@
 
 	async function saveEvent() {
 		if (!eventForm.title.trim()) return;
-		const todayStr = new Date().toISOString().slice(0, 10);
+		const n = new Date();
+		const todayStr = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`; // local day, not UTC
 		const startISO = new Date(`${todayStr}T${eventForm.start}`).toISOString();
 		const endISO = new Date(`${todayStr}T${eventForm.end}`).toISOString();
 		try {
