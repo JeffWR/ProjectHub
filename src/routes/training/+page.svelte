@@ -3,6 +3,7 @@
 	import { user } from '$lib/stores/auth';
 	import { addToast } from '$lib/stores/toast';
 	import * as tr from '$lib/training';
+	import TrainingLoad from '$lib/components/TrainingLoad.svelte';
 	import { Activity, Shield, Settings2, Plus, Trash2, Check } from 'lucide-svelte';
 
 	let data = null;
@@ -362,6 +363,8 @@
 					{/each}
 				</div>
 			</section>
+
+			<TrainingLoad activities={data.activities} />
 
 				<!-- Recent activities -->
 				<section class="card">
