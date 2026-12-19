@@ -67,16 +67,55 @@ Two levels, like the tree (`payroll()` in `src/lib/company.js`):
 
 ## The home screen
 
-/hq/company is a circuit board in light 3D: Jeff is the core chip with a crown; branches are
-chips on the first ring, wired to the core with animated traces; the managers Jeff talks to
-sit just outside their branch, with a badge for pitches waiting and a pulse while a worker
-is busy. Dashed arcs are connection points. Clicking a branch zooms the board onto it and
-opens its panel: pay, priority, connection points, managers with every worker and status,
-memos, persona and voice settings, and "Package branch".
+/hq/company is a clean, flat circuit: Jeff is the core (a hexagon with a crown), branches
+are rings on the first circle, wired to the core with thin traces in their colour, and the
+managers Jeff talks to sit just outside their branch, with a dot for pitches waiting and a
+traveling pulse only while work is running. Faint dashed arcs are connection points. A row of
+branch chips sits under the board.
+
+Clicking a branch (or a chip) opens its own page, /hq/company/<branch>; clicking a manager
+opens that page scrolled to them (/hq/company/ironman#ironman-data). The branch page has a
+switcher to hop between branches, then pay (priority as 1-5 chips, lock), connection points
+(target branch as chips), department pages and memos, and the team: every manager with their
+full persona, and the standing workers under them with what each is doing now. No native
+dropdowns, number spinners or sliders.
+
+## People: personas and workers
+
+`src/lib/personas.js` is who everyone is: personality, how they talk, their job, what they
+track, where their data comes from (always a tool, never Jeff typing), how they open a pitch
+and the line they never cross. Every manager has two standing workers (Kona has Brick the
+session reviewer and Ember the recovery watcher, and so on: 20 in all, stored as
+hq_agents kind 'worker'). The persona is also saved as prose in hq_agents.persona, which the
+Mac's manager shift reads, so pitches come out in character; hq_agent_company now also
+returns each manager's profile and workers.
+
+A team hired before this got the personas and workers automatically on the next page load
+(only for people still without a profile, so edits are kept).
+
+## Voices
+
+Natural voices come from the `hq-voice` edge function (supabase/functions/hq-voice). It
+turns a line into an mp3, caches it in the private hq-voice bucket (the same line is never
+paid for twice), and logs characters in hq_voice_usage. Each persona has an OpenAI voice
+(`voice.tts`), a Google voice (`voice.google`) and delivery notes (`voice.style`).
+
+| Option | Quality | Cost for a daily meeting (~7k characters, ~8 min) |
+| --- | --- | --- |
+| OpenAI gpt-4o-mini-tts (default) | Natural, and follows each persona's delivery notes | about 1.5 cents a minute: ~US$3 a month |
+| Google Chirp 3 HD | Natural, no style control | free up to 1M characters a month: US$0 |
+| ElevenLabs | Best quality | US$5-22 a month plan; overkill here |
+| Browser voices (fallback) | Robotic | free |
+
+To turn it on: deploy the function, then set one secret on Supabase (Edge Functions >
+Secrets): `OPENAI_API_KEY`, or `GOOGLE_TTS_API_KEY` for the free Google option. Without a key
+the meeting uses browser voices, as before. Keys live only on Supabase, never on the Mac or
+in the browser.
 
 ## Files
 
-- Site: `supabase-hq-company.sql`, `src/lib/company.js`, `src/lib/speech.js`,
+- Site: `supabase-hq-company.sql` + `supabase-hq-company-2.sql`, `src/lib/company.js`, `src/lib/personas.js`,
+  `supabase/functions/hq-voice`, `src/lib/speech.js`,
   `src/routes/hq/company`, `src/routes/hq/meeting`, `src/lib/components/{CircuitTree,
   ManagerAvatar, BeatVisual, MeetingCard}.svelte`.
 - Mac (JeffWR/overnight-agent): `core/company.py`, `skills/manager/`, `agent.py hq company`,
@@ -85,6 +124,6 @@ memos, persona and voice settings, and "Package branch".
 
 ## Not done yet
 
-- The SQL is not applied to the live database.
+- supabase-hq-company-2.sql and the hq-voice function are not applied/deployed yet.
 - Real Claude calls for the manager skill haven't run (only fake-Claude tests).
-- Voices depend on the browser: Safari on a Mac has the best set.
+- Natural voices need one key on Supabase; until then the browser's voices are used.

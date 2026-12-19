@@ -22,3 +22,7 @@ create table public.pomodoro_sessions (id uuid primary key default gen_random_uu
 alter table pomodoro_sessions enable row level security;
 create function public.handle_new_user() returns trigger language plpgsql security definer as $$ begin insert into public.profiles (id, email) values (new.id, new.email); return new; end; $$;
 create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
+
+-- Supabase Storage (only the buckets table, for supabase-hq-company-2.sql)
+create schema if not exists storage;
+create table if not exists storage.buckets (id text primary key, name text not null, public boolean default false);

@@ -7,7 +7,7 @@
 	import { addToast } from '$lib/stores/toast';
 	import * as hq from '$lib/hq';
 	import { beatsFor, opener, closer, payroll } from '$lib/company';
-	import { say, stop, loadVoices, canSpeak } from '$lib/speech';
+	import { say, stop, loadVoices, canSpeak, prepare, cloudState } from '$lib/speech';
 	import ManagerAvatar from '$lib/components/ManagerAvatar.svelte';
 	import BeatVisual from '$lib/components/BeatVisual.svelte';
 	import {
@@ -32,6 +32,13 @@
 	let called = {};
 	let muted = false;
 	let speed = 1;
+	let voiceMode = 'unknown'; // natural voices: 'on' | 'off' (browser voices) | 'unknown'
+	let probed = false;
+	// One short cached line tells us whether natural voices are set up.
+	$: if (!probed && depts?.length) {
+		probed = true;
+		prepare('Morning Jeff.', depts[0].voice ?? {}).then(() => (voiceMode = cloudState()));
+	}
 	let voiceVote = false;
 
 	// stage state
@@ -173,6 +180,7 @@
 		const mine = ++run;
 		for (bi = from; bi < bs.length; bi++) {
 			show = bs[bi].show;
+			if (!muted && bs[bi + 1]) prepare(bs[bi + 1].say, a.dept.voice ?? {}); // fetch the next line while this one plays
 			if (!(await speak(bs[bi].say, a.dept)) || mine !== run) return;
 		}
 		openVote();
@@ -335,16 +343,18 @@
 			<button class="toggle" on:click={() => (muted = !muted)}>
 				{#if muted}<VolumeX size={16} /> Captions only{:else}<Volume2 size={16} /> Voices on{/if}
 			</button>
-			<label class="toggle">Speed
-				<select bind:value={speed}>
-					<option value={0.9}>0.9×</option><option value={1}>1×</option><option value={1.15}>1.15×</option><option value={1.3}>1.3×</option>
-				</select>
-			</label>
+			<div class="seg" role="group" aria-label="Speed">
+				{#each [0.9, 1, 1.15, 1.3] as v}
+					<button class:on={speed === v} on:click={() => (speed = v)}>{v}×</button>
+				{/each}
+			</div>
 			{#if SR}
 				<label class="toggle"><input type="checkbox" bind:checked={voiceVote} /><Mic size={16} /> Vote by voice</label>
 			{/if}
 			<button class="primary big" on:click={start}>Start meeting</button>
 		</div>
+		{#if voiceMode === 'on'}<p class="muted small">Natural voices on: each manager speaks in their own voice.</p>
+		{:else if voiceMode === 'off'}<p class="muted small">Browser voices: natural voices need a voice key on Supabase (see docs/company-model.md).</p>{/if}
 		{#if !canSpeak()}<p class="muted small">This browser has no built-in voices; the meeting runs with captions.</p>{/if}
 	</div>
 {:else}
@@ -551,11 +561,26 @@
 		font-size: 0.85rem;
 		cursor: pointer;
 	}
-	select {
-		background: var(--input-bg);
-		color: var(--text-primary);
+	.seg {
+		display: inline-flex;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 30px;
+		padding: 3px;
+	}
+	.seg button {
+		background: none;
 		border: none;
-		border-radius: 6px;
+		color: var(--text-secondary);
+		font: inherit;
+		font-size: 0.82rem;
+		padding: 5px 11px;
+		border-radius: 30px;
+		cursor: pointer;
+	}
+	.seg button.on {
+		background: var(--color-primary);
+		color: #fff;
 	}
 	.primary {
 		background: var(--color-primary);

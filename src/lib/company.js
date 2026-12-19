@@ -1,21 +1,29 @@
 // HQ Company model: a tree of branches and managers (CEO > branch > manager > worker), paid in tokens.
 // Pure functions only (no Supabase), so `node --test tests/company.test.js` covers them.
 // Design notes: docs/company-model.md.
+import { PERSONAS, personaText } from './personas.js';
 
 // ── The starting tree. Every field is editable on /hq/company. ──
 // CEO (Jeff) > branch (a field of his life) > managers he talks to > workers they hire.
 // Managers pull their data from tools (Strava, Calendar, GitHub...): nothing here asks
 // Jeff to type data in. Connections are the only links between branches, so any
 // branch can be exported on its own (see packageBranch).
-const M = (slug, name, title, persona, voice, extra = {}) => ({
-	slug,
-	name,
-	title,
-	persona,
-	voice,
-	skill: 'research',
-	...extra
-});
+// Personality, speaking style, what each tracks, voice and standing workers live in
+// src/lib/personas.js; M() joins them onto the manager.
+const M = (slug, name, title, extra = {}) => {
+	const who = PERSONAS[slug] ?? {};
+	return {
+		slug,
+		name,
+		title,
+		persona: personaText(who.profile),
+		profile: who.profile ?? {},
+		voice: who.voice ?? {},
+		skill: 'research',
+		workers: (who.workers ?? []).map((w) => ({ ...w, persona: personaText(w.profile), skill: extra.skill ?? 'research' })),
+		...extra
+	};
+};
 export const DEFAULT_TREE = [
 	{
 		slug: 'ironman',
@@ -26,15 +34,9 @@ export const DEFAULT_TREE = [
 		description: 'Training, data and planning for the Ironman.',
 		connections: [{ to: 'social', gives: 'ride and race schedule, session highlights, numbers worth showing' }],
 		managers: [
-			M('ironman-coach', 'Kona', 'Coach',
-				'Calm, steady endurance coach. Short sentences, leads with the one number that matters, protects recovery, says no to junk miles.',
-				{ pitch: 0.9, rate: 0.95, prefer: ['Daniel', 'Alex', 'Google UK English Male'] }),
-			M('ironman-data', 'Vector', 'Data analyst',
-				'Owns all training data (Strava, Garmin, sleep). Precise, shows a chart before an opinion, flags anomalies early. Never asks Jeff to log anything by hand.',
-				{ pitch: 1.0, rate: 1.05, prefer: ['Tom', 'Fred', 'Google US English'] }),
-			M('ironman-planner', 'Tempo', 'Personal planner',
-				'Fits training around classes, friends and filming. Thinks in calendar blocks, proposes, never double-books.',
-				{ pitch: 1.1, rate: 1.0, prefer: ['Karen', 'Moira', 'Google UK English Female'] })
+			M('ironman-coach', 'Kona', 'Coach'),
+			M('ironman-data', 'Vector', 'Data analyst'),
+			M('ironman-planner', 'Tempo', 'Personal planner')
 		]
 	},
 	{
@@ -46,9 +48,7 @@ export const DEFAULT_TREE = [
 		description: 'Classes, deadlines, review and exam prep.',
 		connections: [],
 		managers: [
-			M('academics-study', 'Ada', 'Study lead',
-				'Precise, warm tutor. Names the deadline first, then the plan. Small daily wins over cramming.',
-				{ pitch: 1.05, rate: 1.0, prefer: ['Moira', 'Serena', 'Google UK English Female'] })
+			M('academics-study', 'Ada', 'Study lead')
 		]
 	},
 	{
@@ -60,9 +60,7 @@ export const DEFAULT_TREE = [
 		description: 'Internships, projects to show, applications.',
 		connections: [{ to: 'social', gives: 'projects worth posting about' }],
 		managers: [
-			M('career-strategist', 'Atlas', 'Career strategist',
-				'Direct, ambitious mentor. Turns what Jeff already built into proof for recruiters.',
-				{ pitch: 0.85, rate: 1.0, prefer: ['Alex', 'Daniel', 'Google US English'] })
+			M('career-strategist', 'Atlas', 'Career strategist')
 		]
 	},
 	{
@@ -74,12 +72,8 @@ export const DEFAULT_TREE = [
 		description: 'Build-in-public videos and posts.',
 		connections: [{ to: 'ironman', gives: 'what viewers ask about, filming slots' }],
 		managers: [
-			M('content-ideas', 'Echo', 'Idea generation',
-				'Upbeat strategist. Opens with a hook, thinks in posts and clips, ties ideas to real training moments.',
-				{ pitch: 1.2, rate: 1.08, prefer: ['Samantha', 'Karen', 'Google US English'] }, { skill: 'produce' }),
-			M('content-brand', 'Prism', 'Art style & branding',
-				'Visual director. Talks in colours, type and thumbnails; keeps every post on one recognisable style.',
-				{ pitch: 1.0, rate: 0.97, prefer: ['Serena', 'Victoria', 'Google UK English Female'] }, { skill: 'produce' })
+			M('content-ideas', 'Echo', 'Idea generation', { skill: 'produce' }),
+			M('content-brand', 'Prism', 'Art style & branding', { skill: 'produce' })
 		]
 	},
 	{
@@ -91,12 +85,8 @@ export const DEFAULT_TREE = [
 		description: 'Money: analysis, investing ideas, day-to-day suggestions.',
 		connections: [],
 		managers: [
-			M('finances-analyst', 'Ledger', 'Financial analyst',
-				'Analyses Jeff\'s financial data and brings investing ideas with the risk spelled out. Never trades.',
-				{ pitch: 0.9, rate: 0.98, prefer: ['Daniel', 'Tom', 'Google UK English Male'] }),
-			M('finances-assistant', 'Penny', 'Personal finance assistant',
-				'Friendly, practical. Small suggestions for spending, saving and bills.',
-				{ pitch: 1.15, rate: 1.02, prefer: ['Samantha', 'Tessa', 'Google US English'] })
+			M('finances-analyst', 'Ledger', 'Financial analyst'),
+			M('finances-assistant', 'Penny', 'Personal finance assistant')
 		]
 	},
 	{
@@ -108,9 +98,7 @@ export const DEFAULT_TREE = [
 		description: 'The hub and the agents themselves, each change on its own branch.',
 		connections: [],
 		managers: [
-			M('workshop-builder', 'Forge', 'Builder',
-				'Practical engineer. Shows the thing working first (a screenshot), then the cost and what could break. Never merges.',
-				{ pitch: 0.8, rate: 1.0, prefer: ['Fred', 'Tom', 'Google US English'] }, { skill: 'code' })
+			M('workshop-builder', 'Forge', 'Builder', { skill: 'code' })
 		]
 	}
 ];
@@ -119,17 +107,58 @@ export const DEFAULT_TREE = [
 export function treeRows(tree = DEFAULT_TREE) {
 	const branches = tree.map(({ managers, ...b }) => ({ ...b, kind: 'branch' }));
 	const managers = tree.flatMap((b) =>
-		b.managers.map((m) => ({ ...m, kind: 'manager', color: b.color, icon: b.icon, _branch: b.slug }))
+		b.managers.map(({ workers, ...m }) => ({ ...m, kind: 'manager', color: b.color, icon: b.icon, _branch: b.slug }))
 	);
-	return { branches, managers };
+	const workers = tree.flatMap((b) =>
+		b.managers.flatMap((m) => (m.workers ?? []).map((w) => workerRow(w, m, b)))
+	);
+	return { branches, managers, workers };
 }
+
+const workerRow = (w, m, b) => ({
+	...w,
+	kind: 'worker',
+	color: b.color,
+	icon: b.icon,
+	skill: w.skill ?? m.skill ?? 'research',
+	_manager: m.slug
+});
+
+// The team was hired before personas and workers existed: what to change so it matches
+// DEFAULT_TREE. Only touches people still on their default slug whose profile is empty
+// (so anything Jeff edited stays), and adds standing workers a manager doesn't have yet.
+// Returns { patches: [{id, patch}], workers: [{...row, parent_id}] }.
+export function upgradePlan(nodes, tree = DEFAULT_TREE) {
+	const bySlug = Object.fromEntries(nodes.map((n) => [n.slug, n]));
+	const patches = [];
+	const workers = [];
+	for (const b of tree)
+		for (const m of b.managers) {
+			const row = bySlug[m.slug];
+			if (!row || row.kind !== 'manager') continue;
+			if (!row.profile || !Object.keys(row.profile).length)
+				patches.push({
+					id: row.id,
+					patch: { profile: m.profile, persona: m.persona, voice: { ...m.voice, ...pickKeys(row.voice, ['name']) } }
+				});
+			for (const w of m.workers ?? [])
+				if (!bySlug[w.slug]) {
+					const { _manager, ...r } = workerRow(w, m, b);
+					workers.push({ ...r, parent_id: row.id });
+				}
+		}
+	return { patches, workers };
+}
+const pickKeys = (o, ks) => Object.fromEntries(ks.filter((k) => o?.[k]).map((k) => [k, o[k]]));
 
 // Nodes (hq_agents rows) -> [{...branch, managers: [...]}], plus anything orphaned.
 export function buildTree(nodes) {
 	const branches = nodes.filter((n) => n.kind === 'branch');
 	return branches.map((b) => ({
 		...b,
-		managers: nodes.filter((n) => n.kind === 'manager' && n.parent_id === b.id)
+		managers: nodes
+			.filter((n) => n.kind === 'manager' && n.parent_id === b.id)
+			.map((m) => ({ ...m, workers: nodes.filter((n) => n.kind === 'worker' && n.parent_id === m.id) }))
 	}));
 }
 
@@ -145,7 +174,7 @@ export function packageBranch(branch, allBranches, dept = null) {
 	return {
 		format: 'projecthub-branch/1',
 		branch: strip({ ...branch, managers: undefined }),
-		managers: (branch.managers ?? []).map(strip),
+		managers: (branch.managers ?? []).map((m) => ({ ...strip(m), workers: (m.workers ?? []).map(strip) })),
 		connections: { gives: branch.connections ?? [], takes },
 		code: dept
 			? {
