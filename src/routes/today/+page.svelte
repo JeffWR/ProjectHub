@@ -14,9 +14,6 @@
 		Zap,
 		Shield,
 		Plus,
-		X,
-		Pencil,
-		Trash2,
 		Clock
 	} from 'lucide-svelte';
 
@@ -26,8 +23,6 @@
 	let loadError = '';
 
 	// event form
-	let editingEvent = null; // null = closed, {} = new, {id,...} = editing
-	let eventForm = { title: '', start: '', end: '', kind: 'work', source: '' };
 
 	// quick capture
 	let capture = { type: 'order', text: '' };
@@ -116,75 +111,6 @@
 
 	const fmtTime = (ts) =>
 		new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-
-	function toHHMM(ts) {
-		const d = new Date(ts);
-		return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-	}
-
-	function openNew() {
-		const now = new Date();
-		const rMin = Math.round(now.getMinutes() / 15) * 15;
-		const hh = String(rMin === 60 ? now.getHours() + 1 : now.getHours()).padStart(2, '0');
-		const mm = String(rMin % 60).padStart(2, '0');
-		const hh2 = String(Number(hh) + 1).padStart(2, '0');
-		editingEvent = {};
-		eventForm = { title: '', start: `${hh}:${mm}`, end: `${hh2}:${mm}`, kind: 'work', source: '' };
-	}
-
-	function openEdit(ev) {
-		editingEvent = ev;
-		eventForm = {
-			title: ev.title,
-			start: toHHMM(ev.start),
-			end: toHHMM(ev.end),
-			kind: ev.kind,
-			source: ev.source ?? ''
-		};
-	}
-
-	async function saveEvent() {
-		if (!eventForm.title.trim()) return;
-		const n = new Date();
-		const todayStr = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`; // local day, not UTC
-		const startISO = new Date(`${todayStr}T${eventForm.start}`).toISOString();
-		const endISO = new Date(`${todayStr}T${eventForm.end}`).toISOString();
-		try {
-			if (editingEvent?.id) {
-				await td.updateEvent(editingEvent.id, {
-					title: eventForm.title.trim(),
-					start: startISO,
-					end: endISO,
-					kind: eventForm.kind,
-					source: eventForm.source.trim() || null
-				});
-				addToast('Event updated', 'success');
-			} else {
-				await td.addEvent({
-					title: eventForm.title.trim(),
-					start: startISO,
-					end: endISO,
-					kind: eventForm.kind,
-					source: eventForm.source.trim() || null
-				});
-				addToast('Event added', 'success');
-			}
-			editingEvent = null;
-			await refresh();
-		} catch (e) {
-			addToast(e.message, 'error');
-		}
-	}
-
-	async function delEvent(id) {
-		try {
-			await td.deleteEvent(id);
-			addToast('Removed', 'success');
-			await refresh();
-		} catch (e) {
-			addToast(e.message, 'error');
-		}
-	}
 
 	async function submitCapture() {
 		if (!capture.text.trim()) return;
@@ -457,46 +383,15 @@
 		</div>
 	</div>
 
-	<!-- Event edit / add modal -->
-	{#if editingEvent !== null}
-		<div class="overlay" on:click|self={() => (editingEvent = null)} role="presentation">
-			<div class="modal">
-				<div class="modal-head">
-					<h3>{editingEvent?.id ? 'Edit block' : 'Add block'}</h3>
-					<button class="icon" on:click={() => (editingEvent = null)}><X size={18} /></button>
-				</div>
-				<form class="form" on:submit|preventDefault={saveEvent}>
-					<input placeholder="What are you doing?" bind:value={eventForm.title} maxlength="120" />
-					<div class="row">
-						<label class="field"
-							><span class="field-label">Start</span
-							><input type="time" bind:value={eventForm.start} /></label
-						>
-						<label class="field"
-							><span class="field-label">End</span
-							><input type="time" bind:value={eventForm.end} /></label
-						>
-					</div>
-					<div class="row">
-						<select bind:value={eventForm.kind}>
-							<option value="training">Training</option>
-							<option value="class">Class</option>
-							<option value="work">Work</option>
-							<option value="study">Study</option>
-							<option value="personal">Personal</option>
-						</select>
-						<input placeholder="Source (optional)" bind:value={eventForm.source} />
-					</div>
-					<button class="primary" type="submit" disabled={!eventForm.title.trim()}>Save</button>
-				</form>
-			</div>
-		</div>
-	{/if}
 {/if}
 
 <style>
 	.today {
 		height: 100%;
+		min-height: 640px;
+		width: 100%;
+		max-width: var(--page-max, 1360px);
+		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
 		padding: 0 32px 24px;
@@ -888,57 +783,6 @@
 		color: var(--text-muted);
 	}
 
-	/* ── modal ── */
-	.overlay {
-		position: fixed;
-		inset: 0;
-		background: rgba(0, 0, 0, 0.45);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 50;
-	}
-	.modal {
-		background: var(--surface-modal);
-		border: 1px solid var(--border);
-		border-radius: 20px;
-		padding: 24px;
-		width: min(420px, 92vw);
-		color: #fff;
-	}
-	.modal-head {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		margin-bottom: 16px;
-	}
-	.modal-head h3 {
-		margin: 0;
-	}
-	.form {
-		display: flex;
-		flex-direction: column;
-		gap: 9px;
-	}
-	.row {
-		display: flex;
-		gap: 8px;
-	}
-	.row > * {
-		flex: 1;
-		min-width: 0;
-	}
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		flex: 1;
-	}
-	.field-label {
-		font-size: 0.75rem;
-		color: var(--text-muted);
-	}
-
 	/* ── center msg ── */
 	.center-msg {
 		height: 100%;
@@ -960,8 +804,19 @@
 			grid-row: 1 / 3;
 		}
 	}
+	@media (max-width: 1000px) and (min-width: 769px) {
+		.today {
+			height: auto;
+			min-height: 0;
+		}
+		.timeline-col {
+			height: calc(100vh - 140px);
+			min-height: 560px;
+		}
+	}
 	@media (max-width: 768px) {
 		.today {
+			min-height: 0;
 			padding: 0 14px 90px;
 			overflow-y: auto;
 			height: auto;

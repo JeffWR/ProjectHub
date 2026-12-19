@@ -6,6 +6,10 @@
 	import { addToast } from '$lib/stores/toast';
 	import * as hq from '$lib/hq';
 	import MeetingCard from '$lib/components/MeetingCard.svelte';
+	import Picker from '$lib/components/ui/Picker.svelte';
+	import Segmented from '$lib/components/ui/Segmented.svelte';
+	import Stepper from '$lib/components/ui/Stepper.svelte';
+	import TimeField from '$lib/components/ui/TimeField.svelte';
 	import {
 		Send,
 		Pause,
@@ -33,7 +37,7 @@
 		skill: 'research',
 		priority: 2,
 		when: 'now',
-		share: ''
+		share: null
 	};
 	let rule = { kind: 'rule', text: '', agent_id: '' };
 	let agentForm = { name: '', skill: 'research', area: '', description: '' };
@@ -120,10 +124,10 @@
 					agent_id: order.agent_id || null,
 					skill: order.skill,
 					priority: Number(order.priority),
-					share: order.share === '' ? null : Number(order.share),
+					share: order.share == null || order.share === '' ? null : Number(order.share),
 					run_after: run_after.toISOString()
 				});
-				order = { ...order, title: '', instructions: '', share: '' };
+				order = { ...order, title: '', instructions: '', share: null };
 			},
 			order.when === 'tonight' ? 'Order queued for tonight' : 'Order sent'
 		);
@@ -278,36 +282,58 @@
 						placeholder="Instructions, context, what a great result looks like…"
 						bind:value={order.instructions}
 					></textarea>
-					<div class="row">
-						<select bind:value={order.agent_id} on:change={pickAgent}>
-							<option value="">Any agent</option>
-							{#each data.agents.filter((a) => a.status === 'active') as a}
-								<option value={a.id}>{a.name}</option>
-							{/each}
-						</select>
-						<select bind:value={order.skill} disabled={!!order.agent_id}>
-							{#each SKILLS as s}<option value={s}>{s}</option>{/each}
-						</select>
-					</div>
-					<div class="row">
-						<select bind:value={order.priority}>
-							<option value={1}>High priority</option>
-							<option value={2}>Normal</option>
-							<option value={3}>Low</option>
-						</select>
-						<select bind:value={order.when}>
-							<option value="now">Start now</option>
-							<option value="tonight">Tonight at {data.settings.night_at.slice(0, 5)}</option>
-						</select>
-						<input
-							class="narrow"
-							type="number"
-							min="1"
-							max="100"
-							placeholder="{data.settings.share}%"
-							title="Budget for this order (% of a 5-hour window)"
-							bind:value={order.share}
+					<div class="row order-who">
+						<Picker
+							label="Agent"
+							bind:value={order.agent_id}
+							on:change={pickAgent}
+							options={[
+								{ value: '', label: 'Any agent' },
+								...data.agents.filter((a) => a.status === 'active').map((a) => ({ value: a.id, label: a.name, hint: a.area }))
+							]}
 						/>
+						<Segmented
+							label="Skill"
+							size="sm"
+							bind:value={order.skill}
+							disabled={!!order.agent_id}
+							options={SKILLS.map((s) => ({ value: s, label: s }))}
+						/>
+					</div>
+					<div class="row wrap">
+						<Segmented
+							label="Priority"
+							size="sm"
+							bind:value={order.priority}
+							options={[
+								{ value: 1, label: 'High' },
+								{ value: 2, label: 'Normal' },
+								{ value: 3, label: 'Low' }
+							]}
+						/>
+						<Segmented
+							label="When"
+							size="sm"
+							bind:value={order.when}
+							options={[
+								{ value: 'now', label: 'Now' },
+								{ value: 'tonight', label: 'Tonight', title: `Starts at ${data.settings.night_at.slice(0, 5)}` }
+							]}
+						/>
+						<span class="budget" title="Budget for this order (% of a 5-hour window). Empty = default.">
+							<span class="muted small">Budget</span>
+							<Stepper
+								label="Budget for this order"
+								size="sm"
+								nullable
+								min={1}
+								max={100}
+								step={5}
+								suffix="%"
+								placeholder={String(data.settings.share)}
+								bind:value={order.share}
+							/>
+						</span>
 					</div>
 					<button class="primary" type="submit" disabled={!order.title.trim()}>Send order</button>
 				</form>
@@ -382,15 +408,22 @@
 				<p class="muted small">Every agent reads these before each step of work.</p>
 				<form on:submit|preventDefault={submitRule} class="form">
 					<div class="row">
-						<select bind:value={rule.kind} class="narrow-sel">
-							<option value="rule">Rule</option>
-							<option value="focus">Focus</option>
-							<option value="insight">Insight</option>
-						</select>
-						<select bind:value={rule.agent_id}>
-							<option value="">All agents</option>
-							{#each data.agents as a}<option value={a.id}>{a.name}</option>{/each}
-						</select>
+						<Segmented
+							label="Kind"
+							size="sm"
+							bind:value={rule.kind}
+							options={[
+								{ value: 'rule', label: 'Rule' },
+								{ value: 'focus', label: 'Focus' },
+								{ value: 'insight', label: 'Insight' }
+							]}
+						/>
+						<Picker
+							label="Who it applies to"
+							size="sm"
+							bind:value={rule.agent_id}
+							options={[{ value: '', label: 'All agents' }, ...data.agents.map((a) => ({ value: a.id, label: a.name }))]}
+						/>
 					</div>
 					<div class="row">
 						<input placeholder="e.g. Cite a source for every number" bind:value={rule.text} />
@@ -441,9 +474,7 @@
 					<form on:submit|preventDefault={submitAgent} class="form">
 						<input placeholder="Name, e.g. Ironman Coach" bind:value={agentForm.name} />
 						<div class="row">
-							<select bind:value={agentForm.skill}
-								>{#each SKILLS as s}<option value={s}>{s}</option>{/each}</select
-							>
+							<Segmented label="Skill" size="sm" bind:value={agentForm.skill} options={SKILLS.map((s) => ({ value: s, label: s }))} />
 							<input placeholder="Area" bind:value={agentForm.area} />
 						</div>
 						<input placeholder="What it does" bind:value={agentForm.description} />
@@ -494,35 +525,40 @@
 				<div class="settings">
 					<label
 						>Default share per run
-						<span
-							><input
-								type="number"
-								min="1"
-								max="100"
-								value={data.settings.share}
-								on:change={(e) => saveSetting({ share: Number(e.target.value) })}
-							/> %</span
-						>
+						<Stepper
+							label="Default share per run"
+							size="sm"
+							min={1}
+							max={100}
+							step={5}
+							suffix="%"
+							value={data.settings.share}
+							on:change={(e) => saveSetting({ share: e.detail })}
+						/>
 					</label>
 					<label
 						>Never push the 5-hour window past
-						<span
-							><input
-								type="number"
-								min="10"
-								max="100"
-								value={data.settings.ceiling}
-								on:change={(e) => saveSetting({ ceiling: Number(e.target.value) })}
-							/> %</span
-						>
+						<Stepper
+							label="Window ceiling"
+							size="sm"
+							min={10}
+							max={100}
+							step={5}
+							suffix="%"
+							value={data.settings.ceiling}
+							on:change={(e) => saveSetting({ ceiling: e.detail })}
+						/>
 					</label>
 					<label
 						>"Tonight" orders start at
-						<input
-							type="time"
-							value={data.settings.night_at.slice(0, 5)}
-							on:change={(e) => saveSetting({ night_at: e.target.value })}
-						/>
+						<span class="time-pick"
+							><TimeField
+								label="Tonight start time"
+								size="sm"
+								value={data.settings.night_at.slice(0, 5)}
+								on:change={(e) => saveSetting({ night_at: e.detail })}
+							/></span
+						>
 					</label>
 				</div>
 			</section>
@@ -598,6 +634,8 @@
 <style>
 	.hq {
 		height: calc(100vh - 68px);
+		/* short laptop screens: keep the cards usable and let the page scroll instead */
+		min-height: 660px;
 		width: 100%;
 		max-width: var(--page-max, 1360px);
 		margin: 0 auto;
@@ -924,8 +962,30 @@
 		gap: 8px;
 		color: var(--text-secondary);
 	}
-	.settings input[type='number'] {
-		width: 70px;
+	.time-pick {
+		width: 130px;
+		flex-shrink: 0;
+	}
+	.row.wrap {
+		flex-wrap: wrap;
+	}
+	.row.wrap > * {
+		flex: 0 0 auto;
+	}
+	.budget {
+		margin-left: auto;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.row.order-who > :global(.seg) {
+		flex: 0 0 auto;
+	}
+	.row.order-who {
+		flex-wrap: wrap;
+	}
+	.row.order-who > :global(.picker) {
+		flex: 1 1 130px;
 	}
 	.center-msg {
 		height: 100%;
@@ -977,9 +1037,21 @@
 		font-size: 0.8rem;
 	}
 
-	@media (max-width: 1100px) {
+	@media (max-width: 1100px) and (min-width: 769px) {
+		.hq {
+			height: auto;
+			min-height: 0;
+		}
 		.grid {
 			grid-template-columns: 1fr 1fr;
+			align-items: start;
+		}
+		.grid > .card {
+			max-height: 70vh;
+		}
+		.grid > .card:nth-child(3) {
+			grid-column: 1 / -1;
+			max-height: none;
 		}
 	}
 	@media (max-width: 768px) {

@@ -6,6 +6,9 @@
 	import { addToast } from '$lib/stores/toast';
 	import * as content from '$lib/content';
 	import * as hq from '$lib/hq';
+	import Picker from '$lib/components/ui/Picker.svelte';
+	import Segmented from '$lib/components/ui/Segmented.svelte';
+	import DateField from '$lib/components/ui/DateField.svelte';
 	import {
 		Shield,
 		Plus,
@@ -304,26 +307,28 @@
 							bind:value={newItem.title}
 							maxlength="200"
 						/>
-						<select bind:value={newItem.channel}>
-							{#each content.CHANNELS as ch}
-								<option value={ch}>{content.CHANNEL_LABEL[ch]}</option>
-							{/each}
-						</select>
-						<select bind:value={newItem.status}>
-							{#each content.STATUSES as s}
-								<option value={s}>{content.STATUS_LABEL[s]}</option>
-							{/each}
-						</select>
-						<input type="date" bind:value={newItem.due} />
+						<span class="pick"
+							><Picker label="Channel" bind:value={newItem.channel} options={content.CHANNELS.map((ch) => ({ value: ch, label: content.CHANNEL_LABEL[ch] }))} /></span
+						>
+						<span class="pick"
+							><Picker label="Stage" bind:value={newItem.status} options={content.STATUSES.map((s) => ({ value: s, label: content.STATUS_LABEL[s] }))} /></span
+						>
+						<span class="pick"><DateField label="Due" placeholder="Due date" bind:value={newItem.due} /></span>
 					</div>
 					<div class="add-row">
-						<select bind:value={newItem.training_activity_id} title="Link a workout from Strava (optional)">
-							<option value="">No workout linked</option>
-							{#each data?.activities ?? [] as a (a.id)}
-								{@const label = `${a.name || a.sport} (${new Date(a.start).toLocaleDateString([], { month: 'short', day: 'numeric' })})`}
-								<option value={label}>{label}</option>
-							{/each}
-						</select>
+						<span class="pick wide" title="Link a workout from Strava (optional)"
+							><Picker
+								label="Linked workout"
+								bind:value={newItem.training_activity_id}
+								options={[
+									{ value: '', label: 'No workout linked' },
+									...(data?.activities ?? []).map((a) => {
+										const label = `${a.name || a.sport} (${new Date(a.start).toLocaleDateString([], { month: 'short', day: 'numeric' })})`;
+										return { value: label, label };
+									})
+								]}
+							/></span
+						>
 						<input placeholder="Linked project (optional)" bind:value={newItem.project_ref} />
 						<input placeholder="Notes (optional)" bind:value={newItem.notes} />
 						<button class="primary-sm" type="submit" disabled={!newItem.title.trim()}>Add</button>
@@ -455,16 +460,8 @@
 
 			<div class="modal-fields">
 				<div class="field-row">
-					<label>
-						Status
-						<select bind:value={editStatus}>
-							{#each content.STATUSES as s}<option value={s}>{content.STATUS_LABEL[s]}</option>{/each}
-						</select>
-					</label>
-					<label>
-						Due
-						<input type="date" bind:value={editDue} />
-					</label>
+					<Segmented label="Stage" size="sm" bind:value={editStatus} options={content.STATUSES.map((s) => ({ value: s, label: content.STATUS_LABEL[s] }))} />
+					<span class="pick"><DateField label="Due" size="sm" placeholder="No due date" bind:value={editDue} /></span>
 				</div>
 				{#if detail.training_activity_id || detail.project_ref}
 					<div class="field-row meta-row">
@@ -545,6 +542,10 @@
 	/* ── page shell ── */
 	.page {
 		height: 100%;
+		min-height: 560px;
+		width: 100%;
+		max-width: var(--page-max, 1360px);
+		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
 		padding: 0 32px 24px;
@@ -707,6 +708,13 @@
 		flex: 2;
 		min-width: 180px;
 	}
+	.pick {
+		flex: 0 0 150px;
+		min-width: 0;
+	}
+	.pick.wide {
+		flex: 1 1 220px;
+	}
 
 	input,
 	textarea,
@@ -734,10 +742,12 @@
 	.kanban {
 		flex: 1;
 		display: grid;
-		grid-template-columns: repeat(5, 1fr);
+		/* narrow laptop windows: the board scrolls sideways instead of squeezing cards */
+		grid-template-columns: repeat(5, minmax(210px, 1fr));
 		gap: 12px;
 		min-height: 0;
-		overflow: hidden;
+		overflow-x: auto;
+		overflow-y: hidden;
 	}
 
 	.kanban-col {
@@ -1068,8 +1078,9 @@
 	}
 
 	/* ── mobile ── */
-	@media (max-width: 900px) {
+	@media (max-width: 768px) {
 		.page {
+			min-height: 0;
 			padding: 0 14px 90px;
 			overflow-y: auto;
 			height: auto;
@@ -1095,6 +1106,10 @@
 		.add-row {
 			flex-direction: column;
 			align-items: stretch;
+		}
+		.pick,
+		.pick.wide {
+			flex: none;
 		}
 
 		.title-input {

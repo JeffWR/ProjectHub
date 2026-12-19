@@ -11,6 +11,9 @@
 	import { ORG } from '$lib/departments';
 	import CircuitTree from '$lib/components/CircuitTree.svelte';
 	import ManagerAvatar from '$lib/components/ManagerAvatar.svelte';
+	import Picker from '$lib/components/ui/Picker.svelte';
+	import Segmented from '$lib/components/ui/Segmented.svelte';
+	import Stepper from '$lib/components/ui/Stepper.svelte';
 	import {
 		ArrowLeft,
 		Lock,
@@ -222,18 +225,29 @@
 						</div>
 						<div class="muted small">{branch.pay_note ?? preview[branch.slug]?.note ?? ''}</div>
 					</div>
-					<label class="row small">Priority
-						<input type="range" min="1" max="5" value={branch.priority} on:change={(e) => save(branch, { priority: Number(e.target.value) })} />
-						<strong>{branch.priority}</strong>
-					</label>
+					<div class="row small">Priority
+						<Segmented
+							label="Branch priority"
+							size="sm"
+							value={branch.priority}
+							options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))}
+							on:change={(e) => save(branch, { priority: e.detail })}
+						/>
+					</div>
 
 					<h4><Link2 size={14} /> Connection points</h4>
 					{#each branch.connections ?? [] as c, i}
 						<div class="conn small">
 							gives
-							<select value={c.to} on:change={(e) => setConnection(branch, i, { to: e.target.value })}>
-								{#each tree.filter((t) => t.slug !== branch.slug) as t}<option value={t.slug}>{t.name}</option>{/each}
-							</select>
+							<span class="conn-to"
+								><Picker
+									label="Gives to branch"
+									size="sm"
+									value={c.to}
+									options={tree.filter((t) => t.slug !== branch.slug).map((t) => ({ value: t.slug, label: t.name }))}
+									on:change={(e) => setConnection(branch, i, { to: e.detail })}
+								/></span
+							>
 							<input value={c.gives} on:change={(e) => setConnection(branch, i, { gives: e.target.value })} />
 							<button class="icon sm" on:click={() => setConnection(branch, i, null)}><X size={12} /></button>
 						</div>
@@ -281,13 +295,18 @@
 									</div>
 									<label>Persona (how they think and talk)<textarea rows="3" value={m.persona ?? ''} on:change={(e) => save(m, { persona: e.target.value })}></textarea></label>
 									<div class="two">
-										<label>Voice
-											<select value={m.voice?.name ?? ''} on:change={(e) => setVoice(m, 'name', e.target.value)}>
-												<option value="">Automatic</option>
-												{#each voices as v}<option value={v}>{v}</option>{/each}
-											</select>
-										</label>
-										<label>Workers per shift<input type="number" min="0" max="6" value={m.max_workers ?? 3} on:change={(e) => save(m, { max_workers: Number(e.target.value) })} /></label>
+										<div class="lab">Voice
+											<Picker
+												label="Voice"
+												size="sm"
+												value={m.voice?.name ?? ''}
+												options={[{ value: '', label: 'Automatic' }, ...voices.map((v) => ({ value: v, label: v }))]}
+												on:change={(e) => setVoice(m, 'name', e.detail)}
+											/>
+										</div>
+										<div class="lab">Workers per shift
+											<Stepper label="Workers per shift" size="sm" min={0} max={6} value={m.max_workers ?? 3} on:change={(e) => save(m, { max_workers: e.detail })} />
+										</div>
 									</div>
 									<div class="two">
 										<label>Pitch {m.voice?.pitch ?? 1}<input type="range" min="0.5" max="1.6" step="0.05" value={m.voice?.pitch ?? 1} on:change={(e) => setVoice(m, 'pitch', Number(e.target.value))} /></label>
@@ -491,10 +510,8 @@
 		gap: 6px;
 	}
 	.conn input,
-	.conn select,
 	.edit input:not([type='range']),
-	.edit textarea,
-	.edit select {
+	.edit textarea {
 		background: var(--input-bg);
 		border: 1px solid var(--border);
 		border-radius: 8px;
@@ -582,6 +599,21 @@
 		gap: 3px;
 		font-size: 0.75rem;
 		color: var(--text-secondary);
+	}
+	.edit .lab {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 3px;
+		font-size: 0.75rem;
+		color: var(--text-secondary);
+	}
+	.edit .lab > :global(.picker) {
+		width: 100%;
+	}
+	.conn-to {
+		flex: 0 0 120px;
+		min-width: 0;
 	}
 	.two {
 		display: grid;

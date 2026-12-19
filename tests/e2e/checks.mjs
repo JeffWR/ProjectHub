@@ -36,7 +36,7 @@ export const checks = {
 		ok(pkg.format === 'projecthub-branch/1' && pkg.managers.length === 2, 'package has the branch and its managers');
 		ok(pkg.connections.gives[0]?.to === 'social' && pkg.code?.pages.includes('/training'), 'package carries connection points and code');
 		ok(!JSON.stringify(pkg).includes('user_id'), 'no account ids in the package');
-		await page.locator('input[type=range]').first().evaluate((el) => { el.value = '3'; el.dispatchEvent(new Event('change', { bubbles: true })); }); await settle();
+		await page.getByRole('radiogroup', { name: 'Branch priority' }).getByRole('radio', { name: '3' }).click(); await settle();
 		ok(w('hq_agents', 'PATCH').some((x) => x.body.priority === 3), 'branch priority saves');
 	},
 	'hq/meeting': async ({ page, go, ok, w, settle }) => {
@@ -86,10 +86,13 @@ export const checks = {
 		await go('/content');
 		await page.getByRole('button', { name: /New item/ }).click(); await settle();
 		await page.getByPlaceholder('Content title…').fill('Race-week vlog');
-		ok(await page.locator('form.add-form select[title^="Link a workout"] option').count() > 1, 'workouts from Training offered as links');
+		await page.getByRole('button', { name: 'Linked workout' }).click();
+		ok(await page.getByRole('option').count() > 1, 'workouts from Training offered as links');
+		await page.getByRole('option').nth(1).click(); await settle();
 		await page.getByRole('button', { name: 'Add', exact: true }).click(); await settle();
 		ok(w('content_items', 'POST')[0]?.body.title === 'Race-week vlog', 'new item saved');
-		await page.getByRole('button', { name: /Script/ }).first().click(); await settle();
+		ok(!!w('content_items', 'POST')[0]?.body.training_activity_id, 'picked workout saved with it');
+		await page.getByTitle('Draft script').first().click(); await settle();
 		ok(w('hq_orders', 'POST').length === 1, 'Script sends an HQ order');
 	},
 };

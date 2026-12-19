@@ -87,7 +87,17 @@ try {
 				const res = await page.goto(BASE + r, { waitUntil: 'networkidle' });
 				if (!res || res.status() >= 400) continue; // page not on this branch
 				await page.waitForTimeout(1000);
-				await page.screenshot({ path: path.join(OUT, `${r.slice(1)}-${w}.png`) });
+				if (w === 1440) {
+					// Jeff's rule: no native pop-out controls (select, number spinners, date/time pickers)
+					const native = await page.locator('select, input[type=number], input[type=date], input[type=time], input[type=datetime-local]').count();
+					console.log(`${native ? 'FAIL' : 'PASS'} ${r}: no native dropdowns or spinners${native ? ` (${native} found)` : ''}`);
+					if (native) failed++;
+					// Desktop pages must never be wider than the window
+					const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+					console.log(`${wide ? 'FAIL' : 'PASS'} ${r}: no sideways scroll at ${w}px`);
+					if (wide) failed++;
+				}
+				await page.screenshot({ path: path.join(OUT, `${r.slice(1).replace(/\//g, '-')}-${w}.png`) });
 			}
 			await context.close();
 		}

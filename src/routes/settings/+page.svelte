@@ -16,6 +16,8 @@
 		X
 	} from 'lucide-svelte';
 	import { fade, fly } from 'svelte/transition';
+	import Segmented from '$lib/components/ui/Segmented.svelte';
+	import { themes, themeLabels } from '$lib/themes';
 
 	// UI State
 	let activeTab = 'timer';
@@ -196,23 +198,22 @@
 								<span class="subtext">Select the visual style</span>
 							</div>
 							<div class="select-wrapper">
-								<select bind:value={settings.theme}>
-									<option value="dark">Focus Dark</option>
-									<option value="red">Pomodoro Red</option>
-									<option value="blue">Deep Blue</option>
-									<option value="amoled">Midnight</option>
-								</select>
+								<Segmented label="Color theme" bind:value={settings.theme} options={Object.keys(themes).map((k) => ({ value: k, label: themeLabels[k] }))} />
 							</div>
 						</div>
 
 						<div class="list-item">
 							<label>Start of Week</label>
 							<div class="select-wrapper">
-								<select bind:value={settings.startOfWeek}>
-									<option value="monday">Monday</option>
-									<option value="sunday">Sunday</option>
-									<option value="saturday">Saturday</option>
-								</select>
+								<Segmented
+									label="Start of week"
+									bind:value={settings.startOfWeek}
+									options={[
+										{ value: 'monday', label: 'Mon' },
+										{ value: 'sunday', label: 'Sun' },
+										{ value: 'saturday', label: 'Sat' }
+									]}
+								/>
 							</div>
 						</div>
 
@@ -712,22 +713,6 @@
 	}
 	.toggle-switch.checked .knob {
 		transform: translateX(22px);
-	}
-
-	/* --- COMPONENT: DROPDOWN --- */
-	.select-wrapper select {
-		appearance: none;
-		background: var(--set-card-bg);
-		border: 1px solid var(--glass-border);
-		color: var(--text-primary);
-		padding: 10px 36px 10px 16px;
-		border-radius: 10px;
-		font-size: 0.95rem;
-		cursor: pointer;
-		background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
-		background-repeat: no-repeat;
-		background-position: right 10px center;
-		background-size: 16px;
 	}
 
 	/* --- COMPONENT: SLIDER --- */

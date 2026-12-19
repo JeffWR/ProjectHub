@@ -1,6 +1,7 @@
 <script>
     import { fade, fly } from 'svelte/transition';
     import { X, Check } from 'lucide-svelte';
+    import Stepper from '$lib/components/ui/Stepper.svelte';
 
     export let isOpen = false;
     export let taskToEdit = null; // NEW: Accepts a task object
@@ -64,7 +65,7 @@
                 </label>
 
                 <div class="row">
-                    <label>Priority
+                    <div class="lbl">Priority
                         <div class="prio-selector">
                             {#each priorities as p}
                                 <button 
@@ -76,11 +77,11 @@
                                 </button>
                             {/each}
                         </div>
-                    </label>
+                    </div>
 
-                    <label>Est. Time (min)
-                        <input type="number" bind:value={estTime} min="1" max="120" />
-                    </label>
+                    <div class="lbl">Est. time
+                        <Stepper label="Estimated minutes" bind:value={estTime} min={5} max={240} step={5} suffix="min" />
+                    </div>
                 </div>
             </div>
 
@@ -104,14 +105,15 @@
 
     .form-body { padding: 22px 24px; display: flex; flex-direction: column; gap: 16px; }
 
-    label { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); display: flex; flex-direction: column; gap: 7px; }
+    label, .lbl { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); display: flex; flex-direction: column; gap: 7px; }
     input, textarea { padding: 11px 12px; border-radius: var(--radius-sm, 8px); border: 1px solid var(--border); background: var(--input-bg); color: var(--text-primary); font-family: inherit; font-size: 0.95rem; transition: 0.15s; }
     input::placeholder, textarea::placeholder { color: var(--text-faint); }
     textarea { resize: none; }
     input:focus, textarea:focus { border-color: var(--border-strong); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 22%, transparent); }
 
     .row { display: flex; gap: 16px; }
-    .row label { flex: 1; }
+    .row label, .row .lbl { flex: 1; }
+    .lbl :global(.stepper) { align-self: flex-start; }
 
     .prio-selector { display: flex; background: var(--input-bg); border: 1px solid var(--border); padding: 3px; border-radius: var(--radius-sm, 8px); }
     .prio-selector button { flex: 1; border: none; background: transparent; padding: 8px; font-size: 0.8rem; font-weight: 500; cursor: pointer; border-radius: 6px; color: var(--text-muted); transition: 0.15s; }
