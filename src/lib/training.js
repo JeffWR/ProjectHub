@@ -69,7 +69,7 @@ export function estimateTss(minutes, rpe) {
  *  connected yet or the function isn't deployed, so the page still renders. */
 export async function syncStrava() {
 	try {
-		const { error } = await supabase.functions.invoke('strava-sync', { method: 'POST' });
+		const { error } = await supabase.functions.invoke('strava-sync', { method: 'POST', body: {} });
 		return !error;
 	} catch {
 		return false;
@@ -79,8 +79,26 @@ export async function syncStrava() {
 /** One-time: get the Strava authorize URL for this user. */
 export async function connectStravaUrl() {
 	const { data, error } = await supabase.functions.invoke('strava-sync?action=connect', { method: 'POST' });
-	if (error || !data?.url) throw new Error('Strava sync is not deployed yet (needs the Strava API app keys).');
+	if (error || !data?.url) throw new Error(await fnError(error, 'Strava is not set up yet (Client ID / Secret missing).'));
 	return data.url;
+}
+
+/** Called by /strava/callback: trade the one-time code for a token, then first sync.
+ *  Returns how many workouts were imported. */
+export async function finishStravaConnect(code, state) {
+	if (!code || !state) throw new Error('Strava did not send a code. Try Connect Strava again.');
+	const { data, error } = await supabase.functions.invoke('strava-sync', { method: 'POST', body: { code, state } });
+	if (error) throw new Error(await fnError(error, 'Could not connect Strava.'));
+	return data?.upserted ?? 0;
+}
+
+async function fnError(error, fallback) {
+	try {
+		const t = await error?.context?.text?.();
+		return t ? `${fallback} ${t}` : fallback;
+	} catch {
+		return fallback;
+	}
 }
 
 // ── Connection point for other departments ──────────────────────────────────
