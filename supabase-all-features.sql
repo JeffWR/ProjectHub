@@ -10,6 +10,9 @@
 --   4. Career
 --   5. Branch Reviews
 --   6. Projects (adds column to hq_orders)
+--   7. Reminders
+--   8. Study
+--   9. Content
 --
 -- After running, insert yourself as owner once:
 --   insert into public.hq_owners (user_id)
@@ -485,6 +488,121 @@ begin
 			'using ((select auth.uid()) = user_id and (select public.hq_is_owner())) '
 			'with check ((select auth.uid()) = user_id and (select public.hq_is_owner()))', t, t);
 	end loop;
+end $$;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 8. REMINDERS — in-app bell + full management page
+-- ════════════════════════════════════════════════════════════════════════════
+
+create table if not exists public.reminders (
+	id            uuid        primary key default gen_random_uuid(),
+	user_id       uuid        not null default auth.uid() references auth.users on delete cascade,
+	title         text        not null,
+	due           timestamptz not null,
+	repeat        text        not null default 'none'  check (repeat  in ('none', 'daily', 'weekly')),
+	channel       text        not null default 'app'   check (channel in ('app', 'email')),
+	done          boolean     not null default false,
+	source        text        not null default 'order' check (source  in ('task', 'deadline', 'training', 'order')),
+	snoozed_until timestamptz,
+	created_at    timestamptz not null default now()
+);
+
+create index if not exists reminders_user_due on public.reminders (user_id, due);
+
+alter table public.reminders enable row level security;
+drop policy if exists "reminders owner" on public.reminders;
+create policy "reminders owner" on public.reminders for all to authenticated
+	using ((select auth.uid()) = user_id and (select public.hq_is_owner()))
+	with check ((select auth.uid()) = user_id and (select public.hq_is_owner()));
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 9. STUDY — UCI class tracker with deadlines, spaced review, exam prep
+-- ════════════════════════════════════════════════════════════════════════════
+
+create table if not exists public.study_courses (
+	id uuid primary key default gen_random_uuid(),
+	user_id uuid not null default auth.uid() references auth.users on delete cascade,
+	code text not null,
+	name text not null,
+	term text not null,
+	color text not null default '#7b8cde',
+	created_at timestamptz not null default now()
+);
+
+create table if not exists public.study_deadlines (
+	id uuid primary key default gen_random_uuid(),
+	user_id uuid not null default auth.uid() references auth.users on delete cascade,
+	course_id uuid not null references public.study_courses on delete cascade,
+	title text not null,
+	kind text not null default 'hw' check (kind in ('hw', 'exam', 'project', 'quiz')),
+	due timestamptz not null,
+	weight numeric,
+	done boolean not null default false,
+	created_at timestamptz not null default now()
+);
+
+create table if not exists public.study_sessions (
+	id uuid primary key default gen_random_uuid(),
+	user_id uuid not null default auth.uid() references auth.users on delete cascade,
+	course_id uuid not null references public.study_courses on delete cascade,
+	start timestamptz not null default now(),
+	minutes int not null check (minutes > 0),
+	topic text not null,
+	confidence int not null default 3 check (confidence between 1 and 5),
+	created_at timestamptz not null default now()
+);
+
+create index if not exists study_deadlines_due_idx on public.study_deadlines (user_id, due);
+create index if not exists study_sessions_start_idx on public.study_sessions (user_id, start desc);
+
+do $$
+declare t text;
+begin
+	foreach t in array array['study_courses', 'study_deadlines', 'study_sessions'] loop
+		execute format('alter table public.%I enable row level security', t);
+		execute format('drop policy if exists "%s owner" on public.%I', t, t);
+		execute format(
+			'create policy "%s owner" on public.%I for all to authenticated '
+			'using ((select auth.uid()) = user_id and (select public.hq_is_owner())) '
+			'with check ((select auth.uid()) = user_id and (select public.hq_is_owner()))', t, t);
+	end loop;
+end $$;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 10. CONTENT — Ironman + build-in-public content pipeline
+-- ════════════════════════════════════════════════════════════════════════════
+
+create table if not exists public.content_items (
+	id uuid primary key default gen_random_uuid(),
+	user_id uuid not null default auth.uid() references auth.users on delete cascade,
+	title text not null,
+	channel text not null default 'instagram'
+		check (channel in ('instagram', 'tiktok', 'youtube', 'x', 'linkedin')),
+	status text not null default 'idea'
+		check (status in ('idea', 'scripted', 'filmed', 'edited', 'posted')),
+	due timestamptz,
+	training_activity_id text,
+	project_ref text,
+	script_md text,
+	shot_list_md text,
+	posted_url text,
+	notes text,
+	created_at timestamptz not null default now(),
+	updated_at timestamptz not null default now()
+);
+
+create index if not exists content_items_due_idx on public.content_items (user_id, due);
+create index if not exists content_items_status_idx on public.content_items (user_id, status);
+
+alter table public.content_items enable row level security;
+
+do $$
+begin
+	execute format('drop policy if exists "content_items owner" on public.content_items');
+	execute format(
+		'create policy "content_items owner" on public.content_items for all to authenticated '
+		'using ((select auth.uid()) = user_id and (select public.hq_is_owner())) '
+		'with check ((select auth.uid()) = user_id and (select public.hq_is_owner()))');
 end $$;
 
 -- ════════════════════════════════════════════════════════════════════════════
