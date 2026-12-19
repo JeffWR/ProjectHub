@@ -53,6 +53,18 @@
 		cancelled: 'Cancelled'
 	};
 
+	let accessNote = '';
+	async function askAccess() {
+		try {
+			await hq.requestAccess(accessNote);
+			addToast('Request sent', 'success');
+			await refresh();
+		} catch (e) {
+			addToast(e.message, 'error');
+		}
+	}
+	$: pending = (data?.access?.requests ?? []).filter((r) => r.status === 'pending');
+
 	async function refresh() {
 		if (!$user) return;
 		loading = true;
@@ -190,8 +202,28 @@
 {:else if data?.private}
 	<div class="center-msg">
 		<Shield size={40} />
-		<h2>HQ is private</h2>
-		<p>This command center belongs to the site's owner.</p>
+		<h2>HQ is invite-only for now</h2>
+		<p>
+			HQ sends orders to an AI agent running on your own computer overnight. It is in a small
+			private beta while the agent setup gets easier.
+		</p>
+		{#if data.request?.status === 'pending'}
+			<p class="pill">
+				Request sent {hq.ago(data.request.created_at)}. You'll get HQ in your menu once approved.
+			</p>
+		{:else if data.request?.status === 'declined'}
+			<p class="muted">Your request wasn't approved this round.</p>
+		{:else}
+			<form class="form request" on:submit|preventDefault={askAccess}>
+				<textarea
+					rows="3"
+					maxlength="500"
+					placeholder="Optional: what would you use agents for?"
+					bind:value={accessNote}
+				></textarea>
+				<button class="primary" type="submit">Request access</button>
+			</form>
+		{/if}
 	</div>
 {:else if !data}
 	<div class="center-msg">
@@ -496,6 +528,56 @@
 			</section>
 		</div>
 	</div>
+
+	{#if data.admin}
+		<section class="card access">
+			<h3>
+				<Users size={18} /> HQ access {#if pending.length}<span class="count"
+						>{pending.length} waiting</span
+					>{/if}
+			</h3>
+			<p class="muted small">
+				Anyone can sign up for tasks, timer and stats. HQ is invite-only: approve people here and
+				they get an empty HQ of their own. Nobody ever sees your orders, rules or reports.
+			</p>
+			{#each pending as r (r.user_id)}
+				<div class="item">
+					<div class="item-main">
+						<strong>{r.email}</strong>
+						<span class="muted small"
+							>asked {hq.ago(r.created_at)}{#if r.note}: "{r.note}"{/if}</span
+						>
+					</div>
+					<button
+						class="primary"
+						on:click={() => act(() => hq.approveAccess(r.user_id), 'Approved')}>Approve</button
+					>
+					<button class="ghost" on:click={() => act(() => hq.declineAccess(r.user_id), 'Declined')}
+						>Decline</button
+					>
+				</div>
+			{:else}
+				<p class="muted small">No one is waiting.</p>
+			{/each}
+			<h3 class="gap">Members</h3>
+			{#each data.access.members as m (m.user_id)}
+				<div class="item">
+					<div class="item-main">
+						<strong>{m.email}</strong>
+						<span class="muted small">{m.role} · since {hq.ago(m.added_at)}</span>
+					</div>
+					{#if m.role !== 'admin'}
+						<button
+							class="icon"
+							title="Remove from HQ"
+							on:click={() => act(() => hq.removeMember(m.user_id), 'Removed')}
+							><X size={16} /></button
+						>
+					{/if}
+				</div>
+			{/each}
+		</section>
+	{/if}
 
 	{#if report}
 		<div class="overlay" on:click|self={() => (report = null)} role="presentation">
@@ -934,5 +1016,14 @@
 		.pill.btn {
 			margin-left: 0;
 		}
+	}
+
+	.access {
+		margin-top: 20px;
+	}
+	.request {
+		width: 100%;
+		max-width: 420px;
+		margin-top: 8px;
 	}
 </style>

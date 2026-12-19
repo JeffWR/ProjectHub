@@ -30,3 +30,19 @@ supabase.auth.onAuthStateChange((event, session) => {
         authError.set(null);
     }
 });
+
+// 5. HQ membership: HQ is invite-only (see supabase-hq.sql / supabase-multi-user.sql).
+// Members see the HQ tab; everyone else can request access from Settings.
+export const hqMember = writable(false);
+let checkedFor = null;
+user.subscribe(async (u) => {
+    if (!u) {
+        checkedFor = null;
+        hqMember.set(false);
+        return;
+    }
+    if (checkedFor === u.id) return; // token refreshes re-emit the same user
+    checkedFor = u.id;
+    const { data, error } = await supabase.rpc('hq_is_owner');
+    hqMember.set(!error && !!data);
+});
