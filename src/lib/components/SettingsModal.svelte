@@ -1,9 +1,9 @@
 <script>
 	import { createEventDispatcher } from 'svelte';
 	import { fade, scale } from 'svelte/transition';
-	import { X, User, LogOut, Loader2, Mail } from 'lucide-svelte';
+	import { X, User, LogOut, Loader2, Mail, Download, Trash2, Building2 } from 'lucide-svelte';
 	import { supabase } from '$lib/supabase';
-	import { user } from '$lib/stores/auth';
+	import { user, hqMember } from '$lib/stores/auth';
 	import { addToast } from '$lib/stores/toast';
 	import { settings } from '$lib/stores/settings';
 	import { themes, themeLabels } from '$lib/themes';
@@ -119,7 +119,92 @@
 		}
 	}
 
-	// 2. HANDLE LOGOUT
+	const redirectBase = () =>
+		import.meta.env.PROD ? 'https://project-hubs.com' : window.location.origin;
+
+	// 3. FORGOT PASSWORD: Supabase emails a link that opens /reset
+	async function handleForgot() {
+		if (!emailRegex.test(email)) {
+			addToast('Type your email above first', 'error');
+			return;
+		}
+		loading = true;
+		const { error } = await supabase.auth.resetPasswordForEmail(email, {
+			redirectTo: `${redirectBase()}/reset`
+		});
+		loading = false;
+		if (error) addToast(error.message, 'error');
+		else addToast('If that email has an account, a reset link is on its way.', 'success');
+	}
+
+	// 4. RESEND VERIFICATION
+	async function handleResend() {
+		loading = true;
+		const { error } = await supabase.auth.resend({
+			type: 'signup',
+			email,
+			options: { emailRedirectTo: redirectBase() }
+		});
+		loading = false;
+		if (error) addToast(error.message, 'error');
+		else addToast('Verification email sent again.', 'success');
+	}
+
+	// 5. YOUR DATA: download everything, or delete the account and all of its rows
+	async function handleExport() {
+		loading = true;
+		try {
+			const [tasksRes, sessionsRes] = await Promise.all([
+				supabase.from('tasks').select('*'),
+				supabase.from('pomodoro_sessions').select('*')
+			]);
+			if (tasksRes.error) throw tasksRes.error;
+			if (sessionsRes.error) throw sessionsRes.error;
+			const blob = new Blob(
+				[
+					JSON.stringify(
+						{
+							exported_at: new Date().toISOString(),
+							email: $user.email,
+							tasks: tasksRes.data,
+							pomodoro_sessions: sessionsRes.data
+						},
+						null,
+						2
+					)
+				],
+				{ type: 'application/json' }
+			);
+			const a = document.createElement('a');
+			a.href = URL.createObjectURL(blob);
+			a.download = `projecthub-export-${new Date().toISOString().slice(0, 10)}.json`;
+			a.click();
+			URL.revokeObjectURL(a.href);
+		} catch (error) {
+			addToast(error.message || 'Export failed', 'error');
+		} finally {
+			loading = false;
+		}
+	}
+
+	let confirmDelete = false;
+	let deleteText = '';
+	async function handleDeleteAccount() {
+		if (deleteText !== 'DELETE') return;
+		loading = true;
+		const { error } = await supabase.rpc('delete_my_account');
+		if (error) {
+			loading = false;
+			addToast(error.message, 'error');
+			return;
+		}
+		await supabase.auth.signOut();
+		loading = false;
+		addToast('Your account and all of its data were deleted.', 'success');
+		dispatch('close');
+	}
+
+	// 6. HANDLE LOGOUT
 	async function handleSignOut() {
 		loading = true;
 		try {
@@ -158,19 +243,59 @@
 				<div class="user-info">
 					<h3>My Account</h3>
 					<span class="email">{$user.email}</span>
-					<span class="badge free">Free Plan</span>
+					<span class="badge free">Free</span>
 				</div>
 			</div>
 
 			<div class="divider"></div>
 
 			<div class="section">
-				<h3>Subscription</h3>
+				<h3>Your data</h3>
 				<p class="sub-text">
-					Upgrade to Pro to sync across unlimited devices and unlock advanced analytics.
+					Only you can see your tasks and stats. Download a copy any time, or delete the account and
+					everything in it.
 				</p>
-				<button class="btn-upgrade">Upgrade to Pro ($5/mo)</button>
+				<div class="data-actions">
+					<button class="btn-secondary" on:click={handleExport} disabled={loading}>
+						<Download size={16} /> Download my data
+					</button>
+					<button
+						class="btn-danger-text"
+						on:click={() => (confirmDelete = !confirmDelete)}
+						disabled={loading}
+					>
+						<Trash2 size={16} /> Delete account
+					</button>
+				</div>
+				{#if confirmDelete}
+					<div class="delete-confirm">
+						<p class="sub-text">
+							This permanently deletes your account, tasks, sessions and HQ data. Type
+							<strong>DELETE</strong> to confirm.
+						</p>
+						<input
+							bind:value={deleteText}
+							placeholder="DELETE"
+							aria-label="Type DELETE to confirm"
+						/>
+						<button
+							class="btn-danger"
+							disabled={deleteText !== 'DELETE' || loading}
+							on:click={handleDeleteAccount}
+						>
+							Delete forever
+						</button>
+					</div>
+				{/if}
 			</div>
+
+			{#if !$hqMember}
+				<div class="section">
+					<a class="hq-invite" href="/hq" on:click={() => dispatch('close')}>
+						<Building2 size={16} /> Agent HQ is invite-only. Request access →
+					</a>
+				</div>
+			{/if}
 
 			<div class="divider"></div>
 		{:else}
@@ -185,6 +310,9 @@
 					<div class="magic-sent">
 						<Mail size={32} />
 						<p>Check your email! Click the verification link to activate your account.</p>
+						<button class="btn-text" on:click={handleResend} disabled={loading}>
+							Didn't get it? Send again
+						</button>
 						<button class="btn-text" on:click={() => (showEmailVerification = false)}>
 							Back to login
 						</button>
@@ -219,6 +347,12 @@
 							{isSignUp ? 'Create Account' : 'Sign In'}
 						{/if}
 					</button>
+
+					{#if !isSignUp}
+						<button class="btn-text forgot" on:click={handleForgot} disabled={loading}>
+							Forgot password?
+						</button>
+					{/if}
 
 					<div class="toggle-auth">
 						<span>
@@ -382,7 +516,7 @@
 		justify-content: center;
 		font-weight: 700;
 		font-size: 1.2rem;
-		color: white;
+		color: var(--on-primary);
 	}
 	.user-info {
 		display: flex;
@@ -470,12 +604,12 @@
 	/* BUTTONS */
 	.btn-primary {
 		width: 100%;
-		background: white;
-		color: var(--color-primary);
+		background: var(--color-primary);
+		color: var(--on-primary);
 		border: none;
 		padding: 12px;
 		border-radius: 10px;
-		font-weight: 700;
+		font-weight: 600;
 		cursor: pointer;
 		display: flex;
 		justify-content: center;
@@ -485,29 +619,11 @@
 		font-size: 1rem;
 	}
 	.btn-primary:hover {
-		transform: translateY(-2px);
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+		filter: brightness(1.06);
 	}
 	.btn-primary:disabled {
 		opacity: 0.5;
 		cursor: not-allowed;
-	}
-
-	.btn-upgrade {
-		width: 100%;
-		background: linear-gradient(135deg, #ffd700 0%, #ffa500 100%);
-		color: black;
-		border: none;
-		padding: 12px;
-		border-radius: 10px;
-		font-weight: 700;
-		cursor: pointer;
-		box-shadow: 0 4px 15px rgba(255, 215, 0, 0.1);
-		transition: 0.2s;
-	}
-	.btn-upgrade:hover {
-		transform: translateY(-1px);
-		box-shadow: 0 6px 20px rgba(255, 215, 0, 0.25);
 	}
 
 	.modal-footer {
@@ -521,7 +637,7 @@
 	.btn-signout {
 		background: transparent;
 		border: none;
-		color: #ff7675;
+		color: var(--danger);
 		cursor: pointer;
 		display: flex;
 		align-items: center;
@@ -536,7 +652,7 @@
 
 	.magic-sent {
 		background: rgba(76, 175, 80, 0.1);
-		color: #81c784;
+		color: var(--success);
 		padding: 20px;
 		border-radius: 12px;
 		border: 1px solid rgba(76, 175, 80, 0.3);
@@ -597,7 +713,7 @@
 		width: 44px;
 		height: 44px;
 		border-radius: 12px;
-		border: 2px solid transparent;
+		border: 2px solid var(--border-strong);
 		transition:
 			border-color 0.15s,
 			transform 0.15s;
@@ -643,7 +759,7 @@
 		transition: background 0.2s;
 	}
 	.toggle-btn.active {
-		background: #4caf50;
+		background: var(--success);
 	}
 	.toggle-knob {
 		width: 22px;
@@ -660,7 +776,7 @@
 	.notif-warning {
 		margin: 8px 0 0 0;
 		font-size: 0.78rem;
-		color: #ff7675;
+		color: var(--danger);
 		line-height: 1.4;
 	}
 
@@ -684,5 +800,75 @@
 		.sub-text {
 			font-size: 0.8rem;
 		}
+	}
+
+	/* YOUR DATA */
+	.data-actions {
+		display: flex;
+		gap: 10px;
+		flex-wrap: wrap;
+		margin-top: 10px;
+	}
+	.btn-secondary,
+	.btn-danger-text,
+	.btn-danger {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		border-radius: 10px;
+		padding: 8px 14px;
+		font-weight: 600;
+		cursor: pointer;
+		font-size: 0.85rem;
+	}
+	.btn-secondary {
+		background: var(--surface);
+		border: 1px solid var(--border-strong);
+		color: var(--text-primary);
+	}
+	.btn-danger-text {
+		background: transparent;
+		border: 1px solid transparent;
+		color: var(--danger);
+	}
+	.btn-danger {
+		background: var(--danger);
+		border: none;
+		color: white;
+	}
+	.btn-danger:disabled {
+		opacity: 0.4;
+		cursor: not-allowed;
+	}
+	.delete-confirm {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		margin-top: 12px;
+		padding: 12px;
+		border: 1px solid var(--danger);
+		border-radius: 12px;
+	}
+	.delete-confirm input {
+		padding: 8px 10px;
+		border-radius: 8px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text-primary);
+	}
+	.hq-invite {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--text-muted);
+		font-size: 0.85rem;
+		text-decoration: none;
+	}
+	.hq-invite:hover {
+		color: var(--text-primary);
+	}
+	.forgot {
+		align-self: flex-end;
+		font-size: 0.8rem;
 	}
 </style>

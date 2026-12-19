@@ -7,13 +7,16 @@
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import { user } from '$lib/stores/auth';
+	import { user, hqMember } from '$lib/stores/auth';
 	import { loadTasks } from '$lib/stores/tasks';
 	import { settings } from '$lib/stores/settings';
-	import { themes } from '$lib/themes';
+	import { themes, DEFAULT_THEME } from '$lib/themes';
 	import { addToast } from '$lib/stores/toast';
 
 	let showSettings = false;
+	let guestBannerClosed = browser && sessionStorage.getItem('ph_guest_banner') === 'closed';
+	// Re-run the nav indicator when the HQ tab appears or disappears
+	$: ($hqMember, browser && setTimeout(recalcIndicator, 0));
 
 	// Prevent hydration flash for user icon
 	let hydrated = false;
@@ -67,7 +70,7 @@
 	// Runs whenever settings.theme changes. Sets CSS custom properties on <html>
 	// so every component can consume them via var(--...).
 	$: if (browser) {
-		const t = themes[$settings.theme] ?? themes.pomodoro;
+		const t = themes[$settings.theme] ?? themes[DEFAULT_THEME];
 		Object.entries(t).forEach(([key, val]) => {
 			document.documentElement.style.setProperty(key, val);
 		});
@@ -101,7 +104,7 @@
 	<nav class="top-nav">
 		<div class="nav-left">
 			<div class="logo-icon">
-				<Hexagon size={28} strokeWidth={2.5} />
+				<Hexagon size={18} strokeWidth={2.5} />
 			</div>
 			<span class="brand-name">ProjectHub</span>
 		</div>
@@ -114,44 +117,43 @@
 					class:active={$page.url.pathname === '/tasks'}
 					bind:this={navLinks['/tasks']}
 				>
-					<ListTodo size={18} /> Tasks
+					<ListTodo size={16} /> Tasks
 				</a>
 				<a
 					href="/timer"
 					class:active={$page.url.pathname === '/timer'}
 					bind:this={navLinks['/timer']}
 				>
-					<Timer size={18} /> Timer
+					<Timer size={16} /> Timer
 				</a>
 				<a
 					href="/stats"
 					class:active={$page.url.pathname === '/stats'}
 					bind:this={navLinks['/stats']}
 				>
-					<BarChart3 size={18} /> Stats
+					<BarChart3 size={16} /> Stats
 				</a>
-				<a
-					href="/hq"
-					class:active={$page.url.pathname === '/hq'}
-					bind:this={navLinks['/hq']}
-				>
-					<Building2 size={18} /> HQ
-				</a>
-				<a
-					href="/training"
-					class:active={$page.url.pathname === '/training'}
-					bind:this={navLinks['/training']}
-				>
-					<Activity size={18} /> Training
-				</a>
+				{#if $hqMember}
+					<a
+						href="/hq"
+						class:active={$page.url.pathname === '/hq'}
+						bind:this={navLinks['/hq']}
+					>
+						<Building2 size={16} /> HQ
+					</a>
+					<a
+						href="/training"
+						class:active={$page.url.pathname === '/training'}
+						bind:this={navLinks['/training']}
+					>
+						<Activity size={16} /> Training
+					</a>
+				{/if}
 			</div>
 		</div>
 
-		<div class="nav-sync">
-			<SyncStatus />
-		</div>
-
 		<div class="nav-right">
+			<SyncStatus />
 			<button
 				class="profile-btn"
 				on:click={() => (showSettings = true)}
@@ -172,6 +174,23 @@
 		</div>
 	</nav>
 
+	{#if hydrated && !$user && !guestBannerClosed}
+		<div class="guest-banner" role="status">
+			<span>Your tasks are only saved in this browser.</span>
+			<button class="guest-cta" on:click={() => (showSettings = true)}>
+				Create a free account
+			</button>
+			<button
+				class="guest-close"
+				aria-label="Dismiss"
+				on:click={() => {
+					guestBannerClosed = true;
+					sessionStorage.setItem('ph_guest_banner', 'closed');
+				}}>×</button
+			>
+		</div>
+	{/if}
+
 	<main>
 		<slot />
 	</main>
@@ -190,14 +209,16 @@
 			<BarChart3 size={22} />
 			<span>Stats</span>
 		</a>
-		<a href="/hq" class:active={$page.url.pathname === '/hq'}>
-			<Building2 size={22} />
-			<span>HQ</span>
-		</a>
-		<a href="/training" class:active={$page.url.pathname === '/training'}>
-			<Activity size={22} />
-			<span>Training</span>
-		</a>
+		{#if $hqMember}
+			<a href="/hq" class:active={$page.url.pathname === '/hq'}>
+				<Building2 size={22} />
+				<span>HQ</span>
+			</a>
+			<a href="/training" class:active={$page.url.pathname === '/training'}>
+				<Activity size={22} />
+				<span>Training</span>
+			</a>
+		{/if}
 		<button
 			class="bottom-nav-btn"
 			on:click={() => (showSettings = true)}
@@ -214,31 +235,68 @@
 </div>
 
 <style>
-	/* CSS VARIABLE DEFAULTS (pomodoro theme — overridden by JS on load) */
+	/* CSS VARIABLE DEFAULTS (Graphite theme; the active theme overrides these on load) */
 	:global(:root) {
-		--bg-gradient: linear-gradient(135deg, #ba4949 0%, #d65a5a 100%);
-		--color-primary: #ba4949;
-		--color-primary-2: #d65a5a;
-		--text-primary: #ffffff;
-		--text-secondary: rgba(255, 255, 255, 0.7);
-		--text-muted: rgba(255, 255, 255, 0.5);
-		--text-faint: rgba(255, 255, 255, 0.4);
-		--surface: rgba(255, 255, 255, 0.1);
-		--surface-hover: rgba(255, 255, 255, 0.15);
-		--surface-modal: rgba(30, 30, 30, 0.95);
-		--border: rgba(255, 255, 255, 0.1);
-		--border-strong: rgba(255, 255, 255, 0.2);
-		--input-bg: rgba(0, 0, 0, 0.2);
+		--bg-gradient: #0e1014;
+		--color-primary: #f25f4c;
+		--color-primary-2: #ff7d6b;
+		--on-primary: #ffffff;
+		--text-primary: #eceef2;
+		--text-secondary: #a7acb7;
+		--text-muted: #7a808c;
+		--text-faint: #59606b;
+		--surface: #15171c;
+		--surface-hover: #191c22;
+		--surface-modal: #17191f;
+		--border: #23262e;
+		--border-strong: #31353e;
+		--input-bg: #0f1115;
+		--card-bg: #1d2027;
+		--card-border: #2a2e37;
+		--card-text: #eceef2;
+		--card-text-2: #a7acb7;
+		--card-muted: #7a808c;
+		--track: #2a2e37;
+		--nav-active-bg: #272b34;
+		--nav-active-text: #ffffff;
+		--success: #3ecf8e;
+		--warning: #f5b041;
+		--danger: #ff6b6b;
+		--info: #5aa9ff;
+
+		/* Shared scale: one font, one set of radii, used by every page */
+		--font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+		--radius-lg: 18px;
+		--radius-md: 12px;
+		--radius-sm: 8px;
+		--page-max: 1360px;
 	}
 
 	:global(body) {
 		margin: 0;
-		font-family: 'Poppins', sans-serif;
+		font-family: var(--font);
+		font-feature-settings: 'cv11', 'ss01';
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
 		background: var(--bg-gradient);
+		background-attachment: fixed;
 		color: var(--text-primary);
 		height: 100vh;
 		/* overflow: hidden is fine on desktop only — mobile overrides below */
 		overflow: hidden;
+	}
+
+	/* Form controls don't inherit the page font by default */
+	:global(button),
+	:global(input),
+	:global(select),
+	:global(textarea) {
+		font-family: inherit;
+	}
+
+	:global(:focus-visible) {
+		outline: 2px solid var(--color-primary);
+		outline-offset: 2px;
 	}
 
 	.app-shell {
@@ -249,73 +307,73 @@
 
 	/* ── TOP NAV (desktop) ── */
 	.top-nav {
-		height: 80px;
-		padding: 0 40px;
-		display: flex;
+		height: 68px;
+		width: 100%;
+		max-width: var(--page-max);
+		margin: 0 auto;
+		padding: 0 20px;
+		box-sizing: border-box;
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
 		align-items: center;
-		justify-content: space-between;
-		position: relative;
 		flex-shrink: 0;
 	}
 
 	.nav-left {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		z-index: 10;
+		gap: 10px;
 	}
 	.logo-icon {
+		width: 34px;
+		height: 34px;
+		border-radius: 10px;
+		background: var(--color-primary);
+		color: var(--on-primary);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 	}
 	.brand-name {
 		font-weight: 700;
-		font-size: 1.5rem;
-		letter-spacing: -0.5px;
+		font-size: 1.1rem;
+		letter-spacing: -0.02em;
 	}
 
 	.nav-center {
-		position: absolute;
-		left: 50%;
-		transform: translateX(-50%);
-		background: var(--surface-hover);
-		padding: 6px;
-		border-radius: 50px;
-		backdrop-filter: blur(10px);
+		background: var(--surface);
+		padding: 4px;
+		border-radius: 999px;
 		border: 1px solid var(--border);
 	}
 
 	.nav-links-wrapper {
 		position: relative;
 		display: flex;
-		gap: 8px;
+		gap: 2px;
 	}
 
 	.nav-indicator {
 		position: absolute;
-		top: 50%;
-		transform: translateY(-50%);
-		height: 44px;
-		background: white;
-		border: 1px solid var(--border-strong);
-		border-radius: 40px;
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-		transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+		top: 0;
+		bottom: 0;
+		background: var(--nav-active-bg);
+		border-radius: 999px;
+		transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 		z-index: 0;
 	}
 
 	a {
 		color: var(--text-secondary);
 		text-decoration: none;
-		padding: 10px 24px;
-		border-radius: 40px;
+		padding: 8px 18px;
+		border-radius: 999px;
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		font-size: 0.9rem;
+		font-size: 0.875rem;
 		font-weight: 500;
-		transition: color 0.2s ease;
+		transition: color 0.15s ease;
 		position: relative;
 		z-index: 1;
 	}
@@ -325,33 +383,29 @@
 	}
 
 	a.active {
-		color: var(--color-primary);
+		color: var(--nav-active-text);
 		font-weight: 600;
 	}
 
-	.nav-sync {
-		position: absolute;
-		right: 180px;
-		z-index: 10;
-	}
-
 	.nav-right {
-		z-index: 10;
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 10px;
 	}
 
 	.profile-btn {
 		background: var(--surface);
-		border: 1px solid var(--border-strong);
+		border: 1px solid var(--border);
 		color: var(--text-primary);
-		padding: 6px 6px 6px 16px;
-		border-radius: 30px;
+		padding: 4px 4px 4px 14px;
+		border-radius: 999px;
 		cursor: pointer;
-		font-family: 'Poppins', sans-serif;
-		font-weight: 600;
+		font-weight: 500;
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		transition: 0.2s;
+		gap: 10px;
+		transition: background 0.15s, border-color 0.15s;
 	}
 
 	.profile-btn:hover {
@@ -360,26 +414,27 @@
 	}
 
 	.user-name {
-		font-size: 0.9rem;
+		font-size: 0.875rem;
 	}
 
 	.avatar-circle {
-		width: 32px;
-		height: 32px;
-		background: white;
-		color: var(--color-primary);
+		width: 30px;
+		height: 30px;
+		background: var(--color-primary);
+		color: var(--on-primary);
 		border-radius: 50%;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		font-weight: 700;
+		font-size: 0.85rem;
 	}
 
 	main {
 		flex: 1;
 		display: flex;
 		justify-content: center;
-		align-items: center;
+		align-items: flex-start;
 		min-height: 0;
 		/* overflow: hidden only on desktop — mobile overrides to visible */
 		overflow: hidden;
@@ -405,7 +460,7 @@
 
 		main {
 			/* Leave room for bottom nav — let content scroll naturally with the page */
-			padding-bottom: 65px;
+			padding-bottom: calc(64px + env(safe-area-inset-bottom));
 			align-items: flex-start;
 			overflow: visible;
 			height: auto;
@@ -418,9 +473,9 @@
 			bottom: 0;
 			left: 0;
 			right: 0;
-			height: 65px;
+			height: 64px;
 			background: var(--surface-modal);
-			border-top: 1px solid var(--border-strong);
+			border-top: 1px solid var(--border);
 			backdrop-filter: blur(20px);
 			-webkit-backdrop-filter: blur(20px);
 			z-index: 100;
@@ -434,22 +489,21 @@
 			flex-direction: column;
 			align-items: center;
 			justify-content: center;
-			gap: 3px;
+			gap: 4px;
 			color: var(--text-muted);
 			text-decoration: none;
-			font-size: 0.65rem;
-			font-weight: 600;
-			letter-spacing: 0.3px;
+			font-size: 0.68rem;
+			font-weight: 500;
 			background: none;
 			border: none;
 			cursor: pointer;
-			font-family: 'Poppins', sans-serif;
 			padding: 0;
-			transition: color 0.2s ease;
+			transition: color 0.15s ease;
 		}
 
 		.bottom-nav a.active {
 			color: var(--text-primary);
+			font-weight: 600;
 			border-radius: 0;
 			padding: 0;
 		}
@@ -462,14 +516,46 @@
 		.avatar-circle-sm {
 			width: 24px;
 			height: 24px;
-			background: white;
-			color: var(--color-primary);
+			background: var(--color-primary);
+			color: var(--on-primary);
 			border-radius: 50%;
 			display: flex;
 			align-items: center;
 			justify-content: center;
 			font-weight: 700;
-			font-size: 0.75rem;
+			font-size: 0.72rem;
 		}
+	}
+
+	/* Signed-out nudge: shown until the visitor makes an account or dismisses it */
+	.guest-banner {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 12px;
+		flex-wrap: wrap;
+		margin: 0 auto;
+		padding: 8px 16px;
+		font-size: 0.9rem;
+		color: var(--text-muted);
+		background: var(--surface);
+		border-bottom: 1px solid var(--border-strong);
+	}
+	.guest-cta {
+		background: var(--color-primary);
+		color: white;
+		border: none;
+		border-radius: 999px;
+		padding: 6px 14px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.guest-close {
+		background: transparent;
+		border: none;
+		color: var(--text-faint);
+		font-size: 1.2rem;
+		cursor: pointer;
+		line-height: 1;
 	}
 </style>
