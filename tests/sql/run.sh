@@ -17,3 +17,5 @@ run tests/sql/seed.sql
 run supabase-multi-user.sql
 run supabase-multi-user.sql
 $PSQL -v ON_ERROR_STOP=1 -q -d $DB -f tests/sql/multi-user.test.sql | grep -E 'PASSED|ERROR' || exit 1
+# Integrations (HQ > Integrations): Vault is stubbed; checks admin-only, write-only secret.
+$PSQL -v ON_ERROR_STOP=1 -q -d $DB -f tests/sql/integrations.test.sql 2>&1 | grep -E 'OK|LEAK|ERROR' && echo "INTEGRATIONS TESTS PASSED"

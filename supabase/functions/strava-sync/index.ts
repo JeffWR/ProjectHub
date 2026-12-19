@@ -4,10 +4,9 @@
  * Exchanges or refreshes a Strava OAuth token stored in the strava_tokens table,
  * then upserts new activities into training_activities (first time: last 180 days).
  *
- * Required Supabase secrets (set via `supabase secrets set` or the dashboard):
- *   STRAVA_CLIENT_ID      – from https://www.strava.com/settings/api
- *   STRAVA_CLIENT_SECRET  – from the same page
- *
+ * Strava app keys: entered once by an HQ admin in HQ > Integrations (stored in
+ * public.integrations + Supabase Vault, read here with integration_credentials).
+ * Env vars STRAVA_CLIENT_ID / STRAVA_CLIENT_SECRET still win if set.
  *   STRAVA_REDIRECT_URI   – optional, default https://project-hubs.com/strava/callback
  *                           (its domain must be the app's "Authorization Callback Domain")
  *
@@ -106,15 +105,22 @@ async function handle(req: Request): Promise<Response> {
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  const clientId = Deno.env.get('STRAVA_CLIENT_ID')!;
-  const clientSecret = Deno.env.get('STRAVA_CLIENT_SECRET')!;
-
-  if (!clientId || !clientSecret) {
-    return new Response('STRAVA_CLIENT_ID / STRAVA_CLIENT_SECRET secrets not set', { status: 500 });
-  }
 
   // Service-role client — bypasses RLS so we can write to strava_tokens.
   const admin = createClient(supabaseUrl, serviceKey);
+
+  let clientId = Deno.env.get('STRAVA_CLIENT_ID') ?? '';
+  let clientSecret = Deno.env.get('STRAVA_CLIENT_SECRET') ?? '';
+  if (!clientId || !clientSecret) {
+    const { data: creds } = await admin.rpc('integration_credentials', { p_provider: 'strava' }).maybeSingle();
+    clientId = creds?.client_id ?? '';
+    clientSecret = creds?.client_secret ?? '';
+  }
+  if (!clientId || !clientSecret) {
+    return new Response(JSON.stringify({ error: 'not_configured', message: 'Add the Strava keys in HQ > Integrations first.' }), {
+      status: 409, headers: { 'Content-Type': 'application/json' },
+    });
+  }
 
   // Every call is made by a signed-in user (their JWT).
   const authHeader = req.headers.get('Authorization');
@@ -145,6 +151,20 @@ async function handle(req: Request): Promise<Response> {
     });
   }
 
+  // ?action=disconnect: revoke our access at Strava and forget the token
+  // (synced workouts stay).
+  if (url.searchParams.get('action') === 'disconnect') {
+    const { data: row } = await admin.from('strava_tokens').select('access_token').eq('user_id', user.id).maybeSingle();
+    if (row?.access_token) {
+      await fetch('https://www.strava.com/oauth/deauthorize', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${row.access_token}` },
+      }).catch(() => null);
+    }
+    await admin.from('strava_tokens').delete().eq('user_id', user.id);
+    return new Response(JSON.stringify({ ok: true }), { headers: { 'Content-Type': 'application/json' } });
+  }
+
   // ── OAuth code exchange (one-time, from /strava/callback) ──
   if (code) {
     // state was signed by the ?action=connect step above, for this same user.
@@ -171,6 +191,7 @@ async function handle(req: Request): Promise<Response> {
     const { error: saveErr } = await admin.from('strava_tokens').upsert({
       user_id: userId,
       athlete_id: tok.athlete?.id,
+      athlete_name: [tok.athlete?.firstname, tok.athlete?.lastname].filter(Boolean).join(' ') || null,
       access_token: tok.access_token,
       refresh_token: tok.refresh_token,
       expires_at: new Date(tok.expires_at * 1000).toISOString(),
