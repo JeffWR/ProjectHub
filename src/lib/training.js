@@ -9,8 +9,9 @@ async function q(promise) {
 
 /** Load everything the /training page needs in one shot. */
 export async function loadAll() {
+	// 26 weeks: the volume chart shows 12, but fitness (a 42-day average) needs a run-up.
 	const twelveWeeksAgo = new Date();
-	twelveWeeksAgo.setDate(twelveWeeksAgo.getDate() - 84);
+	twelveWeeksAgo.setDate(twelveWeeksAgo.getDate() - 182);
 
 	const ws = startOfWeek(new Date());
 	const we = new Date(ws);
@@ -143,4 +144,63 @@ export function fmtDuration(secs) {
 export function fmtDist(m) {
 	if (m >= 1000) return `${(m / 1000).toFixed(1)} km`;
 	return `${Math.round(m)} m`;
+}
+
+// ── Training load: fitness (CTL), fatigue (ATL), form (TSB) ─────────────────
+// The classic performance-management model: exponentially weighted averages of
+// daily TSS over 42 days (fitness) and 7 days (fatigue); form = fitness - fatigue.
+
+/** TSS for one activity: the stored estimate, else ~50 per hour (moderate endurance). */
+export function activityTss(a) {
+	if (a.tss_est != null) return Number(a.tss_est);
+	if (a.sport === 'strength') return Math.round((a.moving_time_s / 3600) * 40);
+	return Math.round((a.moving_time_s / 3600) * 50);
+}
+
+/** One row per local day for the last `days` days: { date, tss, ctl, atl, tsb }. */
+export function trainingLoad(activities, days = 84, now = new Date()) {
+	const byDay = new Map();
+	let first = null;
+	for (const a of activities) {
+		const k = localDate(new Date(a.start));
+		byDay.set(k, (byDay.get(k) ?? 0) + activityTss(a));
+		if (!first || k < first) first = k;
+	}
+	const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+	const start = first ? parseDay(first) : new Date(end);
+	const kC = 1 - Math.exp(-1 / 42);
+	const kA = 1 - Math.exp(-1 / 7);
+	let ctl = 0;
+	let atl = 0;
+	const out = [];
+	for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+		const k = localDate(d);
+		const tss = byDay.get(k) ?? 0;
+		const tsb = ctl - atl; // form uses yesterday's numbers: how fresh you are this morning
+		ctl += (tss - ctl) * kC;
+		atl += (tss - atl) * kA;
+		out.push({ date: k, tss, ctl, atl, tsb });
+	}
+	return out.slice(-days);
+}
+
+/** Plain-words reading of form (TSB) and the weekly fitness ramp. */
+export function loadAdvice(rows) {
+	if (!rows.length) return null;
+	const t = rows[rows.length - 1];
+	const weekAgo = rows[Math.max(0, rows.length - 8)];
+	const ramp = t.ctl - weekAgo.ctl;
+	let form;
+	if (t.tsb > 15) form = { tone: 'fresh', text: 'Very fresh. Good for a race or a test; fitness slips if it lasts.' };
+	else if (t.tsb > 5) form = { tone: 'fresh', text: 'Fresh. A good day for a key session.' };
+	else if (t.tsb >= -10) form = { tone: 'ok', text: 'Neutral. Normal training.' };
+	else if (t.tsb >= -30) form = { tone: 'build', text: 'Building. Productive fatigue; keep easy days easy.' };
+	else form = { tone: 'risk', text: 'Deep fatigue. Plan a recovery day.' };
+	const rampNote =
+		ramp > 8
+			? 'Fitness is rising fast (over 8 a week). Injury risk goes up; hold the load.'
+			: ramp < -5
+				? 'Fitness is dropping. Fine in a taper or rest week.'
+				: 'Ramp rate is in a safe range.';
+	return { ...t, ramp, form, rampNote };
 }
