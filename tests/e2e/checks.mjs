@@ -100,6 +100,8 @@ export const checks = {
 		tables.hq_access_requests = [];
 		await go('/hq');
 		const panel = page.locator('#integrations');
+		ok(await panel.count() === 0, 'Integrations and access start folded away');
+		await page.getByRole('button', { name: /Integrations & HQ access/ }).click(); await settle();
 		ok(await panel.count() === 1, 'admin sees Integrations');
 		ok(await panel.getByText('Not set up').count() === 1, 'Strava shows Not set up');
 		await panel.getByLabel('Client ID').fill('123456');
