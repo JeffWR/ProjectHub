@@ -8,6 +8,7 @@
 	import * as hq from '$lib/hq';
 	import { payroll, nodeStats, pointsFor, packageBranch, buildTree } from '$lib/company';
 	import { say, stop, loadVoices, voiceNames } from '$lib/speech';
+	import { ORG } from '$lib/departments';
 	import CircuitTree from '$lib/components/CircuitTree.svelte';
 	import ManagerAvatar from '$lib/components/ManagerAvatar.svelte';
 	import {
@@ -126,7 +127,7 @@
 	}
 
 	function exportBranch(b) {
-		const pkg = packageBranch(b, tree);
+		const pkg = packageBranch(b, tree, deptOf(b));
 		const url = URL.createObjectURL(new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' }));
 		const a = Object.assign(document.createElement('a'), { href: url, download: `branch-${b.slug}.json` });
 		a.click();
@@ -143,6 +144,8 @@
 		editing = bySlug[e.detail.manager]?.id ?? null;
 	}
 
+	// The code side of the same branch (pages, lib, SQL, workers) from src/lib/departments.js.
+	const deptOf = (b) => ORG.departments.find((d) => d.id === b.slug) ?? null;
 	const setVoice = (m, k, v) => save(m, { voice: { ...(m.voice ?? {}), [k]: v } });
 	const fmt = (ts) => new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric' });
 	const STATUS = { queued: 'Queued', claimed: 'Picked up', running: 'Working', done: 'Done', partial: 'Partly done', failed: 'Failed', cancelled: 'Cancelled' };
@@ -241,6 +244,14 @@
 						{/each}
 					{/each}
 					<button class="link small" on:click={() => setConnection(branch, (branch.connections ?? []).length, { to: tree.find((t) => t.slug !== branch.slug)?.slug, gives: 'what it shares' })}>+ connection</button>
+
+					{#if deptOf(branch)}
+						{@const dp = deptOf(branch)}
+						<div class="small muted">
+							{#if dp.status === 'held'}Its pages are held until a tool can fill them (no hand entry).{/if}
+							{#each dp.pages ?? [] as pg}<a class="pagelink" href={pg.href}>Open {pg.label}</a>{/each}
+						</div>
+					{/if}
 
 					<h4>Managers and their workers</h4>
 					{#each branch.managers as m (m.id)}
@@ -576,6 +587,11 @@
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 8px;
+	}
+	.pagelink {
+		color: var(--c);
+		margin-right: 10px;
+		font-weight: 600;
 	}
 	.memo {
 		margin: 2px 0;

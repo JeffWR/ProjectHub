@@ -24,7 +24,7 @@ export const DEFAULT_TREE = [
 		color: '#f97316',
 		priority: 5,
 		description: 'Training, data and planning for the Ironman.',
-		connections: [{ to: 'content', gives: 'ride and race schedule, session highlights, numbers worth showing' }],
+		connections: [{ to: 'social', gives: 'ride and race schedule, session highlights, numbers worth showing' }],
 		managers: [
 			M('ironman-coach', 'Kona', 'Coach',
 				'Calm, steady endurance coach. Short sentences, leads with the one number that matters, protects recovery, says no to junk miles.',
@@ -58,7 +58,7 @@ export const DEFAULT_TREE = [
 		color: '#facc15',
 		priority: 3,
 		description: 'Internships, projects to show, applications.',
-		connections: [{ to: 'content', gives: 'projects worth posting about' }],
+		connections: [{ to: 'social', gives: 'projects worth posting about' }],
 		managers: [
 			M('career-strategist', 'Atlas', 'Career strategist',
 				'Direct, ambitious mentor. Turns what Jeff already built into proof for recruiters.',
@@ -66,7 +66,7 @@ export const DEFAULT_TREE = [
 		]
 	},
 	{
-		slug: 'content',
+		slug: 'social', // same id as the Social media department in src/lib/departments.js
 		name: 'Content',
 		icon: 'camera',
 		color: '#ec4899',
@@ -135,7 +135,9 @@ export function buildTree(nodes) {
 
 // A branch as a standalone package: the branch, its managers and its connection
 // points (what it gives, what it takes). Import it into another HQ or run it alone.
-export function packageBranch(branch, allBranches) {
+// dept: the matching entry from src/lib/departments.js ORG, if any (its pages, lib file,
+// SQL file, workers and provides/uses become the package's code section).
+export function packageBranch(branch, allBranches, dept = null) {
 	const takes = allBranches
 		.filter((o) => o.slug !== branch.slug)
 		.flatMap((o) => (o.connections ?? []).filter((c) => c.to === branch.slug).map((c) => ({ from: o.slug, gets: c.gives })));
@@ -144,7 +146,17 @@ export function packageBranch(branch, allBranches) {
 		format: 'projecthub-branch/1',
 		branch: strip({ ...branch, managers: undefined }),
 		managers: (branch.managers ?? []).map(strip),
-		connections: { gives: branch.connections ?? [], takes }
+		connections: { gives: branch.connections ?? [], takes },
+		code: dept
+			? {
+					pages: (dept.pages ?? []).map((p) => p.href),
+					lib: dept.lib ?? null,
+					sql: dept.sql ?? null,
+					workers: dept.workers ?? [],
+					provides: dept.provides ?? {},
+					uses: dept.uses ?? {}
+				}
+			: null
 	};
 }
 

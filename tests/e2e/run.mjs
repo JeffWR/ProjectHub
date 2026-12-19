@@ -23,7 +23,7 @@ const { mockSupabase, MOCK_URL } = await import('./mock.mjs');
 const { checks } = await import('./checks.mjs');
 const shots = !process.argv.includes('--no-shots');
 const PORT = 5199;
-const PAGES = ['/today', '/tasks', '/timer', '/stats', '/training', '/content', '/hq'];
+const PAGES = ['/today', '/tasks', '/timer', '/stats', '/training', '/content', '/hq', '/hq/company', '/hq/meeting'];
 
 // 1. dev server with the fake Supabase
 const vite = spawn(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), 'dev', '--port', String(PORT), '--strictPort'], {

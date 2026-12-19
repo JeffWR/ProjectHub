@@ -16,12 +16,13 @@ const branchSum = (pay, tree) => tree.reduce((s, b) => s + pay[b.slug].share, 0)
 test('default tree: Jeff\'s branches, several managers, slugs unique, connections point at real branches', () => {
 	const names = DEFAULT_TREE.map((b) => b.name);
 	for (const n of ['Ironman', 'Academics', 'Career', 'Content', 'Finances']) assert.ok(names.includes(n));
+	for (const id of ['ironman', 'social', 'academics']) assert.ok(DEFAULT_TREE.some((b) => b.slug === id), `matches departments.js id ${id}`);
 	assert.equal(DEFAULT_TREE.find((b) => b.slug === 'ironman').managers.length, 3);
 	const { branches, managers } = treeRows();
 	const slugs = [...branches, ...managers].map((x) => x.slug);
 	assert.equal(new Set(slugs).size, slugs.length);
 	for (const b of DEFAULT_TREE) for (const c of b.connections) assert.ok(branches.some((x) => x.slug === c.to), c.to);
-	assert.ok(DEFAULT_TREE.find((b) => b.slug === 'ironman').connections.some((c) => c.to === 'content'));
+	assert.ok(DEFAULT_TREE.find((b) => b.slug === 'ironman').connections.some((c) => c.to === 'social'));
 });
 
 test('no votes: branch pay follows priority and sums to 100; managers split their branch', () => {
@@ -73,7 +74,10 @@ test('buildTree and packageBranch: a branch lifts out with its connection points
 	];
 	const tree = buildTree(nodes);
 	assert.equal(tree[0].managers.length, 1);
-	const pkg = packageBranch(tree[0], tree);
+	const pkg = packageBranch(tree[0], tree, { pages: [{ href: '/training' }], lib: 'src/lib/training.js', provides: { recentActivities: 'src/lib/training.js' } });
+	assert.deepEqual(pkg.code.pages, ['/training']);
+	assert.equal(pkg.code.provides.recentActivities, 'src/lib/training.js');
+	assert.equal(packageBranch(tree[0], tree).code, null);
 	assert.equal(pkg.format, 'projecthub-branch/1');
 	assert.deepEqual(pkg.connections.gives, [{ to: 'content', gives: 'rides' }]);
 	assert.deepEqual(pkg.connections.takes, [{ from: 'content', gets: 'questions' }]);
