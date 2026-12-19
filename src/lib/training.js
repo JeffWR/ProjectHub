@@ -79,7 +79,7 @@ export async function syncStrava() {
 /** One-time: get the Strava authorize URL for this user. */
 export async function connectStravaUrl() {
 	const { data, error } = await supabase.functions.invoke('strava-sync?action=connect', { method: 'POST' });
-	if (error || !data?.url) throw new Error(await fnError(error, 'Strava is not set up yet (Client ID / Secret missing).'));
+	if (error || !data?.url) throw new Error(await fnError(error, 'Strava isn\'t set up yet: add its keys in HQ > Integrations.'));
 	return data.url;
 }
 

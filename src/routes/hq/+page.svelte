@@ -10,6 +10,7 @@
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import Stepper from '$lib/components/ui/Stepper.svelte';
 	import TimeField from '$lib/components/ui/TimeField.svelte';
+	import IntegrationsPanel from '$lib/components/IntegrationsPanel.svelte';
 	import {
 		Send,
 		Pause,
@@ -566,6 +567,7 @@
 	</div>
 
 	{#if data.admin}
+		<IntegrationsPanel />
 		<section class="card access">
 			<h3>
 				<Users size={18} /> HQ access {#if pending.length}<span class="count"
