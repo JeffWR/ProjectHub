@@ -23,12 +23,15 @@
 		RotateCcw,
 		Trash2,
 		Copy,
-		Gauge
+		Gauge,
+		Settings2,
+		ChevronDown
 	} from 'lucide-svelte';
 
 	let data = null;
 	let loading = false;
 	let loadError = '';
+	let showAdmin = false; // integrations + access stay folded away until asked for
 
 	// forms
 	let order = {
@@ -273,11 +276,82 @@
 		<MeetingCard />
 
 		<div class="grid">
-			<!-- COLUMN 1: ORDERS -->
+			<!-- COLUMN 1: what came back (reports) and what's running -->
+			<div class="stack">
+			<!-- COLUMN 2: REPORTS -->
 			<section class="card">
-				<h3><Send size={18} /> New order</h3>
+				<h3>
+					<ScrollText size={18} /> Reports {#if unread}<span class="count">{unread} new</span>{/if}
+				</h3>
+				{#each data.reports as r (r.id)}
+					<button class="item report {r.read ? '' : 'unread'}" on:click={() => open(r.id)}>
+						<div class="item-main">
+							<strong>{r.title}</strong>
+							<span class="muted small">
+								{fmtTime(r.created_at)}{#if r.stop}{' · '}{r.stop}{/if}{#if r.spent != null}{' · '}{Number(r.spent).toFixed(1)}%{/if}
+							</span>
+						</div>
+					</button>
+				{:else}
+					<p class="muted small">Finished work lands here.</p>
+				{/each}
+			</section>
+
+				<section class="card">
+					<h3><Send size={18} /> Orders</h3>
+				<h4>In progress ({active.length})</h4>
+				{#each active as o (o.id)}
+					<div class="item">
+						<div class="item-main">
+							<span class="badge {o.status}">{STATUS_LABEL[o.status]}</span>
+							<strong>{o.title}</strong>
+							<span class="muted small">
+								{agentsById[o.agent_id]?.name ?? o.skill}
+								· {o.status === 'queued' ? `starts ${hq.ago(o.run_after)}` : hq.ago(o.claimed_at)}
+							</span>
+						</div>
+						<button
+							class="icon"
+							title="Cancel"
+							on:click={() => act(() => hq.cancelOrder(o.id), 'Cancelled')}><X size={16} /></button
+						>
+					</div>
+				{:else}
+					<p class="muted small">Nothing queued.</p>
+				{/each}
+
+				<h4>Finished</h4>
+				{#each finished.slice(0, 12) as o (o.id)}
+					<div class="item">
+						<div class="item-main">
+							<span class="badge {o.status}">{STATUS_LABEL[o.status]}</span>
+							<strong>{o.title}</strong>
+							<span class="muted small">
+								{hq.ago(o.finished_at ?? o.created_at)}{#if o.spent != null}{' · '}used {Number(o.spent).toFixed(1)}%{/if}
+							</span>
+							{#if o.summary}<span class="small">{o.summary}</span>{/if}
+						</div>
+						<button
+							class="icon"
+							title="Run again"
+							on:click={() => act(() => hq.requeueOrder(o.id), 'Re-queued')}
+							><RotateCcw size={16} /></button
+						>
+						<button class="icon" title="Delete" on:click={() => act(() => hq.deleteOrder(o.id))}
+							><Trash2 size={16} /></button
+						>
+					</div>
+				{/each}
+				</section>
+			</div>
+
+			<!-- COLUMN 2: give direction, machines and budget -->
+			<div class="stack">
+				<section class="card">
+					<h3><Send size={18} /> New order</h3>
 				<form on:submit|preventDefault={submitOrder} class="form">
 					<input placeholder="What should get done?" bind:value={order.title} maxlength="200" />
+					{#if order.title.trim()}
 					<textarea
 						rows="4"
 						placeholder="Instructions, context, what a great result looks like…"
@@ -336,75 +410,12 @@
 							/>
 						</span>
 					</div>
-					<button class="primary" type="submit" disabled={!order.title.trim()}>Send order</button>
+					<button class="primary" type="submit">Send order</button>
+					{/if}
 				</form>
 
-				<h4>In progress ({active.length})</h4>
-				{#each active as o (o.id)}
-					<div class="item">
-						<div class="item-main">
-							<span class="badge {o.status}">{STATUS_LABEL[o.status]}</span>
-							<strong>{o.title}</strong>
-							<span class="muted small">
-								{agentsById[o.agent_id]?.name ?? o.skill}
-								· {o.status === 'queued' ? `starts ${hq.ago(o.run_after)}` : hq.ago(o.claimed_at)}
-							</span>
-						</div>
-						<button
-							class="icon"
-							title="Cancel"
-							on:click={() => act(() => hq.cancelOrder(o.id), 'Cancelled')}><X size={16} /></button
-						>
-					</div>
-				{:else}
-					<p class="muted small">Nothing queued.</p>
-				{/each}
-
-				<h4>Finished</h4>
-				{#each finished.slice(0, 12) as o (o.id)}
-					<div class="item">
-						<div class="item-main">
-							<span class="badge {o.status}">{STATUS_LABEL[o.status]}</span>
-							<strong>{o.title}</strong>
-							<span class="muted small">
-								{hq.ago(o.finished_at ?? o.created_at)}{#if o.spent != null}{' · '}used {Number(o.spent).toFixed(1)}%{/if}
-							</span>
-							{#if o.summary}<span class="small">{o.summary}</span>{/if}
-						</div>
-						<button
-							class="icon"
-							title="Run again"
-							on:click={() => act(() => hq.requeueOrder(o.id), 'Re-queued')}
-							><RotateCcw size={16} /></button
-						>
-						<button class="icon" title="Delete" on:click={() => act(() => hq.deleteOrder(o.id))}
-							><Trash2 size={16} /></button
-						>
-					</div>
-				{/each}
-			</section>
-
-			<!-- COLUMN 2: REPORTS -->
-			<section class="card">
-				<h3>
-					<ScrollText size={18} /> Reports {#if unread}<span class="count">{unread} new</span>{/if}
-				</h3>
-				{#each data.reports as r (r.id)}
-					<button class="item report {r.read ? '' : 'unread'}" on:click={() => open(r.id)}>
-						<div class="item-main">
-							<strong>{r.title}</strong>
-							<span class="muted small">
-								{fmtTime(r.created_at)}{#if r.stop}{' · '}{r.stop}{/if}{#if r.spent != null}{' · '}{Number(r.spent).toFixed(1)}%{/if}
-							</span>
-						</div>
-					</button>
-				{:else}
-					<p class="muted small">Finished work lands here.</p>
-				{/each}
-			</section>
-
-			<!-- COLUMN 3: RULES, AGENTS, COMPUTERS, BUDGET -->
-			<section class="card">
+				</section>
+				<section class="card">
 				<h3><Shield size={18} /> Rules, focus & insights</h3>
 				<p class="muted small">Every agent reads these before each step of work.</p>
 				<form on:submit|preventDefault={submitRule} class="form">
@@ -449,43 +460,9 @@
 					</div>
 				{/each}
 
-				<h3 class="gap"><Users size={18} /> Agents</h3>
-				{#each data.agents as a (a.id)}
-					<div class="item {a.status === 'paused' ? 'dim' : ''}">
-						<div class="item-main">
-							<strong>{a.name}</strong>
-							<span class="muted small"
-								>{a.skill}{#if a.area}{' · '}{a.area}{/if}{#if a.description}{' · '}{a.description}{/if}</span
-							>
-						</div>
-						<button
-							class="icon"
-							title={a.status === 'active' ? 'Pause' : 'Resume'}
-							on:click={() =>
-								act(() => hq.setAgentStatus(a.id, a.status === 'active' ? 'paused' : 'active'))}
-						>
-							{#if a.status === 'active'}<Pause size={16} />{:else}<Play size={16} />{/if}
-						</button>
-						<button class="icon" title="Remove" on:click={() => act(() => hq.deleteAgent(a.id))}
-							><Trash2 size={16} /></button
-						>
-					</div>
-				{/each}
-				{#if showAgentForm}
-					<form on:submit|preventDefault={submitAgent} class="form">
-						<input placeholder="Name, e.g. Ironman Coach" bind:value={agentForm.name} />
-						<div class="row">
-							<Segmented label="Skill" size="sm" bind:value={agentForm.skill} options={SKILLS.map((s) => ({ value: s, label: s }))} />
-							<input placeholder="Area" bind:value={agentForm.area} />
-						</div>
-						<input placeholder="What it does" bind:value={agentForm.description} />
-						<button class="primary" type="submit">Hire</button>
-					</form>
-				{:else}
-					<button class="ghost" on:click={() => (showAgentForm = true)}>+ Hire an agent</button>
-				{/if}
-
-				<h3 class="gap"><Laptop size={18} /> Computers</h3>
+				</section>
+				<section class="card">
+				<h3><Laptop size={18} /> Computers</h3>
 				{#each data.devices as d (d.id)}
 					<div class="item">
 						<div class="item-main">
@@ -562,11 +539,58 @@
 						>
 					</label>
 				</div>
-			</section>
-		</div>
-	</div>
+				</section>
+			</div>
 
-	{#if data.admin}
+			<!-- COLUMN 3: the team -->
+			<div class="stack">
+				<section class="card">
+				<h3><Users size={18} /> Agents</h3>
+				<div class="agent-list">
+				{#each data.agents as a (a.id)}
+					<div class="item {a.status === 'paused' ? 'dim' : ''}">
+						<div class="item-main">
+							<strong>{a.name}</strong>
+							<span class="muted small"
+								>{a.skill}{#if a.area}{' · '}{a.area}{/if}{#if a.description}{' · '}{a.description}{/if}</span
+							>
+						</div>
+						<button
+							class="icon"
+							title={a.status === 'active' ? 'Pause' : 'Resume'}
+							on:click={() =>
+								act(() => hq.setAgentStatus(a.id, a.status === 'active' ? 'paused' : 'active'))}
+						>
+							{#if a.status === 'active'}<Pause size={16} />{:else}<Play size={16} />{/if}
+						</button>
+						<button class="icon" title="Remove" on:click={() => act(() => hq.deleteAgent(a.id))}
+							><Trash2 size={16} /></button
+						>
+					</div>
+				{/each}
+				</div>
+				{#if showAgentForm}
+					<form on:submit|preventDefault={submitAgent} class="form">
+						<input placeholder="Name, e.g. Ironman Coach" bind:value={agentForm.name} />
+						<div class="row">
+							<Segmented label="Skill" size="sm" bind:value={agentForm.skill} options={SKILLS.map((s) => ({ value: s, label: s }))} />
+							<input placeholder="Area" bind:value={agentForm.area} />
+						</div>
+						<input placeholder="What it does" bind:value={agentForm.description} />
+						<button class="primary" type="submit">Hire</button>
+					</form>
+				{:else}
+					<button class="ghost" on:click={() => (showAgentForm = true)}>+ Hire an agent</button>
+				{/if}
+
+				</section>
+				{#if data.admin}
+				<button class="admin-toggle" aria-expanded={showAdmin} on:click={() => (showAdmin = !showAdmin)}>
+					<Settings2 size={15} /> Integrations & HQ access
+					{#if pending.length}<span class="count">{pending.length} waiting</span>{/if}
+					<ChevronDown size={15} class={showAdmin ? 'flip' : ''} />
+				</button>
+				{#if showAdmin}
 		<IntegrationsPanel />
 		<section class="card access">
 			<h3>
@@ -615,7 +639,12 @@
 				</div>
 			{/each}
 		</section>
+				{/if}
 	{/if}
+			</div>
+		</div>
+	</div>
+
 
 	{#if report}
 		<div class="overlay" on:click|self={() => (report = null)} role="presentation">
@@ -635,9 +664,7 @@
 
 <style>
 	.hq {
-		height: calc(100vh - 68px);
-		/* short laptop screens: keep the cards usable and let the page scroll instead */
-		min-height: 660px;
+		/* a dashboard that grows with its content; the window scrolls, cards never cut off */
 		width: 100%;
 		max-width: var(--page-max, 1360px);
 		margin: 0 auto;
@@ -683,11 +710,16 @@
 		color: var(--text-primary);
 	}
 	.grid {
-		flex: 1;
-		min-height: 0;
 		display: grid;
-		grid-template-columns: 1.2fr 1fr 1fr;
+		grid-template-columns: 1.25fr 1fr 1fr;
 		gap: 16px;
+		align-items: start;
+	}
+	.stack {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		min-width: 0;
 	}
 	.card {
 		background: var(--surface);
@@ -695,8 +727,7 @@
 		border-radius: var(--radius-lg, 18px);
 		padding: 18px;
 		box-shadow: var(--shadow);
-		overflow-y: auto;
-		min-height: 0;
+		min-width: 0;
 	}
 	h3 {
 		display: flex;
@@ -1039,21 +1070,18 @@
 		font-size: 0.8rem;
 	}
 
-	@media (max-width: 1100px) and (min-width: 769px) {
-		.hq {
-			height: auto;
-			min-height: 0;
-		}
+	/* laptop windows: two columns, the team + machines column goes full width below */
+	@media (max-width: 1200px) and (min-width: 769px) {
 		.grid {
 			grid-template-columns: 1fr 1fr;
-			align-items: start;
 		}
-		.grid > .card {
-			max-height: 70vh;
-		}
-		.grid > .card:nth-child(3) {
+		.grid > .stack:nth-child(3) {
 			grid-column: 1 / -1;
-			max-height: none;
+		}
+		.agent-list {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+			column-gap: 8px;
 		}
 	}
 	@media (max-width: 768px) {
@@ -1093,7 +1121,31 @@
 	}
 
 	.access {
-		margin-top: 20px;
+		margin-top: 0;
+	}
+	.admin-toggle {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		padding: 12px 16px;
+		background: var(--surface);
+		border: 1px dashed var(--border-strong);
+		border-radius: var(--radius-lg, 18px);
+		color: var(--text-secondary);
+		font: inherit;
+		font-size: 0.88rem;
+		cursor: pointer;
+	}
+	.admin-toggle:hover {
+		color: var(--text-primary);
+	}
+	.admin-toggle :global(svg:last-child) {
+		margin-left: auto;
+		transition: transform 0.15s;
+	}
+	.admin-toggle :global(.flip) {
+		transform: rotate(180deg);
 	}
 	.request {
 		width: 100%;

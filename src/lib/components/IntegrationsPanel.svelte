@@ -160,7 +160,7 @@
 		border-radius: 18px;
 		padding: 18px;
 		box-shadow: var(--shadow);
-		margin-top: 20px;
+		margin-top: 0;
 	}
 	.integrations h3 {
 		display: flex;

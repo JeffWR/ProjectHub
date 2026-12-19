@@ -26,7 +26,16 @@
 	let loading = false;
 	let loadError = '';
 
-	let tab = 'kanban'; // 'kanban' | 'week'
+	let tab = 'kanban'; // 'kanban' | 'week' (phones and narrow windows)
+	// Computer screens show the board and the week together, so there is no tab to flip.
+	let wide = false;
+	onMount(() => {
+		const mq = matchMedia('(min-width: 1101px)');
+		const set = () => (wide = mq.matches);
+		set();
+		mq.addEventListener('change', set);
+		return () => mq.removeEventListener('change', set);
+	});
 
 	// ── week navigation ───────────────────────────────────────────────────────
 	let currentWeekStart = content.weekStart();
@@ -283,7 +292,7 @@
 				<Clapperboard size={22} />
 				<h2>Content</h2>
 			</div>
-			<div class="tab-bar">
+			<div class="tab-bar" class:hidden={wide}>
 				<button class="tab {tab === 'kanban' ? 'active' : ''}" on:click={() => (tab = 'kanban')}>
 					Kanban
 				</button>
@@ -339,7 +348,7 @@
 		{/if}
 
 		<!-- KANBAN VIEW -->
-		{#if tab === 'kanban'}
+		{#if tab === 'kanban' || wide}
 			<div class="kanban">
 				{#each content.STATUSES as status}
 					<div class="kanban-col">
@@ -402,8 +411,9 @@
 		{/if}
 
 		<!-- WEEK VIEW -->
-		{#if tab === 'week'}
+		{#if tab === 'week' || wide}
 			<div class="week-nav">
+				{#if wide}<h3 class="week-title">Posting week</h3>{/if}
 				<button class="icon-btn" on:click={prevWeek}><ChevronLeft size={18} /></button>
 				<span class="week-label">{weekLabel(currentWeekStart)}</span>
 				<button class="icon-btn" on:click={nextWeek}><ChevronRight size={18} /></button>
@@ -541,8 +551,6 @@
 <style>
 	/* ── page shell ── */
 	.page {
-		height: 100%;
-		min-height: 560px;
 		width: 100%;
 		max-width: var(--page-max, 1360px);
 		margin: 0 auto;
@@ -745,9 +753,9 @@
 		/* narrow laptop windows: the board scrolls sideways instead of squeezing cards */
 		grid-template-columns: repeat(5, minmax(210px, 1fr));
 		gap: 12px;
-		min-height: 0;
 		overflow-x: auto;
-		overflow-y: hidden;
+		align-items: start;
+		flex: none;
 	}
 
 	.kanban-col {
@@ -758,8 +766,8 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-		overflow-y: auto;
-		min-height: 0;
+		min-height: 180px;
+		box-sizing: border-box;
 	}
 
 	.col-head {
@@ -853,7 +861,15 @@
 	}
 
 	/* ── week view ── */
+	.tab-bar.hidden {
+		display: none;
+	}
+	.week-title {
+		margin: 0 8px 0 0;
+		font-size: 1rem;
+	}
 	.week-nav {
+		margin-top: 8px;
 		display: flex;
 		align-items: center;
 		gap: 12px;
@@ -916,7 +932,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
-		min-height: 60px;
+		min-height: 44px;
 	}
 
 	.week-item {
