@@ -308,8 +308,7 @@
 							<span class="badge {o.status}">{STATUS_LABEL[o.status]}</span>
 							<strong>{o.title}</strong>
 							<span class="muted small">
-								{hq.ago(o.finished_at ?? o.created_at)}{#if o.spent != null}
-									· used {Number(o.spent).toFixed(1)}%{/if}
+								{hq.ago(o.finished_at ?? o.created_at)}{#if o.spent != null}{' · '}used {Number(o.spent).toFixed(1)}%{/if}
 							</span>
 							{#if o.summary}<span class="small">{o.summary}</span>{/if}
 						</div>
@@ -336,9 +335,7 @@
 						<div class="item-main">
 							<strong>{r.title}</strong>
 							<span class="muted small">
-								{fmtTime(r.created_at)}{#if r.stop}
-									· {r.stop}{/if}{#if r.spent != null}
-									· {Number(r.spent).toFixed(1)}%{/if}
+								{fmtTime(r.created_at)}{#if r.stop}{' · '}{r.stop}{/if}{#if r.spent != null}{' · '}{Number(r.spent).toFixed(1)}%{/if}
 							</span>
 						</div>
 					</button>
@@ -392,9 +389,7 @@
 						<div class="item-main">
 							<strong>{a.name}</strong>
 							<span class="muted small"
-								>{a.skill}{#if a.area}
-									· {a.area}{/if}{#if a.description}
-									· {a.description}{/if}</span
+								>{a.skill}{#if a.area}{' · '}{a.area}{/if}{#if a.description}{' · '}{a.description}{/if}</span
 							>
 						</div>
 						<button
@@ -432,8 +427,7 @@
 						<div class="item-main">
 							<strong><span class="dot {hq.isOnline(d) ? 'ok' : ''}"></span>{d.name}</strong>
 							<span class="muted small">
-								checked in {hq.ago(d.last_seen)}{#if d.status?.running}
-									· working on {d.status.running}{/if}
+								checked in {hq.ago(d.last_seen)}{#if d.status?.running}{' · '}working on {d.status.running}{/if}
 							</span>
 						</div>
 						<button
@@ -511,8 +505,7 @@
 					<button class="icon" on:click={() => (report = null)}><X size={18} /></button>
 				</div>
 				<p class="muted small">
-					{fmtTime(report.created_at)}{#if report.stop}
-						· stopped: {report.stop}{/if}
+					{fmtTime(report.created_at)}{#if report.stop}{' · '}stopped: {report.stop}{/if}
 				</p>
 				<pre class="body">{report.body}</pre>
 			</div>
@@ -522,10 +515,13 @@
 
 <style>
 	.hq {
-		height: 100%;
+		height: calc(100vh - 68px);
+		width: 100%;
+		max-width: var(--page-max, 1360px);
+		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
-		padding: 0 40px 24px;
+		padding: 8px 20px 20px;
 		box-sizing: border-box;
 		gap: 16px;
 	}
@@ -538,18 +534,18 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 8px;
-		padding: 8px 14px;
-		border-radius: 40px;
+		padding: 7px 14px;
+		border-radius: 999px;
 		background: var(--surface);
 		border: 1px solid var(--border);
-		font-size: 0.85rem;
+		font-size: 0.82rem;
 		color: var(--text-secondary);
 	}
 	.pill.ok {
 		color: var(--text-primary);
 	}
 	.pill.ok :global(svg) {
-		color: #6ee7a0;
+		color: var(--success);
 	}
 	.pill.off :global(svg) {
 		opacity: 0.5;
@@ -561,7 +557,7 @@
 		margin-left: auto;
 	}
 	.pill.warn {
-		background: rgba(255, 196, 0, 0.25);
+		background: color-mix(in srgb, var(--warning) 22%, transparent);
 		color: var(--text-primary);
 	}
 	.grid {
@@ -574,9 +570,9 @@
 	.card {
 		background: var(--surface);
 		border: 1px solid var(--border);
-		border-radius: 20px;
-		padding: 20px;
-		backdrop-filter: blur(10px);
+		border-radius: var(--radius-lg, 18px);
+		padding: 18px;
+		box-shadow: var(--shadow);
 		overflow-y: auto;
 		min-height: 0;
 	}
@@ -585,14 +581,22 @@
 		align-items: center;
 		gap: 8px;
 		margin: 0 0 12px;
-		font-size: 1rem;
+		font-size: 0.95rem;
+		font-weight: 600;
+		letter-spacing: -0.01em;
+	}
+	h3 :global(svg) {
+		width: 16px;
+		height: 16px;
+		color: var(--text-muted);
 	}
 	h3.gap {
 		margin-top: 24px;
 	}
 	h4 {
 		margin: 20px 0 8px;
-		font-size: 0.8rem;
+		font-size: 0.72rem;
+		font-weight: 600;
 		text-transform: uppercase;
 		letter-spacing: 0.06em;
 		color: var(--text-muted);
@@ -637,6 +641,19 @@
 	select option {
 		color: #222;
 	}
+	input:focus,
+	textarea:focus,
+	select:focus {
+		outline: none;
+		border-color: var(--border-strong);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 22%, transparent);
+	}
+	input[type='checkbox'] {
+		accent-color: var(--color-primary);
+		width: 15px;
+		height: 15px;
+		padding: 0;
+	}
 	input::placeholder,
 	textarea::placeholder {
 		color: var(--text-faint);
@@ -646,8 +663,8 @@
 		cursor: pointer;
 	}
 	.primary {
-		background: white;
-		color: var(--color-primary);
+		background: var(--color-primary);
+		color: var(--on-primary);
 		border: none;
 		border-radius: 10px;
 		padding: 9px 14px;
@@ -658,8 +675,11 @@
 		gap: 6px;
 		justify-content: center;
 	}
+	.primary:hover:not(:disabled) {
+		filter: brightness(1.06);
+	}
 	.primary:disabled {
-		opacity: 0.5;
+		opacity: 0.4;
 		cursor: default;
 	}
 	.ghost {
@@ -687,24 +707,35 @@
 		align-items: flex-start;
 		gap: 6px;
 		padding: 10px 12px;
-		border-radius: 12px;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		margin-bottom: 6px;
+		border-radius: var(--radius-md, 12px);
+		background: var(--card-bg);
+		border: 1px solid var(--card-border);
+		color: var(--card-text);
+		margin-bottom: 8px;
 		width: 100%;
 		box-sizing: border-box;
 		text-align: left;
-		color: inherit;
+	}
+	.item .muted {
+		color: var(--card-muted);
+	}
+	.item.report {
+		cursor: pointer;
 	}
 	.item.report:hover {
-		background: var(--surface-hover);
+		border-color: var(--border-strong);
 	}
 	.item.unread {
 		border-color: var(--border-strong);
 	}
 	.item.unread strong::before {
-		content: '● ';
-		color: #6ee7a0;
+		content: '';
+		display: inline-block;
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		margin: 0 7px 2px 0;
+		background: var(--color-primary);
 	}
 	.item.dim {
 		opacity: 0.5;
@@ -727,36 +758,45 @@
 	.badge {
 		align-self: flex-start;
 		font-size: 0.68rem;
+		font-weight: 600;
 		padding: 2px 8px;
-		border-radius: 20px;
-		background: var(--surface-hover);
+		border-radius: 999px;
+		color: var(--card-text-2);
+		background: color-mix(in srgb, var(--card-text) 8%, transparent);
 		text-transform: uppercase;
 		letter-spacing: 0.04em;
 	}
 	.badge.running,
 	.badge.claimed {
-		background: rgba(110, 231, 160, 0.3);
+		background: color-mix(in srgb, var(--success) 16%, transparent);
+		color: var(--success);
 	}
 	.badge.done {
-		background: rgba(110, 231, 160, 0.18);
+		background: color-mix(in srgb, var(--success) 16%, transparent);
+		color: var(--success);
 	}
 	.badge.failed {
-		background: rgba(255, 80, 80, 0.35);
+		background: color-mix(in srgb, var(--danger) 16%, transparent);
+		color: var(--danger);
 	}
 	.badge.partial {
-		background: rgba(255, 196, 0, 0.3);
+		background: color-mix(in srgb, var(--warning) 16%, transparent);
+		color: var(--warning);
 	}
 	.badge.focus {
-		background: rgba(120, 170, 255, 0.35);
+		background: color-mix(in srgb, var(--info) 16%, transparent);
+		color: var(--info);
 	}
 	.badge.insight {
-		background: rgba(200, 140, 255, 0.35);
+		background: color-mix(in srgb, #a78bfa 16%, transparent);
+		color: #a78bfa;
 	}
 	.count {
 		font-size: 0.72rem;
-		background: white;
-		color: var(--color-primary);
-		border-radius: 20px;
+		font-weight: 600;
+		background: var(--color-primary);
+		color: var(--on-primary);
+		border-radius: 999px;
 		padding: 1px 8px;
 	}
 	.small {
@@ -774,7 +814,7 @@
 		margin-right: 6px;
 	}
 	.dot.ok {
-		background: #6ee7a0;
+		background: var(--success);
 	}
 	.token {
 		background: var(--input-bg);
@@ -833,7 +873,7 @@
 		max-height: 85vh;
 		display: flex;
 		flex-direction: column;
-		color: #fff;
+		color: var(--text-primary);
 	}
 	.modal-head {
 		display: flex;
@@ -862,15 +902,34 @@
 	}
 	@media (max-width: 768px) {
 		.hq {
-			padding: 0 14px 90px;
+			width: 100%;
+			max-width: 100vw;
+			padding: 12px 14px 90px;
 			overflow-y: auto;
 			height: auto;
 		}
 		.grid {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 		}
 		.card {
 			overflow: visible;
+			min-width: 0;
+		}
+		.statusbar {
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			scrollbar-width: none;
+			margin: 0 -14px;
+			padding: 0 14px;
+		}
+		.statusbar .pill {
+			flex-shrink: 0;
+			white-space: nowrap;
+		}
+		.form input,
+		.form textarea,
+		.form select {
+			font-size: 16px; /* stops iOS zooming into fields */
 		}
 		.pill.btn {
 			margin-left: 0;
