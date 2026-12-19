@@ -86,7 +86,8 @@
 				<div class="label"><Clock size={16} /> Est. Time</div>
 				<div class="time-field">
 					<input
-						type="number"
+						type="text"
+						inputmode="numeric"
 						class="time-input"
 						value={timeRaw}
 						placeholder={String(originalMinutes)}

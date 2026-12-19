@@ -4,6 +4,8 @@
 	import { addToast } from '$lib/stores/toast';
 	import * as tr from '$lib/training';
 	import TrainingLoad from '$lib/components/TrainingLoad.svelte';
+	import Stepper from '$lib/components/ui/Stepper.svelte';
+	import DateField from '$lib/components/ui/DateField.svelte';
 	import { Activity, Shield, Settings2, Trash2, Check } from 'lucide-svelte';
 
 	let data = null;
@@ -221,18 +223,18 @@
 						Race name
 						<input bind:value={sf.race_name} placeholder="Ironman Lake Placid" />
 					</label>
-					<label>
-						Race date
-						<input type="date" bind:value={sf.race_date} />
-					</label>
-					<label>
-						FTP (watts)
-						<input type="number" min="50" max="600" bind:value={sf.ftp} />
-					</label>
-					<label>
-						Max HR (bpm)
-						<input type="number" min="100" max="250" bind:value={sf.max_hr} />
-					</label>
+					<div class="sf-field">
+						<span>Race date</span>
+						<DateField label="Race date" bind:value={sf.race_date} />
+					</div>
+					<div class="sf-field">
+						<span>FTP (watts)</span>
+						<Stepper label="FTP" min={50} max={600} step={5} suffix="W" bind:value={sf.ftp} />
+					</div>
+					<div class="sf-field">
+						<span>Max HR (bpm)</span>
+						<Stepper label="Max heart rate" min={100} max={250} suffix="bpm" bind:value={sf.max_hr} />
+					</div>
 					<label>
 						Run threshold pace (min:ss /km)
 						<input bind:value={sf.threshold_pace} placeholder="4:30" />
@@ -283,8 +285,8 @@
 				<div class="chart-scroll">
 					<svg
 						viewBox="0 0 {CW + PAD_L + 8} {CH + PAD_B + 8}"
-						width="{CW + PAD_L + 8}"
-						height="{CH + PAD_B + 8}"
+						width="100%"
+						preserveAspectRatio="xMidYMid meet"
 						role="img"
 						aria-label="12-week training volume by sport"
 					>
@@ -364,47 +366,6 @@
 
 			<TrainingLoad activities={data.activities} />
 
-				<!-- Recent activities -->
-				<section class="card">
-					<h3>Recent activities</h3>
-
-					<p class="muted small log-hint">
-						{#if hasStrava}
-							Synced from Strava{syncing ? ' (checking for new activities…)' : ''}.
-							<button class="link-btn" on:click={() => sync(true)} disabled={syncing}>Sync now</button>
-						{:else}
-							Activities come from Strava automatically, nothing to type in.
-							<button class="link-btn" on:click={connectStrava}>Connect Strava</button>
-						{/if}
-					</p>
-
-					{#if recent.length === 0}
-						<p class="muted small">No activities yet. They appear here once Strava is connected.</p>
-					{:else}
-						<ul class="activity-list">
-							{#each recent as a (a.id)}
-								<li class="act-row">
-									<span class="act-icon">{SPORT_ICON[a.sport] ?? '⚡'}</span>
-									<div class="act-main">
-										<span class="act-name">{a.name || a.sport}</span>
-										<span class="act-meta muted">
-											{fmtDate(a.start)} ·
-											{tr.fmtDuration(a.moving_time_s)}
-											{#if a.distance_m > 0} · {tr.fmtDist(a.distance_m)}{/if}
-											{#if a.avg_hr} · {Math.round(a.avg_hr)} bpm{/if}
-											{#if a.tss_est} · TSS {Math.round(a.tss_est)}{/if}
-										</span>
-									</div>
-									{#if !a.strava_id}
-										<button class="del-btn" on:click={() => act(() => tr.deleteActivity(a.id), 'Removed')} title="Delete">
-											<Trash2 size={14} />
-										</button>
-									{/if}
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				</section>
 			</div><!-- .left-col -->
 
 			<!-- ── PLAN + ACTIVITIES ─────────────────────────────────────── -->
@@ -447,6 +408,48 @@
 					{/if}
 				</section>
 
+
+				<!-- Recent activities -->
+				<section class="card">
+					<h3>Recent activities</h3>
+
+					<p class="muted small log-hint">
+						{#if hasStrava}
+							Synced from Strava{syncing ? ' (checking for new activities…)' : ''}.
+							<button class="link-btn" on:click={() => sync(true)} disabled={syncing}>Sync now</button>
+						{:else}
+							Activities come from Strava automatically, nothing to type in.
+							<button class="link-btn" on:click={connectStrava}>Connect Strava</button>
+						{/if}
+					</p>
+
+					{#if recent.length === 0}
+						<p class="muted small">No activities yet. They appear here once Strava is connected.</p>
+					{:else}
+						<ul class="activity-list">
+							{#each recent as a (a.id)}
+								<li class="act-row">
+									<span class="act-icon">{SPORT_ICON[a.sport] ?? '⚡'}</span>
+									<div class="act-main">
+										<span class="act-name">{a.name || a.sport}</span>
+										<span class="act-meta muted">
+											{fmtDate(a.start)} ·
+											{tr.fmtDuration(a.moving_time_s)}
+											{#if a.distance_m > 0} · {tr.fmtDist(a.distance_m)}{/if}
+											{#if a.avg_hr} · {Math.round(a.avg_hr)} bpm{/if}
+											{#if a.tss_est} · TSS {Math.round(a.tss_est)}{/if}
+										</span>
+									</div>
+									{#if !a.strava_id}
+										<button class="del-btn" on:click={() => act(() => tr.deleteActivity(a.id), 'Removed')} title="Delete">
+											<Trash2 size={14} />
+										</button>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</section>
 			</div><!-- .right-col -->
 		</div><!-- .main-grid -->
 	</div><!-- .training -->
@@ -455,11 +458,8 @@
 <style>
 	.training {
 		width: 100%;
-		max-width: 1100px;
-		/* The layout's <main> centers its child and hides overflow, so a page taller
-		   than the window lost its top. Fill the height and scroll inside instead. */
-		height: 100%;
-		overflow-y: auto;
+		max-width: var(--page-max);
+		/* The layout's <main> scrolls on desktop, so the page just grows. */
 		box-sizing: border-box;
 		margin: 0 auto;
 		padding: 24px 24px 48px;
@@ -542,6 +542,19 @@
 	.sf-grid label input {
 		margin-top: 2px;
 	}
+	.sf-field {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 6px;
+		font-size: 0.8rem;
+	}
+	.sf-field > span {
+		opacity: 0.7;
+	}
+	.sf-field > :global(.df) {
+		width: 100%;
+	}
 	.sf-actions {
 		grid-column: 1 / -1;
 		display: flex;
@@ -604,9 +617,18 @@
 	}
 	.main-grid {
 		display: grid;
-		grid-template-columns: 1fr 380px;
+		grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
 		gap: 20px;
 		align-items: start;
+	}
+	/* Wide screens: charts get the room, plan + activities stay a readable width */
+	@media (min-width: 1600px) {
+		.main-grid { grid-template-columns: minmax(0, 1fr) 480px; }
+	}
+	/* Narrow laptop windows: plan and activities sit side by side under the charts */
+	@media (max-width: 1100px) and (min-width: 769px) {
+		.main-grid { grid-template-columns: minmax(0, 1fr); }
+		.right-col { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
 	}
 	.right-col {
 		display: flex;
@@ -617,6 +639,7 @@
 	/* ── CHART ── */
 	.chart-card { overflow: hidden; }
 	.chart-scroll { overflow-x: auto; }
+	.chart-scroll svg { display: block; max-height: 280px; }
 	.legend {
 		display: flex;
 		gap: 16px;
@@ -807,7 +830,9 @@
 
 	/* ── MOBILE ── */
 	@media (max-width: 768px) {
-		.training { padding: 16px 16px 80px; gap: 16px; height: auto; overflow: visible; }
+		.training { padding: 16px 16px 80px; gap: 16px; }
+		.right-col { display: flex; }
+		.chart-scroll svg { width: 580px; max-height: none; }
 		.sport-row { grid-template-columns: 1fr; }
 		.main-grid { grid-template-columns: 1fr; }
 		.sf-grid { grid-template-columns: 1fr 1fr; }

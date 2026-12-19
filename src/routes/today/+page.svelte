@@ -14,10 +14,8 @@
 		Zap,
 		Shield,
 		Plus,
-		X,
-		Pencil,
-		Trash2,
-		Clock
+		Clock,
+		ScrollText
 	} from 'lucide-svelte';
 
 	let data = null;
@@ -26,8 +24,6 @@
 	let loadError = '';
 
 	// event form
-	let editingEvent = null; // null = closed, {} = new, {id,...} = editing
-	let eventForm = { title: '', start: '', end: '', kind: 'work', source: '' };
 
 	// quick capture
 	let capture = { type: 'order', text: '' };
@@ -64,40 +60,56 @@
 	$: agentsById = Object.fromEntries((hqData?.agents ?? []).map((a) => [a.id, a]));
 
 	// ── timeline ──────────────────────────────────────────────────────────────
-	const TL_START = 6; // 6 am
-	const TL_END = 23; // 11 pm
-	const TL_MINS = (TL_END - TL_START) * 60; // 1020
-	const TL_PX_PER_MIN = 1; // 60px per hour: a full morning fits on a laptop screen
-	const TL_HEIGHT = TL_MINS * TL_PX_PER_MIN; // 1020px total
+	// The schedule shows only the part of the day that has something in it (plus now),
+	// stretched to the card's height, so there are no empty early-morning hours.
+	const MIN_HOURS = 8;
+	let now = new Date();
+	let tlAvail = 600; // card body height, bound below
+	const hourOf = (t) => new Date(t).getHours() + new Date(t).getMinutes() / 60;
+	$: evs = data?.events ?? [];
+	$: nowH = now.getHours() + now.getMinutes() / 60;
+	$: TL_START = (() => {
+		const first = evs.length ? Math.min(...evs.map((e) => hourOf(e.start))) : nowH;
+		return Math.max(0, Math.floor(Math.min(first, nowH)) - (Math.min(first, nowH) % 1 < 0.25 ? 1 : 0));
+	})();
+	$: TL_END = (() => {
+		const last = evs.length ? Math.max(...evs.map((e) => hourOf(e.end))) : nowH + 1;
+		let end = Math.min(24, Math.ceil(Math.max(last, nowH + 1)));
+		return Math.max(end, Math.min(24, TL_START + MIN_HOURS));
+	})();
+	$: TL_MINS = (TL_END - TL_START) * 60;
+	$: TL_PX_PER_MIN = Math.max(0.7, (tlAvail - 12) / TL_MINS);
+	$: TL_HEIGHT = TL_MINS * TL_PX_PER_MIN;
+	$: evTop = (ev) => Math.max(0, (hourOf(ev.start) - TL_START) * 60 * TL_PX_PER_MIN);
+	$: evH = (ev) => Math.max(22, ((new Date(ev.end) - new Date(ev.start)) / 60000) * TL_PX_PER_MIN);
+	$: nowY = nowH < TL_START || nowH > TL_END ? -1 : (nowH - TL_START) * 60 * TL_PX_PER_MIN;
 
-	function evTop(ev) {
-		const d = new Date(ev.start);
-		const mins = (d.getHours() - TL_START) * 60 + d.getMinutes();
-		return Math.max(0, mins * TL_PX_PER_MIN);
-	}
-	function evH(ev) {
-		const dur = (new Date(ev.end) - new Date(ev.start)) / 60000;
-		return Math.max(20, dur * TL_PX_PER_MIN);
-	}
-	function nowTop() {
-		const d = new Date();
-		const mins = (d.getHours() - TL_START) * 60 + d.getMinutes();
-		if (mins < 0 || mins > TL_MINS) return -1;
-		return mins * TL_PX_PER_MIN;
-	}
-
-	let nowY = nowTop();
 	let tlScroll;
 	let scrolledToNow = false;
-	// Open the schedule at "an hour ago" instead of 6 AM.
+	// If the day doesn't fit, open the schedule at "an hour ago".
 	$: if (tlScroll && data && !scrolledToNow) {
 		scrolledToNow = true;
 		tlScroll.scrollTop = Math.max(0, (nowY >= 0 ? nowY : 0) - 60 * TL_PX_PER_MIN);
 	}
 	onMount(() => {
-		const t = setInterval(() => (nowY = nowTop()), 60000);
+		const t = setInterval(() => (now = new Date()), 60000);
 		return () => clearInterval(t);
 	});
+
+	// ── at a glance (header tiles) ──
+	$: current = evs.find((e) => new Date(e.start) <= now && new Date(e.end) > now);
+	$: nextEv = evs.find((e) => new Date(e.start) > now);
+	const until = (t) => {
+		const m = Math.round((new Date(t) - now) / 60000);
+		return m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)}h ${m % 60 ? `${m % 60}m` : ''}`.trim();
+	};
+	$: planMins =
+		(data?.plan ?? []).reduce((a, p) => a + (p.target_minutes || 0), 0) +
+		trainingEvents.reduce((a, e) => a + (new Date(e.end) - new Date(e.start)) / 60000, 0);
+	$: planDone = (data?.plan ?? []).filter((p) => p.done).length;
+	$: planTotal = (data?.plan ?? []).length;
+	$: unread = (hqData?.reports ?? []).filter((r) => !r.read);
+	$: recentReports = (hqData?.reports ?? []).slice(0, 4);
 
 	const KIND_COLOR = {
 		training: 'rgba(110,231,160,0.35)',
@@ -116,75 +128,6 @@
 
 	const fmtTime = (ts) =>
 		new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-
-	function toHHMM(ts) {
-		const d = new Date(ts);
-		return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-	}
-
-	function openNew() {
-		const now = new Date();
-		const rMin = Math.round(now.getMinutes() / 15) * 15;
-		const hh = String(rMin === 60 ? now.getHours() + 1 : now.getHours()).padStart(2, '0');
-		const mm = String(rMin % 60).padStart(2, '0');
-		const hh2 = String(Number(hh) + 1).padStart(2, '0');
-		editingEvent = {};
-		eventForm = { title: '', start: `${hh}:${mm}`, end: `${hh2}:${mm}`, kind: 'work', source: '' };
-	}
-
-	function openEdit(ev) {
-		editingEvent = ev;
-		eventForm = {
-			title: ev.title,
-			start: toHHMM(ev.start),
-			end: toHHMM(ev.end),
-			kind: ev.kind,
-			source: ev.source ?? ''
-		};
-	}
-
-	async function saveEvent() {
-		if (!eventForm.title.trim()) return;
-		const n = new Date();
-		const todayStr = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`; // local day, not UTC
-		const startISO = new Date(`${todayStr}T${eventForm.start}`).toISOString();
-		const endISO = new Date(`${todayStr}T${eventForm.end}`).toISOString();
-		try {
-			if (editingEvent?.id) {
-				await td.updateEvent(editingEvent.id, {
-					title: eventForm.title.trim(),
-					start: startISO,
-					end: endISO,
-					kind: eventForm.kind,
-					source: eventForm.source.trim() || null
-				});
-				addToast('Event updated', 'success');
-			} else {
-				await td.addEvent({
-					title: eventForm.title.trim(),
-					start: startISO,
-					end: endISO,
-					kind: eventForm.kind,
-					source: eventForm.source.trim() || null
-				});
-				addToast('Event added', 'success');
-			}
-			editingEvent = null;
-			await refresh();
-		} catch (e) {
-			addToast(e.message, 'error');
-		}
-	}
-
-	async function delEvent(id) {
-		try {
-			await td.deleteEvent(id);
-			addToast('Removed', 'success');
-			await refresh();
-		} catch (e) {
-			addToast(e.message, 'error');
-		}
-	}
 
 	async function submitCapture() {
 		if (!capture.text.trim()) return;
@@ -247,8 +190,40 @@
 {:else}
 	<div class="today">
 		<header class="daybar">
-			<Sun size={18} />
-			<span class="daylabel">{dateLabel}</span>
+			<div class="day">
+				<Sun size={18} />
+				<span class="daylabel">{dateLabel}</span>
+			</div>
+			<div class="glance">
+				<div class="tile">
+					<span class="t-label"><Clock size={13} /> {current ? 'Now' : 'Next up'}</span>
+					{#if current}
+						<strong>{current.title}</strong>
+						<span class="muted small">until {fmtTime(current.end)}</span>
+					{:else if nextEv}
+						<strong>{nextEv.title}</strong>
+						<span class="muted small">{until(nextEv.start)} · {fmtTime(nextEv.start)}</span>
+					{:else}
+						<strong>Nothing else today</strong>
+						<span class="muted small">calendar is clear</span>
+					{/if}
+				</div>
+				<div class="tile">
+					<span class="t-label"><Dumbbell size={13} /> Training</span>
+					<strong>{planMins ? `${Math.round(planMins)} min planned` : 'Rest day'}</strong>
+					<span class="muted small">{planTotal ? `${planDone} of ${planTotal} plan sessions done` : 'from your plan and calendar'}</span>
+				</div>
+				<div class="tile">
+					<span class="t-label"><Bot size={13} /> Agents</span>
+					<strong>{workingOrders.length} working</strong>
+					<span class="muted small">{tonightOrders.length} queued for tonight</span>
+				</div>
+				<a class="tile link" href="/hq">
+					<span class="t-label"><ScrollText size={13} /> Reports</span>
+					<strong>{unread.length} new</strong>
+					<span class="muted small">{recentReports[0] ? `latest ${hq.ago(recentReports[0].created_at)}` : 'none yet'}</span>
+				</a>
+			</div>
 		</header>
 
 		<div class="grid">
@@ -307,7 +282,7 @@
 				</section>
 
 				<!-- Focus tasks -->
-				<section class="card">
+				<section class="card grow">
 					<h3><Target size={16} /> In Focus</h3>
 					{#if data.focusRules.length}
 						<div class="rules-list">
@@ -342,7 +317,7 @@
 						<span class="muted small" title="Agents copy your calendar here">from your calendar</span>
 					</div>
 
-					<div class="tl-scroll" bind:this={tlScroll}>
+					<div class="tl-scroll" bind:this={tlScroll} bind:clientHeight={tlAvail}>
 						<div class="tl-body" style="height: {TL_HEIGHT}px">
 							<!-- Hour labels + grid lines -->
 							{#each Array(TL_END - TL_START) as _, i}
@@ -380,8 +355,42 @@
 				</section>
 			</div>
 
-			<!-- ── COLUMN 3: agents + capture ── -->
+			<!-- ── COLUMN 3: capture + agents + reports ── -->
 			<div class="col">
+				<!-- Quick capture -->
+				<section class="card capture-card">
+					<h3><Zap size={16} /> Quick Capture</h3>
+					<div class="capture-tabs">
+						<button
+							class="cap-tab {capture.type === 'order' ? 'active' : ''}"
+							on:click={() => (capture = { ...capture, type: 'order' })}
+						>
+							HQ Order
+						</button>
+						<button
+							class="cap-tab {capture.type === 'task' ? 'active' : ''}"
+							on:click={() => (capture = { ...capture, type: 'task' })}
+						>
+							Task
+						</button>
+					</div>
+					<div class="capture-row">
+						<input
+							placeholder={capture.type === 'order'
+								? 'Give an agent an order…'
+								: 'Add a task to focus on…'}
+							bind:value={capture.text}
+							on:keydown={handleCaptureKey}
+						/>
+						<button
+							class="primary"
+							on:click={submitCapture}
+							disabled={!capture.text.trim() || capturing}
+						>
+							<Plus size={14} />
+						</button>
+					</div>
+				</section>
 				<!-- Agents working now -->
 				<section class="card">
 					<h3><Bot size={16} /> Agents</h3>
@@ -419,84 +428,33 @@
 					{/if}
 				</section>
 
-				<!-- Quick capture -->
-				<section class="card capture-card">
-					<h3><Zap size={16} /> Quick Capture</h3>
-					<div class="capture-tabs">
-						<button
-							class="cap-tab {capture.type === 'order' ? 'active' : ''}"
-							on:click={() => (capture = { ...capture, type: 'order' })}
-						>
-							HQ Order
-						</button>
-						<button
-							class="cap-tab {capture.type === 'task' ? 'active' : ''}"
-							on:click={() => (capture = { ...capture, type: 'task' })}
-						>
-							Task
-						</button>
-					</div>
-					<div class="capture-row">
-						<input
-							placeholder={capture.type === 'order'
-								? 'Give an agent an order…'
-								: 'Add a task to focus on…'}
-							bind:value={capture.text}
-							on:keydown={handleCaptureKey}
-						/>
-						<button
-							class="primary"
-							on:click={submitCapture}
-							disabled={!capture.text.trim() || capturing}
-						>
-							<Plus size={14} />
-						</button>
-					</div>
+				<!-- Latest reports -->
+				<section class="card grow">
+					<h3><ScrollText size={16} /> Latest reports</h3>
+					{#each recentReports as r (r.id)}
+						<a class="item report" href="/hq">
+							<div class="item-main">
+								<strong>{#if !r.read}<span class="unread"></span>{/if}{r.title}</strong>
+								<span class="muted small">{hq.ago(r.created_at)}{r.spent != null ? ` · used ${r.spent}%` : ''}</span>
+							</div>
+						</a>
+					{:else}
+						<p class="muted small">Agents post reports here when they finish work.</p>
+					{/each}
 				</section>
 			</div>
 		</div>
 	</div>
 
-	<!-- Event edit / add modal -->
-	{#if editingEvent !== null}
-		<div class="overlay" on:click|self={() => (editingEvent = null)} role="presentation">
-			<div class="modal">
-				<div class="modal-head">
-					<h3>{editingEvent?.id ? 'Edit block' : 'Add block'}</h3>
-					<button class="icon" on:click={() => (editingEvent = null)}><X size={18} /></button>
-				</div>
-				<form class="form" on:submit|preventDefault={saveEvent}>
-					<input placeholder="What are you doing?" bind:value={eventForm.title} maxlength="120" />
-					<div class="row">
-						<label class="field"
-							><span class="field-label">Start</span
-							><input type="time" bind:value={eventForm.start} /></label
-						>
-						<label class="field"
-							><span class="field-label">End</span
-							><input type="time" bind:value={eventForm.end} /></label
-						>
-					</div>
-					<div class="row">
-						<select bind:value={eventForm.kind}>
-							<option value="training">Training</option>
-							<option value="class">Class</option>
-							<option value="work">Work</option>
-							<option value="study">Study</option>
-							<option value="personal">Personal</option>
-						</select>
-						<input placeholder="Source (optional)" bind:value={eventForm.source} />
-					</div>
-					<button class="primary" type="submit" disabled={!eventForm.title.trim()}>Save</button>
-				</form>
-			</div>
-		</div>
-	{/if}
 {/if}
 
 <style>
 	.today {
 		height: 100%;
+		min-height: 640px;
+		width: 100%;
+		max-width: var(--page-max, 1360px);
+		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
 		padding: 0 32px 24px;
@@ -507,12 +465,70 @@
 
 	.daybar {
 		display: flex;
-		align-items: center;
-		gap: 8px;
+		flex-direction: column;
+		gap: 10px;
 		padding-top: 4px;
 		color: var(--text-secondary);
 		font-size: 0.9rem;
 		flex-shrink: 0;
+	}
+	.day {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.glance {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 14px;
+	}
+	.tile {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 12px 16px;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg, 18px);
+		color: var(--text-primary);
+		text-decoration: none;
+		min-width: 0;
+	}
+	.tile strong {
+		font-size: 1rem;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.tile.link:hover {
+		border-color: var(--border-strong);
+	}
+	.t-label {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 0.72rem;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--text-muted);
+		font-weight: 600;
+	}
+	/* the last card in a side column takes the leftover height, so columns end flush */
+	.col > .card.grow {
+		flex: 1 0 auto;
+	}
+	a.item.report {
+		text-decoration: none;
+		color: inherit;
+	}
+	.unread {
+		display: inline-block;
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--color-primary);
+		margin-right: 7px;
+		vertical-align: middle;
 	}
 	.daylabel {
 		font-weight: 600;
@@ -770,7 +786,6 @@
 
 	/* ── capture ── */
 	.capture-card {
-		margin-top: auto;
 	}
 	.capture-tabs {
 		display: flex;
@@ -888,57 +903,6 @@
 		color: var(--text-muted);
 	}
 
-	/* ── modal ── */
-	.overlay {
-		position: fixed;
-		inset: 0;
-		background: rgba(0, 0, 0, 0.45);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 50;
-	}
-	.modal {
-		background: var(--surface-modal);
-		border: 1px solid var(--border);
-		border-radius: 20px;
-		padding: 24px;
-		width: min(420px, 92vw);
-		color: #fff;
-	}
-	.modal-head {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		margin-bottom: 16px;
-	}
-	.modal-head h3 {
-		margin: 0;
-	}
-	.form {
-		display: flex;
-		flex-direction: column;
-		gap: 9px;
-	}
-	.row {
-		display: flex;
-		gap: 8px;
-	}
-	.row > * {
-		flex: 1;
-		min-width: 0;
-	}
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		flex: 1;
-	}
-	.field-label {
-		font-size: 0.75rem;
-		color: var(--text-muted);
-	}
-
 	/* ── center msg ── */
 	.center-msg {
 		height: 100%;
@@ -960,8 +924,30 @@
 			grid-row: 1 / 3;
 		}
 	}
-	@media (max-width: 768px) {
+	@media (max-width: 1000px) and (min-width: 769px) {
 		.today {
+			height: auto;
+			min-height: 0;
+		}
+		.timeline-col {
+			height: calc(100vh - 140px);
+			min-height: 560px;
+		}
+	}
+	@media (max-width: 1000px) {
+		.glance {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	@media (max-width: 768px) {
+		.glance {
+			gap: 10px;
+		}
+		.tile {
+			padding: 10px 12px;
+		}
+		.today {
+			min-height: 0;
 			padding: 0 14px 90px;
 			overflow-y: auto;
 			height: auto;

@@ -305,6 +305,8 @@
 ══════════════════════════════════════════ */
 	.desktop-page {
 		height: calc(100vh - 68px);
+		/* short laptop screens: the page scrolls instead of squashing the charts */
+		min-height: 700px;
 		width: 100%;
 		max-width: var(--page-max, 1360px);
 		box-sizing: border-box;
@@ -347,6 +349,21 @@
 		display: flex;
 		flex-direction: column;
 		justify-content: space-between;
+	}
+
+	/* Narrow laptop windows: day timeline gets the full width under the two chart columns */
+	@media (max-width: 1100px) and (min-width: 769px) {
+		.desktop-page {
+			height: auto;
+			min-height: 0;
+		}
+		.dashboard-grid {
+			grid-template-columns: 1fr 1fr;
+			grid-template-areas: 'left right' 'mid mid';
+		}
+		.left-col { grid-area: left; }
+		.right-col { grid-area: right; height: auto; gap: 15px; }
+		.mid-col { grid-area: mid; height: 560px; }
 	}
 
 	/* Mobile wrapper hidden on desktop */

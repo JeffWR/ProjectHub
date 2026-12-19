@@ -318,7 +318,7 @@
 		<p class="muted lead">Who do you want to hear from?</p>
 		<div class="lobby">
 			{#each company.tree as br (br.id)}
-				<div class="branch" style="--c:{br.color}">
+				<div class="branch" style="--c:{br.color}; --n:{Math.max(1, Math.min(3, depts.filter((d) => d.b.id === br.id).length))}">
 					<h4>{br.name}</h4>
 					<div class="seats">
 						{#each depts.filter((d) => d.b.id === br.id) as d (d.id)}
@@ -455,7 +455,9 @@
 	.page,
 	.stage {
 		width: 100%;
-		height: 100%;
+		max-width: var(--page-max, 1360px);
+		margin: 0 auto;
+		min-height: 100%;
 		box-sizing: border-box;
 		padding: 0 40px 24px;
 		display: flex;
@@ -486,14 +488,22 @@
 	.lead {
 		margin: 0;
 	}
+	/* Branches sit side by side, each as wide as its managers, centered on the screen */
 	.lobby {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		align-content: flex-start;
 		gap: 16px;
-		overflow-y: auto;
-		min-height: 0;
+		margin-top: 8px;
+	}
+	.page .lead {
+		text-align: center;
+		font-size: 1rem;
+		margin-top: 12px;
 	}
 	.branch {
+		flex: 0 1 auto;
 		border-top: 3px solid var(--c);
 		background: var(--surface);
 		border-radius: 18px;
@@ -507,7 +517,7 @@
 	}
 	.seats {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+		grid-template-columns: repeat(var(--n, 2), 150px);
 		gap: 8px;
 	}
 	.seat {
@@ -531,10 +541,24 @@
 	.seat.paused {
 		opacity: 0.5;
 	}
+	/* round in-page check instead of the browser's checkbox */
 	.seat input {
 		position: absolute;
-		top: 12px;
-		right: 12px;
+		top: 10px;
+		right: 10px;
+		appearance: none;
+		-webkit-appearance: none;
+		width: 20px;
+		height: 20px;
+		margin: 0;
+		border-radius: 50%;
+		border: 2px solid var(--border-strong);
+		background: transparent;
+		cursor: pointer;
+	}
+	.seat input:checked {
+		background: var(--c) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='20 6 9 17 4 12'/%3e%3c/svg%3e") center / 12px no-repeat;
+		border-color: var(--c);
 	}
 	.chip {
 		background: var(--surface-hover);
@@ -546,7 +570,9 @@
 		display: flex;
 		gap: 10px;
 		align-items: center;
+		justify-content: center;
 		flex-wrap: wrap;
+		margin-top: 8px;
 	}
 	.toggle {
 		display: inline-flex;
@@ -594,7 +620,7 @@
 		text-decoration: none;
 	}
 	.primary.big {
-		margin-left: auto;
+		margin-left: 16px;
 		padding: 12px 28px;
 		font-size: 1rem;
 	}
@@ -807,6 +833,12 @@
 		.page,
 		.stage {
 			padding: 0 14px 14px;
+		}
+		.branch {
+			flex: 1 1 100%;
+		}
+		.seats {
+			grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
 		}
 		.vote {
 			flex-wrap: wrap;

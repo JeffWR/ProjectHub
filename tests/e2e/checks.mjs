@@ -138,10 +138,13 @@ export const checks = {
 		await go('/content');
 		await page.getByRole('button', { name: /New item/ }).click(); await settle();
 		await page.getByPlaceholder('Content title…').fill('Race-week vlog');
-		ok(await page.locator('form.add-form select[title^="Link a workout"] option').count() > 1, 'workouts from Training offered as links');
+		await page.getByRole('button', { name: 'Linked workout' }).click();
+		ok(await page.getByRole('option').count() > 1, 'workouts from Training offered as links');
+		await page.getByRole('option').nth(1).click(); await settle();
 		await page.getByRole('button', { name: 'Add', exact: true }).click(); await settle();
 		ok(w('content_items', 'POST')[0]?.body.title === 'Race-week vlog', 'new item saved');
-		await page.getByRole('button', { name: /Script/ }).first().click(); await settle();
+		ok(!!w('content_items', 'POST')[0]?.body.training_activity_id, 'picked workout saved with it');
+		await page.getByTitle('Draft script').first().click(); await settle();
 		ok(w('hq_orders', 'POST').length === 1, 'Script sends an HQ order');
 	},
 };

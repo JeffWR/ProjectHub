@@ -256,6 +256,13 @@
 		font-family: inherit;
 	}
 
+	/* Checkboxes and sliders stay in-page; give them the theme's color, not the OS blue */
+	:global(input[type='checkbox']),
+	:global(input[type='radio']),
+	:global(input[type='range']) {
+		accent-color: var(--color-primary);
+	}
+
 	:global(:focus-visible) {
 		outline: 2px solid var(--color-primary);
 		outline-offset: 2px;
@@ -408,8 +415,11 @@
 		justify-content: center;
 		align-items: flex-start;
 		min-height: 0;
-		/* overflow: hidden only on desktop — mobile overrides to visible */
-		overflow: hidden;
+		/* Desktop: the page area scrolls, so a page taller than a laptop screen is never
+		   cut off. Pages that fill the screen (board, schedule) still scroll inside. */
+		overflow-x: hidden;
+		overflow-y: auto;
+		scrollbar-gutter: stable;
 	}
 
 	/* ── BOTTOM NAV (mobile only) ── */
