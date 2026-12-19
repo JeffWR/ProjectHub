@@ -44,7 +44,7 @@
         font-weight: 600;
         box-shadow: 0 10px 30px rgba(0,0,0,0.2);
         cursor: pointer;
-        font-family: 'Poppins', sans-serif;
+        font-family: inherit;
         display: flex;
         align-items: center;
         gap: 8px;
