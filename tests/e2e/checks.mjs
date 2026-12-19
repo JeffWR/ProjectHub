@@ -60,9 +60,9 @@ export const checks = {
 		await go('/content');
 		await page.getByRole('button', { name: /New item/ }).click(); await settle();
 		await page.getByPlaceholder('Content title…').fill('Race-week vlog');
+		ok(await page.locator('form.add-form select[title^="Link a workout"] option').count() > 1, 'workouts from Training offered as links');
 		await page.getByRole('button', { name: 'Add', exact: true }).click(); await settle();
 		ok(w('content_items', 'POST')[0]?.body.title === 'Race-week vlog', 'new item saved');
-		ok(await page.locator('form.add-form select[title^="Link a workout"] option').count() > 1, 'workouts from Training offered as links');
 		await page.getByRole('button', { name: /Script/ }).first().click(); await settle();
 		ok(w('hq_orders', 'POST').length === 1, 'Script sends an HQ order');
 	},
