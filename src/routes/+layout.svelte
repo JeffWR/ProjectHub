@@ -1,6 +1,6 @@
 <script>
 	import { page } from '$app/stores';
-	import { Timer, ListTodo, BarChart3, Hexagon, User, Building2, CalendarDays, Activity, Briefcase, GitBranch, FolderOpen, Bell, BookOpen } from 'lucide-svelte';
+	import { Timer, ListTodo, BarChart3, Hexagon, User, Building2, CalendarDays, Activity, Briefcase, GitBranch, FolderOpen, Bell, BookOpen, Clapperboard } from 'lucide-svelte';
 	import Toast from '$lib/components/Toast.svelte';
 	import SettingsModal from '$lib/components/SettingsModal.svelte';
 	import SyncStatus from '$lib/components/SyncStatus.svelte';
@@ -167,6 +167,13 @@
 					<FolderOpen size={18} /> Projects
 				</a>
 				<a
+					href="/content"
+					class:active={$page.url.pathname === '/content'}
+					bind:this={navLinks['/content']}
+				>
+					<Clapperboard size={18} /> Content
+				</a>
+				<a
 					href="/hq"
 					class:active={$page.url.pathname === '/hq'}
 					bind:this={navLinks['/hq']}
@@ -246,6 +253,10 @@
 		<a href="/projects" class:active={$page.url.pathname === '/projects'}>
 			<FolderOpen size={22} />
 			<span>Projects</span>
+		</a>
+		<a href="/content" class:active={$page.url.pathname === '/content'}>
+			<Clapperboard size={22} />
+			<span>Content</span>
 		</a>
 		<a href="/hq" class:active={$page.url.pathname === '/hq'}>
 			<Building2 size={22} />
