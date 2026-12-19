@@ -170,7 +170,7 @@
 			<!-- ── BREAK RUNNING: dashboard view with countdown ── -->
 			<div class="panel-state" in:fade={{ duration: 350, delay: 200 }} out:fade={{ duration: 200 }}>
 				<div class="task-pill">
-					<span class="break-dot">●</span> On break
+					<span class="break-dot"></span> On break
 				</div>
 
 				<h1 class="timer-digits dashboard-timer">{displayTime}</h1>
@@ -190,12 +190,24 @@
 		{:else}
 			<!-- ── STOPPED: full dashboard ── -->
 			<div class="panel-state" in:fade={{ duration: 350, delay: 200 }} out:fade={{ duration: 200 }}>
+				<div class="modes">
+					<button on:click={() => applyMode('pomodoro')} class:active={$timer.mode === 'pomodoro'}
+						>Pomodoro</button
+					>
+					<button on:click={() => applyMode('short')} class:active={$timer.mode === 'short'}
+						>Short Break</button
+					>
+					<button on:click={() => applyMode('long')} class:active={$timer.mode === 'long'}
+						>Long Break</button
+					>
+				</div>
+
 				<div class="task-pill">
 					{#if activeTask}
-						<span class="active-dot">●</span> Working on:
+						<span class="active-dot"></span> Working on
 						<strong class="task-title">{activeTask.title}</strong>
 					{:else}
-						<span class="inactive">Drag a task to "In Focus" to start</span>
+						<span class="inactive">No task in focus. <a href="/tasks">Pick one</a> or just start.</span>
 					{/if}
 				</div>
 
@@ -208,19 +220,7 @@
 				{/if}
 
 				<div class="controls">
-					<button class="btn-main" on:click={timer.start}>START</button>
-				</div>
-
-				<div class="modes">
-					<button on:click={() => applyMode('pomodoro')} class:active={$timer.mode === 'pomodoro'}
-						>Pomodoro</button
-					>
-					<button on:click={() => applyMode('short')} class:active={$timer.mode === 'short'}
-						>Short Break</button
-					>
-					<button on:click={() => applyMode('long')} class:active={$timer.mode === 'long'}
-						>Long Break</button
-					>
+					<button class="btn-main" on:click={timer.start}>Start</button>
 				</div>
 
 				<div class="cycle-info">
@@ -305,12 +305,12 @@
 	.glass-panel {
 		position: relative;
 		background: var(--surface);
-		backdrop-filter: blur(12px);
 		border: 1px solid var(--border);
-		border-radius: 30px;
+		border-radius: 24px;
 		width: 100%;
-		max-width: 600px;
-		aspect-ratio: 4/3;
+		max-width: 560px;
+		margin-top: max(24px, calc((100vh - 68px - 460px) / 2 - 20px));
+		height: 460px;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -333,8 +333,9 @@
 		.glass-panel {
 			width: 100%;
 			max-width: 420px;
-			aspect-ratio: auto;
-			min-height: 380px;
+			height: auto;
+			margin-top: 0;
+			min-height: 400px;
 			border-radius: 24px;
 			margin: 0 auto;
 		}
@@ -361,19 +362,17 @@
 
 	/* --- TYPOGRAPHY --- */
 	.timer-digits {
-		font-family:
-			-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-		font-weight: 700;
+		font-weight: 600;
 		color: var(--text-primary);
 		line-height: 1;
 		font-variant-numeric: tabular-nums;
 		font-feature-settings: 'tnum';
 		user-select: none;
-		letter-spacing: -2px;
+		letter-spacing: -0.04em;
 	}
 	.dashboard-timer {
-		font-size: 7rem;
-		margin: 10px 0 30px 0;
+		font-size: 6.5rem;
+		margin: 4px 0 28px 0;
 		cursor: pointer;
 	}
 	.dashboard-timer:hover {
@@ -417,18 +416,16 @@
 
 	@media (max-width: 768px) {
 		.task-pill {
-			font-size: 0.62rem;
-			padding: 4px 10px;
-			/* shrink to content, never fill the whole panel */
-			max-width: 58%;
+			font-size: 0.8rem;
+			padding: 0 10px;
+			max-width: 90%;
 			width: fit-content;
 			align-self: center;
 			/* allow the task title to wrap instead of compressing */
 			flex-wrap: wrap;
 			justify-content: center;
-			border-radius: 10px;
-			margin-bottom: 12px;
-			gap: 4px;
+			margin: 22px 0 6px;
+			gap: 6px;
 		}
 		.task-title {
 			/* let title wrap on narrow screens */
@@ -466,13 +463,10 @@
 
 	/* --- UTILS --- */
 	.task-pill {
-		background: var(--surface);
-		border: 1px solid var(--border);
-		padding: 8px 16px;
-		border-radius: 20px;
-		font-size: 0.9rem;
+		padding: 0 16px;
+		font-size: 0.88rem;
 		color: var(--text-secondary);
-		margin-bottom: 20px;
+		margin: 28px 0 8px;
 		display: inline-flex;
 		align-items: center;
 		gap: 8px;
@@ -486,68 +480,87 @@
 		white-space: nowrap;
 		vertical-align: bottom;
 		font-size: inherit;
-		font-weight: inherit;
+		font-weight: 600;
+		color: var(--text-primary);
 	}
-	.active-dot {
-		color: #4caf50;
-		font-size: 0.8rem;
+	.active-dot,
+	.break-dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--success);
+		flex-shrink: 0;
 	}
 	.break-dot {
-		color: #3b9ede;
-		font-size: 0.8rem;
+		background: var(--info);
 	}
 	.inactive {
-		opacity: 0.6;
-		font-style: italic;
+		color: var(--text-muted);
+	}
+	.inactive a {
+		color: var(--text-primary);
+		text-underline-offset: 3px;
 	}
 
 	.controls {
 		display: flex;
 		gap: 15px;
-		margin-bottom: 40px;
 	}
 
 	.btn-main {
-		background: var(--text-primary);
-		color: var(--color-primary);
+		background: var(--color-primary);
+		color: var(--on-primary);
 		border: none;
-		padding: 15px 40px;
-		font-size: 1.2rem;
-		border-radius: 12px;
-		font-weight: 800;
+		min-width: 180px;
+		padding: 14px 40px;
+		font-size: 1.05rem;
+		border-radius: 999px;
+		font-weight: 600;
 		cursor: pointer;
-		box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15);
-		transition: transform 0.1s;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+		transition:
+			transform 0.1s,
+			filter 0.15s;
+	}
+	.btn-main:hover {
+		filter: brightness(1.06);
+	}
+	.btn-main:active {
+		transform: scale(0.98);
 	}
 
 	.modes {
 		display: flex;
-		gap: 10px;
-		background: var(--surface);
+		gap: 2px;
+		background: var(--input-bg);
 		border: 1px solid var(--border);
-		padding: 5px;
-		border-radius: 12px;
+		padding: 3px;
+		border-radius: 999px;
 	}
 	.modes button {
 		background: transparent;
 		border: none;
 		color: var(--text-muted);
-		padding: 8px 16px;
-		border-radius: 8px;
-		font-weight: 600;
+		padding: 7px 16px;
+		border-radius: 999px;
+		font-size: 0.84rem;
+		font-weight: 500;
 		cursor: pointer;
-		transition: 0.2s;
+		transition: 0.15s;
 	}
-	.modes button.active {
-		background: var(--surface-hover);
+	.modes button:hover {
 		color: var(--text-primary);
 	}
+	.modes button.active {
+		background: var(--nav-active-bg);
+		color: var(--nav-active-text);
+		font-weight: 600;
+	}
 	.cycle-info {
-		margin-top: 20px;
-		font-size: 0.85rem;
+		margin-top: 18px;
+		font-size: 0.8rem;
 		color: var(--text-muted);
-		text-transform: uppercase;
-		letter-spacing: 1px;
+		font-variant-numeric: tabular-nums;
 	}
 
 	@keyframes pulse {
@@ -647,8 +660,7 @@
 	}
 
 	.focus-time {
-		font-family:
-			-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+		font-family: inherit;
 		font-weight: 800;
 		font-size: 9rem;
 		color: #ffffff;

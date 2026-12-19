@@ -483,16 +483,16 @@
 	// Actions available per status
 	function swipeActions(task) {
 		if (task.status === 'todo') {
-			return [{ label: 'In Focus', status: 'inprogress', color: '#4caf50' }];
+			return [{ label: 'In Focus', status: 'inprogress', color: '#2fa36b' }];
 		}
 		if (task.status === 'inprogress') {
 			return [
-				{ label: 'To Do', status: 'todo', color: '#fdcb6e' },
-				{ label: 'Review', status: 'review', color: '#74b9ff' }
+				{ label: 'To Do', status: 'todo', color: '#6b7280' },
+				{ label: 'Review', status: 'review', color: '#3b82f6' }
 			];
 		}
 		if (task.status === 'review') {
-			return [{ label: 'To Do', status: 'todo', color: '#fdcb6e' }];
+			return [{ label: 'To Do', status: 'todo', color: '#6b7280' }];
 		}
 		return [];
 	}
@@ -536,8 +536,8 @@
 	<div class="col-left" class:mobile-active={mobileTab === 'todo'}>
 		<div class="create-section">
 			<button class="big-create-btn" on:click|stopPropagation={() => (showModal = true)}>
-				<div class="icon-circle"><Plus size={32} /></div>
-				<span>Create New Task</span>
+				<Plus size={18} strokeWidth={2.5} />
+				<span>New task</span>
 			</button>
 		</div>
 
@@ -769,8 +769,8 @@
 
 			{#if hydrated && progressTasks.length === 0}
 				<div class="empty-placeholder">
-					<span class="empty-icon">🎯</span>
-					<span>Drag a task here<br /><small>or swipe left on a task</small></span>
+					<strong>Nothing in focus</strong>
+					<span>Drag a task here to work on it with the timer<br /><small>On a phone, swipe a task left</small></span>
 				</div>
 			{/if}
 		</div>
@@ -890,8 +890,12 @@
 
 		<div class="section history-link-section">
 			<a href="/stats" class="history-card">
-				<div class="icon"><LayoutList size={24} /></div>
-				<div><strong>Completed</strong><small>View History</small></div>
+				<div class="icon"><LayoutList size={18} /></div>
+				<div class="history-text">
+					<strong>Completed tasks</strong>
+					<small>See your history in Stats</small>
+				</div>
+				<span class="history-arrow" aria-hidden="true">→</span>
 			</a>
 		</div>
 	</div>
@@ -930,12 +934,12 @@
 	/* MAIN LAYOUT */
 	.grid-container {
 		display: grid;
-		grid-template-columns: 1fr 1.5fr 1fr;
-		gap: 20px;
+		grid-template-columns: 1fr 1.35fr 1fr;
+		gap: 16px;
 		width: 100%;
-		max-width: 1400px;
-		height: 85vh;
-		padding: 20px;
+		max-width: var(--page-max, 1360px);
+		height: calc(100vh - 68px);
+		padding: 8px 20px 20px;
 		box-sizing: border-box;
 	}
 
@@ -943,7 +947,7 @@
 	.col-right {
 		display: flex;
 		flex-direction: column;
-		gap: 20px;
+		gap: 12px;
 		height: 100%;
 		min-height: 0;
 	}
@@ -951,23 +955,15 @@
 	/* SECTIONS */
 	.section {
 		background: var(--surface);
-		backdrop-filter: blur(10px);
 		border: 1px solid var(--border);
-		border-radius: 24px;
-		padding: 20px;
+		border-radius: var(--radius-lg, 18px);
+		padding: 16px 14px 0;
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
 		min-height: 0;
 		min-width: 0;
 		box-shadow: var(--shadow);
-		transition:
-			background 0.2s,
-			box-shadow 0.2s;
-	}
-	.section:hover {
-		background: var(--surface-hover);
-		border-color: var(--border-strong);
 	}
 
 	.list-section,
@@ -985,13 +981,12 @@
 		overflow-x: hidden;
 		scrollbar-width: none;
 		-ms-overflow-style: none;
-		-webkit-mask-image: linear-gradient(to bottom, black 92%, transparent 100%);
-		mask-image: linear-gradient(to bottom, black 92%, transparent 100%);
-		padding: 20px;
-		padding-bottom: 60px;
+		-webkit-mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent 100%);
+		mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent 100%);
+		padding: 2px 2px 32px;
 		display: flex;
 		flex-direction: column;
-		gap: 15px;
+		gap: 10px;
 	}
 	.scroll-area::-webkit-scrollbar {
 		display: none;
@@ -1003,90 +998,125 @@
 	}
 	.big-create-btn {
 		width: 100%;
-		height: 100px;
-		background: var(--surface);
-		color: var(--text-primary);
-		border: 1px solid var(--border);
-		border-radius: 24px;
+		height: 48px;
+		background: var(--color-primary);
+		color: var(--on-primary);
+		border: none;
+		border-radius: var(--radius-md, 12px);
 		display: flex;
 		align-items: center;
-		gap: 20px;
-		padding: 0 30px;
-		font-family: 'Poppins', sans-serif;
-		font-size: 1.2rem;
-		font-weight: 700;
+		justify-content: center;
+		gap: 8px;
+		padding: 0 16px;
+		font-size: 0.92rem;
+		font-weight: 600;
 		cursor: pointer;
-		box-shadow: var(--shadow);
-		transition: 0.2s;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+		transition:
+			filter 0.15s,
+			transform 0.15s;
 	}
 	.big-create-btn:hover {
-		transform: translateY(-2px);
-		box-shadow: 0 15px 30px rgba(0, 0, 0, 0.15);
-	}
-	.icon-circle {
-		background: var(--color-primary);
-		color: white;
-		padding: 10px;
-		border-radius: 50%;
-		display: flex;
+		filter: brightness(1.06);
+		transform: translateY(-1px);
 	}
 
 	.header {
 		display: flex;
+		align-items: center;
 		justify-content: space-between;
-		margin-bottom: 15px;
+		margin: 0 2px 12px;
 		flex-shrink: 0;
 	}
 	.header h3 {
 		margin: 0;
-		font-size: 1.1rem;
-		color: var(--text-secondary);
-	}
-	.header.highlight h3 {
+		font-size: 0.92rem;
+		font-weight: 600;
+		letter-spacing: -0.01em;
 		color: var(--text-primary);
-		font-size: 1.4rem;
-		font-weight: 700;
 	}
 	.badge {
-		background: var(--surface);
-		border: 1px solid var(--border);
-		padding: 4px 10px;
-		border-radius: 12px;
-		font-size: 0.8rem;
+		min-width: 22px;
+		text-align: center;
+		box-sizing: border-box;
+		background: var(--input-bg);
+		padding: 2px 8px;
+		border-radius: 999px;
+		font-size: 0.75rem;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
 		color: var(--text-secondary);
 	}
 	.empty-placeholder {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 8px;
+		justify-content: center;
+		gap: 6px;
 		text-align: center;
-		opacity: 0.5;
-		margin-top: 50px;
-		color: var(--text-primary);
-		font-size: 0.9rem;
+		margin: 4px 0;
+		padding: 40px 20px;
+		border: 1.5px dashed var(--border-strong);
+		border-radius: var(--radius-md, 12px);
+		color: var(--text-muted);
+		font-size: 0.85rem;
 		line-height: 1.5;
 	}
-	.empty-icon {
-		font-size: 2rem;
+	.empty-placeholder strong {
+		color: var(--text-secondary);
+		font-weight: 600;
+		font-size: 0.92rem;
+	}
+	.empty-placeholder small {
+		color: var(--text-faint);
+		font-size: 0.78rem;
 	}
 
 	.history-link-section {
-		flex: 0 0 100px;
+		flex: 0 0 auto;
 		padding: 0;
-		background: var(--surface);
-		border: 1px solid var(--border);
 	}
 	.history-card {
 		display: flex;
 		align-items: center;
-		gap: 15px;
+		gap: 12px;
 		width: 100%;
-		height: 100%;
 		text-decoration: none;
 		color: var(--text-primary);
-		padding: 0 25px;
+		padding: 14px 16px;
 		box-sizing: border-box;
+		transition: background 0.15s;
+	}
+	.history-card:hover {
+		background: var(--surface-hover);
+	}
+	.history-card .icon {
+		width: 34px;
+		height: 34px;
+		border-radius: 10px;
+		background: var(--input-bg);
+		color: var(--text-secondary);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+	.history-text {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		flex: 1;
+	}
+	.history-text strong {
+		font-size: 0.88rem;
+		font-weight: 600;
+	}
+	.history-text small {
+		font-size: 0.78rem;
+		color: var(--text-muted);
+	}
+	.history-arrow {
+		color: var(--text-muted);
 	}
 
 	/* DRAG & DROP */
@@ -1103,14 +1133,14 @@
 
 	.drop-placeholder {
 		min-height: 60px;
-		background: rgba(255, 118, 117, 0.15);
-		border: 2px dashed rgba(255, 118, 117, 0.5);
+		background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+		border: 2px dashed color-mix(in srgb, var(--color-primary) 50%, transparent);
 		border-radius: 12px;
-		margin: 8px 0;
+		margin: 4px 0;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		color: rgba(255, 118, 117, 0.8);
+		color: var(--text-secondary);
 		font-size: 0.9rem;
 		font-weight: 600;
 		animation: pulse 1.5s ease-in-out infinite;
@@ -1119,12 +1149,10 @@
 	@keyframes pulse {
 		0%,
 		100% {
-			background: rgba(255, 118, 117, 0.15);
-			border-color: rgba(255, 118, 117, 0.5);
+			opacity: 1;
 		}
 		50% {
-			background: rgba(255, 118, 117, 0.25);
-			border-color: rgba(255, 118, 117, 0.7);
+			opacity: 0.7;
 		}
 	}
 
@@ -1152,7 +1180,7 @@
 		align-items: stretch;
 		overflow: hidden;
 		transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-		border-radius: 16px 0 0 16px;
+		border-radius: 12px 0 0 12px;
 	}
 
 	.swipe-action-btn {
@@ -1160,8 +1188,7 @@
 		min-width: 70px;
 		border: none;
 		color: white;
-		font-family: 'Poppins', sans-serif;
-		font-size: 0.72rem;
+				font-size: 0.72rem;
 		font-weight: 700;
 		text-transform: uppercase;
 		letter-spacing: 0.5px;
@@ -1202,7 +1229,7 @@
 			display: flex;
 			background: var(--surface);
 			border: 1px solid var(--border);
-			border-radius: 16px;
+			border-radius: 999px;
 			padding: 4px;
 			gap: 4px;
 			margin-bottom: 12px;
@@ -1214,10 +1241,9 @@
 			background: transparent;
 			border: none;
 			color: var(--text-muted);
-			padding: 8px 4px;
-			border-radius: 12px;
-			font-family: 'Poppins', sans-serif;
-			font-size: 0.78rem;
+			padding: 9px 4px;
+			border-radius: 999px;
+			font-size: 0.8rem;
 			font-weight: 600;
 			cursor: pointer;
 			display: flex;
@@ -1228,8 +1254,8 @@
 		}
 
 		.mobile-tab-btn.active {
-			background: var(--surface-hover);
-			color: var(--text-primary);
+			background: var(--nav-active-bg);
+			color: var(--nav-active-text);
 		}
 
 		.mobile-tab-badge {
@@ -1242,7 +1268,7 @@
 
 		.mobile-tab-btn.active .mobile-tab-badge {
 			background: var(--color-primary);
-			color: white;
+			color: var(--on-primary);
 		}
 
 		/* On mobile: hide all columns, show active one */
@@ -1267,40 +1293,38 @@
 			border-radius: 16px;
 		}
 
+		/* The tab bar already names the column */
+		.section > .header {
+			display: none;
+		}
+		.section {
+			padding: 0;
+			background: none;
+			border: none;
+			box-shadow: none;
+		}
+		.history-link-section {
+			background: var(--surface);
+			border: 1px solid var(--border);
+		}
+
 		.scroll-area {
 			/* On mobile, don't restrict height — let the page scroll */
 			max-height: none;
 			overflow-y: visible;
 			-webkit-mask-image: none;
 			mask-image: none;
-			padding: 12px;
-			padding-bottom: 20px;
+			padding: 0 0 14px;
 			gap: 10px;
 		}
 
 		.big-create-btn {
-			height: 70px;
-			font-size: 1rem;
-			padding: 0 20px;
-			gap: 14px;
-			border-radius: 16px;
-		}
-
-		.icon-circle {
-			padding: 8px;
-		}
-
-		.history-link-section {
-			flex: 0 0 70px;
-		}
-
-		.history-card {
-			padding: 0 20px;
+			height: 48px;
 		}
 
 		/* On mobile swipe rows need clean overflow for the slide to look right */
 		.swipe-row {
-			border-radius: 14px;
+			border-radius: 12px;
 			overflow: hidden;
 		}
 
