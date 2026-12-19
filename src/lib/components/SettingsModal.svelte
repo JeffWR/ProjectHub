@@ -516,7 +516,7 @@
 		justify-content: center;
 		font-weight: 700;
 		font-size: 1.2rem;
-		color: white;
+		color: var(--on-primary);
 	}
 	.user-info {
 		display: flex;
@@ -604,12 +604,12 @@
 	/* BUTTONS */
 	.btn-primary {
 		width: 100%;
-		background: white;
-		color: var(--color-primary);
+		background: var(--color-primary);
+		color: var(--on-primary);
 		border: none;
 		padding: 12px;
 		border-radius: 10px;
-		font-weight: 700;
+		font-weight: 600;
 		cursor: pointer;
 		display: flex;
 		justify-content: center;
@@ -619,8 +619,7 @@
 		font-size: 1rem;
 	}
 	.btn-primary:hover {
-		transform: translateY(-2px);
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+		filter: brightness(1.06);
 	}
 	.btn-primary:disabled {
 		opacity: 0.5;
@@ -638,7 +637,7 @@
 	.btn-signout {
 		background: transparent;
 		border: none;
-		color: #ff7675;
+		color: var(--danger);
 		cursor: pointer;
 		display: flex;
 		align-items: center;
@@ -653,7 +652,7 @@
 
 	.magic-sent {
 		background: rgba(76, 175, 80, 0.1);
-		color: #81c784;
+		color: var(--success);
 		padding: 20px;
 		border-radius: 12px;
 		border: 1px solid rgba(76, 175, 80, 0.3);
@@ -714,7 +713,7 @@
 		width: 44px;
 		height: 44px;
 		border-radius: 12px;
-		border: 2px solid transparent;
+		border: 2px solid var(--border-strong);
 		transition:
 			border-color 0.15s,
 			transform 0.15s;
@@ -760,7 +759,7 @@
 		transition: background 0.2s;
 	}
 	.toggle-btn.active {
-		background: #4caf50;
+		background: var(--success);
 	}
 	.toggle-knob {
 		width: 22px;
@@ -777,7 +776,7 @@
 	.notif-warning {
 		margin: 8px 0 0 0;
 		font-size: 0.78rem;
-		color: #ff7675;
+		color: var(--danger);
 		line-height: 1.4;
 	}
 
@@ -830,10 +829,10 @@
 	.btn-danger-text {
 		background: transparent;
 		border: 1px solid transparent;
-		color: #f87171;
+		color: var(--danger);
 	}
 	.btn-danger {
-		background: #dc2626;
+		background: var(--danger);
 		border: none;
 		color: white;
 	}
@@ -847,7 +846,7 @@
 		gap: 8px;
 		margin-top: 12px;
 		padding: 12px;
-		border: 1px solid rgba(248, 113, 113, 0.4);
+		border: 1px solid var(--danger);
 		border-radius: 12px;
 	}
 	.delete-confirm input {
