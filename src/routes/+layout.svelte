@@ -15,28 +15,33 @@
 
 	// One list for both navs, so a new page is one line here.
 	const NAV = [
-		{ href: '/today', label: 'Today', icon: CalendarDays },
+		{ href: '/today', label: 'Today', icon: CalendarDays, member: true },
 		{ href: '/tasks', label: 'Tasks', icon: ListTodo },
 		{ href: '/timer', label: 'Timer', icon: Timer },
 		{ href: '/stats', label: 'Stats', icon: BarChart3 },
-		{ href: '/training', label: 'Training', icon: Activity },
-		{ href: '/study', label: 'Study', icon: BookOpen },
-		{ href: '/content', label: 'Content', icon: Clapperboard },
-		{ href: '/hq', label: 'HQ', icon: Building2 }
+		{ href: '/training', label: 'Training', icon: Activity, member: true },
+		{ href: '/study', label: 'Study', icon: BookOpen, member: true },
+		{ href: '/content', label: 'Content', icon: Clapperboard, member: true },
+		{ href: '/hq', label: 'HQ', icon: Building2, member: true }
 	];
+	// Today, Training, Study, Content and HQ read HQ-member data (hq_is_owner), so only members see them.
+	$: navItems = NAV.filter((n) => !n.member || $hqMember);
 	import Toast from '$lib/components/Toast.svelte';
 	import SettingsModal from '$lib/components/SettingsModal.svelte';
 	import SyncStatus from '$lib/components/SyncStatus.svelte';
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import { user } from '$lib/stores/auth';
+	import { user, hqMember } from '$lib/stores/auth';
 	import { loadTasks } from '$lib/stores/tasks';
 	import { settings } from '$lib/stores/settings';
 	import { themes, DEFAULT_THEME } from '$lib/themes';
 	import { addToast } from '$lib/stores/toast';
 
 	let showSettings = false;
+	let guestBannerClosed = browser && sessionStorage.getItem('ph_guest_banner') === 'closed';
+	// Re-run the nav indicator when the HQ tab appears or disappears
+	$: ($hqMember, browser && setTimeout(recalcIndicator, 0));
 
 	// Prevent hydration flash for user icon
 	let hydrated = false;
@@ -132,7 +137,7 @@
 		<div class="nav-center">
 			<div class="nav-links-wrapper">
 				{#if indicatorStyle}<div class="nav-indicator" style={indicatorStyle}></div>{/if}
-				{#each NAV as n (n.href)}
+				{#each navItems as n (n.href)}
 					<a
 						href={n.href}
 						class:active={$page.url.pathname === n.href}
@@ -167,13 +172,30 @@
 		</div>
 	</nav>
 
+	{#if hydrated && !$user && !guestBannerClosed}
+		<div class="guest-banner" role="status">
+			<span>Your tasks are only saved in this browser.</span>
+			<button class="guest-cta" on:click={() => (showSettings = true)}>
+				Create a free account
+			</button>
+			<button
+				class="guest-close"
+				aria-label="Dismiss"
+				on:click={() => {
+					guestBannerClosed = true;
+					sessionStorage.setItem('ph_guest_banner', 'closed');
+				}}>×</button
+			>
+		</div>
+	{/if}
+
 	<main>
 		<slot />
 	</main>
 
 	<!-- Mobile bottom nav -->
 	<nav class="bottom-nav">
-		{#each NAV as n (n.href)}
+		{#each navItems as n (n.href)}
 			<a href={n.href} class:active={$page.url.pathname === n.href}>
 				<svelte:component this={n.icon} size={22} />
 				<span>{n.label}</span>
@@ -497,5 +519,37 @@
 			font-weight: 700;
 			font-size: 0.72rem;
 		}
+	}
+
+	/* Signed-out nudge: shown until the visitor makes an account or dismisses it */
+	.guest-banner {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 12px;
+		flex-wrap: wrap;
+		margin: 0 auto;
+		padding: 8px 16px;
+		font-size: 0.9rem;
+		color: var(--text-muted);
+		background: var(--surface);
+		border-bottom: 1px solid var(--border-strong);
+	}
+	.guest-cta {
+		background: var(--color-primary);
+		color: white;
+		border: none;
+		border-radius: 999px;
+		padding: 6px 14px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.guest-close {
+		background: transparent;
+		border: none;
+		color: var(--text-faint);
+		font-size: 1.2rem;
+		cursor: pointer;
+		line-height: 1;
 	}
 </style>
