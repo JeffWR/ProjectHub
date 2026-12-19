@@ -1,6 +1,9 @@
 <script>
 	import { page } from '$app/stores';
-	import { Timer, ListTodo, BarChart3, Hexagon, User, Building2 } from 'lucide-svelte';
+	import { Hexagon, User } from 'lucide-svelte';
+
+	// Nav comes from the company tree (src/lib/departments.js).
+	import { navFor } from '$lib/departments';
 	import Toast from '$lib/components/Toast.svelte';
 	import SettingsModal from '$lib/components/SettingsModal.svelte';
 	import SyncStatus from '$lib/components/SyncStatus.svelte';
@@ -12,6 +15,8 @@
 	import { settings } from '$lib/stores/settings';
 	import { themes, DEFAULT_THEME } from '$lib/themes';
 	import { addToast } from '$lib/stores/toast';
+
+	$: navItems = navFor($hqMember);
 
 	let showSettings = false;
 	let guestBannerClosed = browser && sessionStorage.getItem('ph_guest_banner') === 'closed';
@@ -112,36 +117,16 @@
 		<div class="nav-center">
 			<div class="nav-links-wrapper">
 				{#if indicatorStyle}<div class="nav-indicator" style={indicatorStyle}></div>{/if}
-				<a
-					href="/tasks"
-					class:active={$page.url.pathname === '/tasks'}
-					bind:this={navLinks['/tasks']}
-				>
-					<ListTodo size={16} /> Tasks
-				</a>
-				<a
-					href="/timer"
-					class:active={$page.url.pathname === '/timer'}
-					bind:this={navLinks['/timer']}
-				>
-					<Timer size={16} /> Timer
-				</a>
-				<a
-					href="/stats"
-					class:active={$page.url.pathname === '/stats'}
-					bind:this={navLinks['/stats']}
-				>
-					<BarChart3 size={16} /> Stats
-				</a>
-				{#if $hqMember}
+				{#each navItems as n (n.href)}
 					<a
-						href="/hq"
-						class:active={$page.url.pathname === '/hq'}
-						bind:this={navLinks['/hq']}
+						href={n.href}
+						class:active={$page.url.pathname === n.href}
+						bind:this={navLinks[n.href]}
+						title={n.label}
 					>
-						<Building2 size={16} /> HQ
+						<svelte:component this={n.icon} size={16} /> <span class="label">{n.label}</span>
 					</a>
-				{/if}
+				{/each}
 			</div>
 		</div>
 
@@ -190,24 +175,12 @@
 
 	<!-- Mobile bottom nav -->
 	<nav class="bottom-nav">
-		<a href="/tasks" class:active={$page.url.pathname === '/tasks'}>
-			<ListTodo size={22} />
-			<span>Tasks</span>
-		</a>
-		<a href="/timer" class:active={$page.url.pathname === '/timer'}>
-			<Timer size={22} />
-			<span>Timer</span>
-		</a>
-		<a href="/stats" class:active={$page.url.pathname === '/stats'}>
-			<BarChart3 size={22} />
-			<span>Stats</span>
-		</a>
-		{#if $hqMember}
-			<a href="/hq" class:active={$page.url.pathname === '/hq'}>
-				<Building2 size={22} />
-				<span>HQ</span>
+		{#each navItems as n (n.href)}
+			<a href={n.href} class:active={$page.url.pathname === n.href}>
+				<svelte:component this={n.icon} size={22} />
+				<span>{n.label}</span>
 			</a>
-		{/if}
+		{/each}
 		<button
 			class="bottom-nav-btn"
 			on:click={() => (showSettings = true)}
@@ -376,6 +349,16 @@
 		font-weight: 600;
 	}
 
+	/* eight pages: drop the labels before the links run into the sync pill */
+	@media (max-width: 1640px) and (min-width: 769px) {
+		.nav-links-wrapper .label {
+			display: none;
+		}
+		.nav-links-wrapper a {
+			padding: 8px 14px;
+		}
+	}
+
 	.nav-right {
 		display: flex;
 		align-items: center;
@@ -469,11 +452,13 @@
 			-webkit-backdrop-filter: blur(20px);
 			z-index: 100;
 			padding-bottom: env(safe-area-inset-bottom);
+			overflow-x: auto;
+			scrollbar-width: none;
 		}
 
 		.bottom-nav a,
 		.bottom-nav-btn {
-			flex: 1;
+			flex: 1 0 60px; /* 9 items: the bar scrolls sideways on narrow phones */
 			display: flex;
 			flex-direction: column;
 			align-items: center;

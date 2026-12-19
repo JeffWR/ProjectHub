@@ -280,3 +280,14 @@ jeffwangrui@gmail.com
 - Icons from [Lucide](https://lucide.dev/)
 
 ---
+
+## Checking pages without a database (`npm run e2e`)
+
+`npm run e2e` starts the dev server against a fake Supabase (`tests/e2e/mock.mjs`, sample data in
+`tests/e2e/fixtures.mjs`), clicks through each page's main action (`tests/e2e/checks.mjs`), and saves
+desktop and phone screenshots to `tests/e2e/out/`. It never touches the real database or an account.
+
+- First time on a computer: `npx playwright install chromium`
+- One page: `npm run e2e -- --only training`; checks only: `--no-shots`
+- Dates are checked in `America/Los_Angeles` by default (`--tz` to change).
+- A new page = one entry in `checks.mjs` (and its tables in `fixtures.mjs`).

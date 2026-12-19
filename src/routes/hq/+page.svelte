@@ -5,6 +5,7 @@
 	import { user } from '$lib/stores/auth';
 	import { addToast } from '$lib/stores/toast';
 	import * as hq from '$lib/hq';
+	import PitchDesk from '$lib/components/PitchDesk.svelte';
 	import {
 		Send,
 		Pause,
@@ -263,6 +264,8 @@
 					agents{/if}
 			</button>
 		</header>
+
+		<PitchDesk nightAt={data.settings.night_at} on:ordered={refresh} />
 
 		<div class="grid">
 			<!-- COLUMN 1: ORDERS -->
