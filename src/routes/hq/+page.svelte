@@ -5,7 +5,7 @@
 	import { user } from '$lib/stores/auth';
 	import { addToast } from '$lib/stores/toast';
 	import * as hq from '$lib/hq';
-	import PitchDesk from '$lib/components/PitchDesk.svelte';
+	import MeetingCard from '$lib/components/MeetingCard.svelte';
 	import {
 		Send,
 		Pause,
@@ -265,7 +265,7 @@
 			</button>
 		</header>
 
-		<PitchDesk nightAt={data.settings.night_at} on:ordered={refresh} />
+		<MeetingCard />
 
 		<div class="grid">
 			<!-- COLUMN 1: ORDERS -->
