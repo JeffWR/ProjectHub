@@ -37,25 +37,25 @@
     $: statusConfig = {
         idle: {
             icon: Check,
-            color: '#4caf50',
+            color: 'var(--success)',
             text: 'Synced',
             spin: false
         },
         syncing: {
             icon: RefreshCw,
-            color: '#2196f3',
+            color: 'var(--info)',
             text: 'Syncing...',
             spin: true
         },
         error: {
             icon: AlertTriangle,
-            color: '#f44336',
+            color: 'var(--danger)',
             text: 'Sync failed',
             spin: false
         },
         offline: {
             icon: WifiOff,
-            color: '#9e9e9e',
+            color: 'var(--text-muted)',
             text: 'Offline',
             spin: false
         }
@@ -76,7 +76,7 @@
             class={currentStatus.spin ? 'spin' : ''}
             style="color: {currentStatus.color}"
         />
-        <span class="status-text" style="color: {currentStatus.color}">
+        <span class="status-text">
             {currentStatus.text}
         </span>
         {#if $syncStatus === 'idle' && timeAgo}
@@ -90,13 +90,12 @@
         display: flex;
         align-items: center;
         gap: 6px;
-        padding: 6px 12px;
+        padding: 7px 12px;
         background: var(--surface);
-        border: 1px solid var(--border-strong);
-        border-radius: 20px;
-        font-size: 0.85rem;
-        backdrop-filter: blur(10px);
-        box-shadow: var(--shadow);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        font-size: 0.8rem;
+        color: var(--text-secondary);
     }
 
     .sync-status.clickable {
@@ -108,12 +107,13 @@
     }
 
     .status-text {
-        font-weight: 600;
+        font-weight: 500;
+        color: var(--text-primary);
     }
 
     .time-ago {
         color: var(--text-muted);
-        font-size: 0.8rem;
+        font-size: 0.78rem;
     }
 
     :global(.sync-status .spin) {

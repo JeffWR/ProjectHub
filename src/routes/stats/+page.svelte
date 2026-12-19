@@ -304,20 +304,22 @@
    DESKTOP
 ══════════════════════════════════════════ */
 	.desktop-page {
-		height: calc(100vh - 100px);
-		max-width: 1400px;
+		height: calc(100vh - 68px);
+		width: 100%;
+		max-width: var(--page-max, 1360px);
+		box-sizing: border-box;
 		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
 		color: var(--text-primary);
 		overflow: hidden;
-		padding: 10px 0;
+		padding: 8px 20px 0;
 	}
 
 	.dashboard-grid {
 		display: grid;
 		grid-template-columns: 1.2fr 1.6fr 1.2fr;
-		gap: 15px;
+		gap: 16px;
 		flex: 1;
 		min-height: 0;
 		padding-bottom: 20px;
@@ -435,7 +437,7 @@
 			color: var(--text-muted);
 			padding: 9px 2px;
 			border-radius: 10px;
-			font-family: 'Poppins', sans-serif;
+			font-family: inherit;
 			font-size: 0.72rem;
 			font-weight: 600;
 			cursor: pointer;

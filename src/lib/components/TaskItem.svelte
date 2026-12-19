@@ -15,14 +15,15 @@
 	$: progressPct = task.estTime > 0 ? Math.min(100, (task.timeSpent / task.estTime) * 100) : 0;
 
 	// Priority Colors
-	const pColors = { Low: '#4caf50', Medium: '#ff9800', High: '#f44336' };
-	$: pColor = pColors[task.priority] || '#999';
+	// (case-insensitive: older rows may store 'high' instead of 'High')
+	const pColors = { low: '#3ecf8e', medium: '#f5a524', high: '#f2545b' };
+	$: pColor = pColors[String(task.priority || '').toLowerCase()] || '#8b8f97';
 </script>
 
 <div class="task-card" class:hero={isHero} style="--priority-color: {pColor}">
 	<div class="card-top">
-		<div class="priority-badge" style="color: {pColor}; background: {pColor}15;">
-			{task.priority}
+		<div class="priority-badge">
+			<span class="p-dot"></span>{task.priority}
 		</div>
 
 		<!-- Mobile swipe hint — hidden on desktop -->
@@ -34,8 +35,8 @@
 
 		{#if isHero}
 			<div class="hero-label">
-				<PlayCircle size={14} fill="var(--color-primary)" color="white" />
-				<span>Timer Active</span>
+				<PlayCircle size={13} />
+				<span>On the timer</span>
 			</div>
 		{/if}
 
@@ -45,7 +46,7 @@
 			on:click|stopPropagation={() => deleteTask(task.id)}
 			title="Delete permanently"
 		>
-			<Trash2 size={18} />
+			<Trash2 size={15} />
 		</button>
 	</div>
 
@@ -79,9 +80,7 @@
 			<div class="progress-track">
 				<div
 					class="progress-fill"
-					style="width: {progressPct}%; background: {isHero
-						? 'var(--color-primary)'
-						: 'var(--priority-color)'}"
+					style="width: {progressPct}%; background: var(--priority-color)"
 				></div>
 			</div>
 		</div>
@@ -101,22 +100,28 @@
 
 <style>
 	.task-card {
-		background: white;
-		border-radius: 16px;
-		padding: 18px;
-		padding-bottom: 20px;
-		box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+		background: var(--card-bg);
+		color: var(--card-text);
+		border: 1px solid var(--card-border);
+		border-radius: var(--radius-md, 12px);
+		padding: 14px 16px 16px;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 		cursor: grab;
 		position: relative;
-		border-left: 4px solid var(--priority-color);
 		overflow: visible;
 		transition:
-			transform 0.1s,
-			box-shadow 0.1s;
+			transform 0.12s,
+			box-shadow 0.12s,
+			border-color 0.12s;
 	}
 	.task-card:hover {
-		transform: translateY(-2px);
-		box-shadow: 0 8px 15px rgba(0, 0, 0, 0.08);
+		transform: translateY(-1px);
+		box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+	}
+	.task-card.hero {
+		box-shadow:
+			0 0 0 1px var(--priority-color) inset,
+			0 6px 16px rgba(0, 0, 0, 0.12);
 	}
 	.task-card:active {
 		cursor: grabbing;
@@ -130,9 +135,9 @@
 		.swipe-hint {
 			display: flex;
 			align-items: center;
-			color: #b2bec3;
-			opacity: 0.5;
-			margin-left: 6px;
+			color: var(--card-muted);
+			opacity: 0.6;
+			margin-left: 2px;
 			flex-shrink: 0;
 			animation: nudge 3s ease-in-out infinite;
 		}
@@ -153,20 +158,23 @@
 
 	/* Typography */
 	h4 {
-		margin: 0 0 8px 0;
-		font-size: 1.1rem;
-		color: #2d3436;
-		font-weight: 700;
+		margin: 0 0 4px 0;
+		font-size: 0.98rem;
+		line-height: 1.35;
+		color: var(--card-text);
+		font-weight: 600;
+		letter-spacing: -0.01em;
 	}
 	.desc {
-		font-size: 0.9rem;
-		color: #636e72;
-		margin: 0 0 15px 0;
+		font-size: 0.85rem;
+		line-height: 1.45;
+		color: var(--card-text-2);
+		margin: 0 0 10px 0;
 		overflow: hidden;
 		white-space: normal;
 		word-break: break-word;
 		display: -webkit-box;
-		-webkit-line-clamp: 1;
+		-webkit-line-clamp: 2;
 		-webkit-box-orient: vertical;
 	}
 
@@ -174,138 +182,146 @@
 	.card-top {
 		display: flex;
 		align-items: center;
-		margin-bottom: 12px;
+		margin-bottom: 8px;
 		gap: 6px;
+		min-height: 28px;
 	}
 	.priority-badge {
-		font-size: 0.75rem;
-		font-weight: 700;
-		padding: 4px 10px;
-		border-radius: 8px;
-		text-transform: uppercase;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 0.72rem;
+		font-weight: 600;
+		color: var(--card-text-2);
+		text-transform: capitalize;
+	}
+	.p-dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--priority-color);
 	}
 	.hero-label {
 		font-size: 0.7rem;
-		font-weight: 800;
-		color: #ffa502;
-		text-transform: uppercase;
-		letter-spacing: 1px;
+		font-weight: 600;
+		color: var(--priority-color);
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: 5px;
 		margin-left: auto;
-		margin-right: 8px;
-		animation: pulse 2s infinite;
+		padding: 3px 8px;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--priority-color) 14%, transparent);
+	}
+	.hero-label + .delete-btn {
+		margin-left: 4px;
 	}
 	.delete-btn {
 		margin-left: auto;
 		background: transparent;
 		border: none;
-		color: #b2bec3;
+		color: var(--card-muted);
 		cursor: pointer;
-		/* 44×44 minimum touch target */
-		min-width: 44px;
-		min-height: 44px;
+		/* 44×44 touch target on mobile; compact on desktop */
+		width: 28px;
+		height: 28px;
+		margin-right: -6px;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		border-radius: 8px;
 		padding: 0;
+		opacity: 0;
+		transition: opacity 0.12s, background 0.12s, color 0.12s;
 		-webkit-tap-highlight-color: transparent;
 	}
-	.delete-btn:hover {
-		color: #d63031;
-		background: rgba(214, 48, 49, 0.08);
+	.task-card:hover .delete-btn,
+	.delete-btn:focus-visible {
+		opacity: 1;
 	}
-	.delete-btn:active {
-		color: #d63031;
-		background: rgba(214, 48, 49, 0.15);
+	.delete-btn:hover {
+		color: #e5484d;
+		background: rgba(229, 72, 77, 0.1);
+	}
+	@media (max-width: 768px), (hover: none) {
+		.delete-btn {
+			opacity: 1;
+			min-width: 44px;
+			min-height: 44px;
+			margin-right: -12px;
+		}
 	}
 
 	/* Meta */
 	.meta-row {
 		display: flex;
 		gap: 15px;
-		margin-bottom: 5px;
 	}
 	.meta-item {
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		font-size: 0.85rem;
-		color: #b2bec3;
+		font-size: 0.8rem;
+		color: var(--card-muted);
 		font-weight: 500;
+		font-variant-numeric: tabular-nums;
 	}
 
-	/* New Style for "Time Spent" in Review */
+	/* "Time spent" in Review */
 	.done-time {
-		color: #4caf50;
-		font-weight: 700;
+		color: var(--card-text-2);
 	}
 
 	/* Progress Bar */
 	.progress-section {
-		margin-top: 15px;
-		padding-top: 15px;
-		padding-bottom: 4px;
-		border-top: 1px solid #f1f2f6;
+		margin-top: 12px;
+		padding-top: 12px;
+		border-top: 1px solid var(--track);
 	}
 	.progress-labels {
 		display: flex;
 		justify-content: space-between;
 		font-size: 0.75rem;
-		color: #636e72;
+		color: var(--card-muted);
 		margin-bottom: 6px;
-		font-weight: 600;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
 	}
 	.progress-track {
-		height: 6px;
-		background: #f1f2f6;
+		height: 4px;
+		background: var(--track);
 		width: 100%;
-		border-radius: 10px;
+		border-radius: 999px;
 		overflow: hidden;
 	}
 	.progress-fill {
 		height: 100%;
-		border-radius: 10px;
+		border-radius: 999px;
 		transition: width 0.3s ease;
 	}
 
-	/* --- NEW FINISH BUTTON --- */
+	/* Finish button (Review column) */
 	.finish-btn {
-		margin-top: 15px;
+		margin-top: 12px;
 		width: 100%;
-		padding: 12px;
-		background: #2d3436; /* Dark grey for "Archiving" */
-		color: white;
-		border: none;
-		border-radius: 10px;
-		font-weight: 700;
-		font-size: 0.9rem;
+		padding: 9px 12px;
+		background: transparent;
+		color: var(--card-text);
+		border: 1px solid var(--card-border);
+		border-radius: var(--radius-sm, 8px);
+		font-weight: 600;
+		font-size: 0.85rem;
 		cursor: pointer;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		gap: 8px;
-		transition: 0.2s;
+		transition: background 0.15s, border-color 0.15s;
+	}
+	.task-card .finish-btn {
+		border-color: color-mix(in srgb, var(--card-text) 16%, transparent);
 	}
 	.finish-btn:hover {
-		background: #000;
-		transform: translateY(-2px);
-	}
-	.finish-btn:active {
-		transform: translateY(0);
-	}
-
-	@keyframes pulse {
-		0% {
-			opacity: 0.6;
-		}
-		50% {
-			opacity: 1;
-		}
-		100% {
-			opacity: 0.6;
-		}
+		background: color-mix(in srgb, var(--card-text) 7%, transparent);
 	}
 </style>
