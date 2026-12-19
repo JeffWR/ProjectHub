@@ -9,7 +9,7 @@ const { mockSupabase } = await import('./mock.mjs');
 const out = process.argv[2] || 'tests/e2e/out/layout';
 mkdirSync(out, { recursive: true });
 const BASE = 'http://localhost:5199';
-const PAGES = ['/today', '/tasks', '/timer', '/stats', '/training', '/content', '/hq', '/hq/company', '/hq/meeting', '/settings', '/reset'];
+const PAGES = (process.env.PAGES || '/today,/tasks,/timer,/stats,/training,/content,/hq,/hq/company,/hq/meeting,/settings,/reset').split(',');
 const SIZES = (process.env.SIZES || '1920x1080x1,1440x820x1,1180x760x1,390x844x2').split(',').map((s) => s.split('x').map(Number));
 const browser = await chromium.launch();
 const report = [];
