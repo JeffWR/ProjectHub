@@ -1,6 +1,7 @@
 // HQ data layer: thin wrappers over the hq_* tables (see supabase-hq.sql).
 // Row Level Security limits every query to the signed-in user's rows.
 import { supabase } from '$lib/supabase';
+import { treeRows, buildTree, payroll, tally } from '$lib/company';
 
 const ONLINE_MS = 20 * 60 * 1000; // a computer checks in every 10 min; 20 min of silence = offline
 
@@ -171,30 +172,110 @@ export function ago(ts) {
 export const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 export const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-// ── pitch desk (supabase-hq-pitches.sql) ──
-// Returns null when the table isn't there yet, so HQ still works without it.
-export async function loadPitches() {
-	const { data, error } = await supabase
-		.from('hq_pitches')
-		.select('*')
-		.order('created_at', { ascending: false })
-		.limit(60);
-	if (error) {
-		if (/hq_pitches|does not exist|schema cache/i.test(error.message)) return null;
-		throw new Error(error.message);
+// ── company: departments, pitches, meetings, memos (supabase-hq-company.sql) ──
+
+const missing = (error) =>
+	/hq_pitches|hq_meetings|hq_memos|column .* does not exist|does not exist|schema cache/i.test(
+		error?.message ?? ''
+	);
+
+// Returns null when supabase-hq-company.sql hasn't been run, so HQ still works without it.
+// tree = branches with their managers; orders = recent work, for the workers view.
+export async function loadCompany() {
+	const [nodes, pitches, memos, meetings, orders, settings] = await Promise.all([
+		supabase.from('hq_agents').select('*').not('slug', 'is', null).order('created_at'),
+		supabase.from('hq_pitches').select('*').order('created_at', { ascending: false }).limit(200),
+		supabase.from('hq_memos').select('*').order('created_at', { ascending: false }).limit(30),
+		supabase.from('hq_meetings').select('*').order('held_at', { ascending: false }).limit(10),
+		supabase
+			.from('hq_orders')
+			.select('id,agent_id,parent_id,title,skill,status,spent,summary,created_at,finished_at')
+			.order('created_at', { ascending: false })
+			.limit(150),
+		supabase.from('hq_settings').select('*').maybeSingle()
+	]);
+	for (const r of [nodes, pitches, memos, meetings]) {
+		if (r.error) {
+			if (missing(r.error)) return null;
+			throw new Error(r.error.message);
+		}
 	}
-	return data;
+	return {
+		nodes: nodes.data,
+		tree: buildTree(nodes.data),
+		pitches: pitches.data,
+		memos: memos.data,
+		meetings: meetings.data,
+		orders: orders.data ?? [],
+		settings: settings.data
+	};
 }
 
-// Keep also queues a follow-up order, so the agent gets the branch merge-ready tonight.
-export async function decidePitch(p, decision, note = '', nightAt = '23:30') {
+// First visit: create the default branches, then their managers under them.
+export async function seedTree() {
+	const { branches, managers } = treeRows();
+	const pay = payroll(
+		branches.map((b) => ({ ...b, managers: managers.filter((m) => m._branch === b.slug) })),
+		[]
+	);
+	const made = await q(
+		supabase
+			.from('hq_agents')
+			.insert(branches.map((b) => ({ ...b, pay_share: pay[b.slug].share })))
+			.select()
+	);
+	const idOf = Object.fromEntries(made.map((b) => [b.slug, b.id]));
+	await q(
+		supabase.from('hq_agents').insert(
+			managers.map(({ _branch, ...m }) => ({
+				...m,
+				parent_id: idOf[_branch],
+				pay_share: pay[m.slug].share
+			}))
+		)
+	);
+}
+
+export const saveNode = (id, patch) =>
+	q(supabase.from('hq_agents').update(patch).eq('id', id).select().single());
+
+// Recompute pay from priorities + votes and store it on every branch and manager.
+export async function applyPayroll(tree, pitches) {
+	const pay = payroll(tree, pitches);
+	const nodes = tree.flatMap((b) => [b, ...(b.managers ?? [])]);
+	await Promise.all(
+		nodes.map((n) =>
+			q(
+				supabase
+					.from('hq_agents')
+					.update({ pay_share: pay[n.slug]?.share ?? 0, pay_note: pay[n.slug]?.note ?? null })
+					.eq('id', n.id)
+			)
+		)
+	);
+	return pay;
+}
+
+export async function saveMeeting(managers, decided, payBefore, payAfter) {
+	return q(
+		supabase
+			.from('hq_meetings')
+			.insert({ managers, votes: tally(decided), pay_before: payBefore, pay_after: payAfter })
+			.select()
+			.single()
+	);
+}
+
+// Keep also queues a follow-up order for code work, so the agent gets the branch
+// merge-ready tonight. Non-code keeps go back to the manager as a verdict only.
+export async function decidePitch(p, decision, note = '', nightAt = '23:30', extra = {}) {
 	let order_id = p.order_id ?? null;
 	// Undo / change of mind: call off the merge-prep order if no computer has picked it up yet.
 	if (decision !== 'keep' && order_id) {
 		await supabase.from('hq_orders').update({ status: 'cancelled' }).eq('id', order_id).eq('status', 'queued');
 		order_id = null;
 	}
-	if (decision === 'keep' && !order_id) {
+	if (decision === 'keep' && !order_id && p.repo) {
 		const o = await addOrder({
 			title: `Get "${p.title}" ready to merge`,
 			instructions:
@@ -203,6 +284,7 @@ export async function decidePitch(p, decision, note = '', nightAt = '23:30') {
 				` and mark the PR ready for review. Do not merge.${note ? `\nMy notes: ${note}` : ''}`,
 			skill: 'code',
 			priority: 2,
+			agent_id: extra.agent_id ?? null,
 			run_after: nextNight(nightAt).toISOString()
 		});
 		order_id = o.id;
@@ -214,6 +296,8 @@ export async function decidePitch(p, decision, note = '', nightAt = '23:30') {
 				decision,
 				note,
 				order_id,
+				standout: decision === 'keep' && !!extra.standout,
+				meeting_id: extra.meeting_id ?? p.meeting_id ?? null,
 				decided_at: decision === 'pending' ? null : new Date().toISOString(),
 				acted_at: null
 			})

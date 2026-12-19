@@ -10,30 +10,56 @@ const dayOf = (iso) => {
 };
 
 export const checks = {
-	'hq': async ({ page, go, ok, w, settle, tables }) => {
+	'hq': async ({ page, go, ok }) => {
 		await go('/hq');
-		const cards = page.locator('article.pitch');
-		ok(await cards.count() === 3, '3 pending pitches shown');
-		await cards.nth(0).locator('input.note').fill('Add a weekly TSS goal');
-		await cards.nth(0).getByRole('button', { name: 'Keep' }).click(); await settle();
-		const o = w('hq_orders', 'POST')[0]?.body; const pk = w('hq_pitches', 'PATCH')[0]?.body;
-		ok(o && o.skill === 'code' && /ready to merge/.test(o.title) && /weekly TSS goal/.test(o.instructions), 'Keep queues a code order with the note');
-		ok(o && new Date(o.run_after) > new Date(), 'order runs tonight, not now');
-		ok(pk && pk.decision === 'keep' && pk.order_id && pk.note === 'Add a weekly TSS goal', 'pitch marked keep with order id + note');
-		ok(await page.locator('article.pitch').count() === 2, 'kept card leaves the strip');
-		await page.locator('article.pitch').nth(0).getByRole('button', { name: 'Park' }).click(); await settle();
-		ok(w('hq_orders', 'POST').length === 1 && w('hq_pitches', 'PATCH')[1]?.body.decision === 'park', 'Park records verdict, no order');
-		await page.getByRole('button', { name: /Show decided/ }).click(); await settle();
-		ok(await page.locator('ul.decided li').count() === 3, 'decided list shows 3 (incl. earlier keep)');
-		await page.locator('ul.decided li').first().getByTitle('Undo').click(); await settle();
-		ok(w('hq_pitches', 'PATCH').at(-1)?.body.decision === 'pending', 'Undo puts it back to pending');
-		ok(w('hq_orders', 'PATCH').some((w) => w.body.status === 'cancelled' && /status=eq.queued/.test(w.query)), 'Undo of a Keep cancels its still-queued order');
+		ok(await page.getByText('2 pitches waiting').count() === 1, 'HQ banner counts waiting pitches');
+		ok(await page.locator('a[href="/hq/meeting"]').count() >= 1, 'banner links to the morning meeting');
+		ok(await page.locator('a[href="/hq/company"]').count() >= 1, 'banner links to the company');
 	},
-	'hq-missing': async ({ page, go, ok, w, settle, tables }) => {
+	'hq-missing': async ({ page, go, ok, tables }) => {
 		delete tables.hq_pitches;
 		await go('/hq');
-		ok(await page.getByText('Pitch desk is off').count() === 1, 'missing table shows hint');
+		ok(await page.getByText('Company mode is off').count() === 1, 'missing company tables show a hint');
 		ok(await page.getByText('New order').count() >= 1, 'rest of HQ still renders');
+	},
+	'hq/company': async ({ page, go, ok, w, settle }) => {
+		await go('/hq/company');
+		ok(await page.locator('g.chip').count() === 2, 'two branch chips around the core');
+		ok(await page.locator('g.mgr').count() === 3, 'three managers on the first ring');
+		ok(await page.getByText('JEFF · CEO').count() === 1, 'Jeff at the core');
+		await page.locator('g.chip').first().click(); await settle();
+		ok(await page.locator('aside.panel h2').textContent() === 'Ironman', 'clicking a branch opens it');
+		ok(await page.getByText('Check recovery vs. load').count() >= 1, 'workers under its managers are listed');
+		ok(await page.locator('a.pagelink[href="/training"]').count() === 1, 'branch links to its department page');
+		const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Package branch/ }).click()]);
+		const pkg = JSON.parse(await (await import('node:fs')).promises.readFile(await dl.path(), 'utf8'));
+		ok(pkg.format === 'projecthub-branch/1' && pkg.managers.length === 2, 'package has the branch and its managers');
+		ok(pkg.connections.gives[0]?.to === 'social' && pkg.code?.pages.includes('/training'), 'package carries connection points and code');
+		ok(!JSON.stringify(pkg).includes('user_id'), 'no account ids in the package');
+		await page.locator('input[type=range]').first().evaluate((el) => { el.value = '3'; el.dispatchEvent(new Event('change', { bubbles: true })); }); await settle();
+		ok(w('hq_agents', 'PATCH').some((x) => x.body.priority === 3), 'branch priority saves');
+	},
+	'hq/meeting': async ({ page, go, ok, w, settle }) => {
+		await go('/hq/meeting');
+		ok(await page.locator('label.seat').count() === 3, 'every manager has a seat');
+		ok(await page.locator('label.seat.on').count() === 2, 'managers with pitches are called in by default');
+		await page.getByRole('button', { name: /Voices on/ }).click();
+		await page.getByRole('button', { name: 'Start meeting' }).click();
+		await page.waitForSelector('.vote', { timeout: 30000 });
+		ok(await page.locator('.screen li').count() === 2, 'last beat shows its picture (a 2-item list)');
+		await page.locator('.vote input').fill('More climbs');
+		await page.locator('.vote .star').click();
+		await page.locator('.vote .keep').click();
+		await page.waitForSelector('.vote', { timeout: 30000 });
+		const k = w('hq_pitches', 'PATCH')[0]?.body;
+		ok(k && k.decision === 'keep' && k.standout === true && k.note === 'More climbs', 'Keep saves standout + note');
+		ok(w('hq_orders', 'POST').length === 0, 'non-code keep queues no merge order');
+		await page.locator('.vote .keep').click();
+		await page.waitForSelector('.wrap', { timeout: 30000 }); await settle();
+		ok(w('hq_orders', 'POST').some((o) => /ready to merge/.test(o.body.title) && o.body.agent_id === 'm3'), 'code keep queues a merge-prep order for its manager');
+		ok(w('hq_meetings', 'POST')[0]?.body.managers?.length === 2, 'meeting saved with who was called in');
+		ok(w('hq_agents', 'PATCH').filter((x) => 'pay_share' in x.body).length === 5, 'pay recomputed for 2 branches + 3 managers');
+		ok(await page.getByText('Pay for tonight').count() === 1, 'wrap-up shows the new pay');
 	},
 	'training': async ({ page, go, ok, w, settle, tables }) => {
 		await go('/training');

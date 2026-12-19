@@ -12,6 +12,10 @@
 // agents already collected; it does not ask him to type in data a tool already has.
 //
 // The nav is built from this file, so a new department page is one entry here.
+//
+// This is the CODE side of the tree. The AGENT side (the managers Jeff talks to, their
+// personas, voices and pay) lives in the database and src/lib/company.js; branch slugs
+// there use the same ids as departments here, and /hq/company shows both.
 
 import { Activity, Clapperboard, CalendarDays, Building2, ListTodo, Timer, BarChart3 } from 'lucide-svelte';
 

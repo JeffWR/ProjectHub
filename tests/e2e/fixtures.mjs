@@ -28,10 +28,16 @@ export const tables = {
   hq_agents: [
     { id: 'a1', user_id: U, name: 'Coach', skill: 'research', area: 'Ironman', description: 'Training plan + weekly review', status: 'active', created_at: iso(daysAgo(4)) },
     { id: 'a2', user_id: U, name: 'Builder', skill: 'code', area: 'Projects', description: 'Builds ProjectHub features overnight', status: 'active', created_at: iso(daysAgo(4)) },
-    { id: 'a3', user_id: U, name: 'Tutor', skill: 'research', area: 'Study', description: 'Exam prep plans', status: 'active', created_at: iso(daysAgo(3)) }
+    { id: 'a3', user_id: U, name: 'Tutor', skill: 'research', area: 'Study', description: 'Exam prep plans', status: 'active', created_at: iso(daysAgo(3)) },
+    { id: 'b1', user_id: U, kind: 'branch', slug: 'ironman', name: 'Ironman', color: '#f97316', icon: 'bike', priority: 5, status: 'active', pay_share: 60, connections: [{ to: 'social', gives: 'ride schedule' }], description: 'Training', created_at: iso(daysAgo(2)) },
+    { id: 'b2', user_id: U, kind: 'branch', slug: 'social', name: 'Content', color: '#ec4899', icon: 'camera', priority: 4, status: 'active', pay_share: 40, connections: [], description: 'Posts', created_at: iso(daysAgo(2)) },
+    { id: 'm1', user_id: U, kind: 'manager', parent_id: 'b1', slug: 'ironman-coach', name: 'Kona', title: 'Coach', color: '#f97316', icon: 'bike', status: 'active', pay_share: 30, voice: {}, persona: '', skill: 'research', max_workers: 3, created_at: iso(daysAgo(2)) },
+    { id: 'm2', user_id: U, kind: 'manager', parent_id: 'b1', slug: 'ironman-data', name: 'Vector', title: 'Data analyst', color: '#f97316', icon: 'bike', status: 'active', pay_share: 30, voice: {}, persona: '', skill: 'research', max_workers: 3, created_at: iso(daysAgo(2)) },
+    { id: 'm3', user_id: U, kind: 'manager', parent_id: 'b2', slug: 'social-ideas', name: 'Echo', title: 'Ideas', color: '#ec4899', icon: 'camera', status: 'active', pay_share: 40, voice: {}, persona: '', skill: 'produce', max_workers: 3, created_at: iso(daysAgo(2)) }
   ],
   hq_orders: [
     { id: 'o1', user_id: U, agent_id: 'a2', title: 'Build extra ProjectHub features', instructions: '', skill: 'code', priority: 1, run_after: iso(daysAgo(0, 13)), status: 'done', summary: '5 branches, 5 PRs, pitched below', spent: 41, created_at: iso(daysAgo(0, 13)), finished_at: iso(daysAgo(0, 6)) },
+    { id: 'o4', user_id: U, agent_id: 'm1', parent_id: null, title: 'Check recovery vs. load', instructions: '', skill: 'research', priority: 2, run_after: iso(daysAgo(0, 1)), status: 'running', created_at: iso(daysAgo(0, 1)) },
     { id: 'o2', user_id: U, agent_id: 'a1', title: 'Plan next week around Tue long ride', instructions: '', skill: 'research', priority: 2, run_after: iso(at(23, 30)), status: 'queued', created_at: iso(daysAgo(0, 8)) },
     { id: 'o3', user_id: U, agent_id: 'a3', title: 'Exam prep plan: CS 161 midterm', instructions: '', skill: 'research', priority: 2, run_after: iso(daysAgo(1)), status: 'done', summary: '10-day plan posted', spent: 6, created_at: iso(daysAgo(1)), finished_at: iso(daysAgo(1, 9)) }
   ],
@@ -46,12 +52,15 @@ export const tables = {
     { id: 'p2', user_id: U, order_id: 'o3', title: 'Exam prep plan: CS 161 midterm', body: '', stop: 'done', spent: 6, read: true, created_at: iso(daysAgo(1, 9)) }
   ],
   hq_devices: [{ id: 'd1', user_id: U, name: 'MacBook', last_seen: iso(new Date(now - 4 * 60000)), status: { running: false, window_pct: 12 }, created_at: iso(daysAgo(1)) }],
+  // Company tree (supabase-hq-company.sql): two branches, three managers, workers as orders.
   hq_pitches: [
-    { id: 'x1', user_id: U, agent: 'Builder', repo: 'JeffWR/ProjectHub', branch: 'claude/training', pr_number: 7, pr_url: '#', title: 'Training: Ironman dashboard + log by hand', pitch: 'Race countdown, this week vs plan per sport, 12-week volume chart. You can log workouts by hand today, no Strava keys needed.', evidence_url: '#', decision: 'pending', note: '', created_at: iso(daysAgo(0, 5)) },
-    { id: 'x2', user_id: U, agent: 'Builder', repo: 'JeffWR/ProjectHub', branch: 'claude/study', pr_number: 8, pr_url: '#', title: 'Study: classes, deadlines, spaced review', pitch: 'Every UCI deadline in one list, a spaced-review queue from your study sessions, and one button that orders an exam-prep plan from HQ.', evidence_url: '#', decision: 'pending', note: '', created_at: iso(daysAgo(0, 5)) },
-    { id: 'x3', user_id: U, agent: 'Builder', repo: 'JeffWR/ProjectHub', branch: 'claude/content', pr_number: 9, pr_url: '#', title: 'Content: idea → posted pipeline', pitch: 'Kanban for videos and posts across Instagram, TikTok, YouTube. Ask an agent for a script or shot list in one click.', evidence_url: '#', decision: 'pending', note: '', created_at: iso(daysAgo(0, 5)) },
-    { id: 'x4', user_id: U, agent: 'Builder', repo: 'JeffWR/ProjectHub', branch: 'claude/today', pr_number: 10, pr_url: '#', title: 'Today: one page for the day', pitch: 'Morning brief, training block, focus, timeline and agents on one screen.', evidence_url: '#', decision: 'keep', note: 'Make it the home page later', decided_at: iso(daysAgo(0, 8)), acted_at: null, created_at: iso(daysAgo(1, 5)) }
+    { id: 'x1', user_id: U, agent: 'overnight-agent', manager_slug: 'ironman-coach', repo: '', branch: 'ironman-coach/block-2', title: 'Next week: build block 2', pitch: '', decision: 'pending', standout: false, note: '', spent: 7.5, created_at: iso(daysAgo(0, 5)),
+      beats: [{ say: 'Fitness is up eleven percent in three weeks.', show: { kind: 'stat', value: '+11%', label: 'fitness since Nov 28' } }, { say: 'Two key sessions next week.', show: { kind: 'list', items: ['Tue 3h zone 2', 'Sat 4h with climbs'] } }] },
+    { id: 'x2', user_id: U, agent: 'overnight-agent', manager_slug: 'social-ideas', repo: 'JeffWR/ProjectHub', branch: 'claude/reel', pr_number: 21, pr_url: '#', title: 'Reel: my AI coach planned this ride', pitch: 'Hook first\nBuild-in-public posts get 3x the saves', beats: [], decision: 'pending', standout: false, note: '', created_at: iso(daysAgo(0, 5)) },
+    { id: 'x3', user_id: U, agent: 'overnight-agent', manager_slug: 'ironman-data', repo: '', branch: 'ironman-data/sync', title: 'Strava syncs every morning', pitch: 'All activities in', beats: [], decision: 'keep', standout: true, note: 'great', decided_at: iso(daysAgo(1)), created_at: iso(daysAgo(1, 5)) }
   ],
+  hq_memos: [{ id: 'mm1', user_id: U, from_slug: 'ironman-coach', to_slug: 'social', body: 'Saturday 8 AM climbs: best light for filming.', created_at: iso(daysAgo(0, 6)) }],
+  hq_meetings: [],
   training_settings: { user_id: U, race_name: 'Ironman (sample race)', race_date: localDay(new Date(now.getTime() + 196 * 86400000)), ftp: 215, threshold_pace: '4:45', css_pace: '1:38', max_hr: 188 },
   training_activities: acts,
   training_plan: [
