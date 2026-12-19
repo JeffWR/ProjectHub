@@ -13,7 +13,13 @@ async function q(promise) {
 export async function loadAll() {
 	const { data: owner, error: ownerErr } = await supabase.rpc('hq_is_owner');
 	if (ownerErr) throw new Error(ownerErr.message);
-	if (!owner) return { private: true };
+	if (!owner) {
+		// Not a member: show their access request (if any) instead of HQ.
+		const request = await q(supabase.from('hq_access_requests').select('*').maybeSingle()).catch(
+			() => null
+		);
+		return { private: true, request };
+	}
 	const [agents, orders, rules, reports, devices, settings] = await Promise.all([
 		q(supabase.from('hq_agents').select('*').order('created_at')),
 		q(supabase.from('hq_orders').select('*').order('created_at', { ascending: false }).limit(60)),
@@ -30,8 +36,43 @@ export async function loadAll() {
 		),
 		q(supabase.from('hq_settings').select('*').maybeSingle())
 	]);
-	return { agents, orders, rules, reports, devices, settings: settings ?? (await initSettings()) };
+	const admin = await isAdmin();
+	const access = admin ? await loadAccess() : null;
+	return {
+		agents,
+		orders,
+		rules,
+		reports,
+		devices,
+		settings: settings ?? (await initSettings()),
+		admin,
+		access
+	};
 }
+
+// ── access (HQ is invite-only; admins approve requests) ──
+async function isAdmin() {
+	const { data, error } = await supabase.rpc('hq_is_admin');
+	return !error && !!data; // false until supabase-multi-user.sql is applied
+}
+async function loadAccess() {
+	const [requests, members] = await Promise.all([
+		q(supabase.from('hq_access_requests').select('*').order('created_at', { ascending: false })),
+		q(supabase.rpc('hq_members'))
+	]);
+	return { requests, members };
+}
+export const requestAccess = (note) =>
+	q(
+		supabase
+			.from('hq_access_requests')
+			.insert({ note: note?.trim() || null })
+			.select()
+			.single()
+	);
+export const approveAccess = (userId) => q(supabase.rpc('hq_approve_access', { p_user: userId }));
+export const declineAccess = (userId) => q(supabase.rpc('hq_decline_access', { p_user: userId }));
+export const removeMember = (userId) => q(supabase.rpc('hq_remove_member', { p_user: userId }));
 
 async function initSettings() {
 	const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;

@@ -331,17 +331,19 @@
 </div>
 
 <style>
-	/* --- VARIABLES --- */
-	:root {
-		--glass-bg: rgba(255, 255, 255, 0.1);
-		--glass-border: rgba(255, 255, 255, 0.08);
-		--nav-bg: rgba(0, 0, 0, 0.2);
-		--accent: #ff7675;
-		--accent-hover: #e17055;
-		--text-main: #ffffff;
-		--text-muted: rgba(255, 255, 255, 0.4);
-		--card-bg: rgba(0, 0, 0, 0.155);
-		--card-hover: rgba(255, 255, 255, 0.06);
+	/* --- VARIABLES ---
+	   Scoped to this page and mapped onto the active theme (these used to be
+	   set on :root with fixed white-on-red values, which leaked into other
+	   pages and ignored the Light/Dark themes). */
+	.modal-backdrop {
+		--glass-bg: var(--surface);
+		--glass-border: var(--border);
+		--nav-bg: color-mix(in srgb, var(--input-bg) 60%, transparent);
+		--accent: var(--color-primary);
+		--accent-hover: var(--color-primary-2);
+		--text-main: var(--text-primary);
+		--set-card-bg: var(--input-bg);
+		--card-hover: var(--surface-hover);
 	}
 
 	/* --- LAYOUT --- */
@@ -349,27 +351,29 @@
 	.modal-backdrop {
 		display: flex;
 		justify-content: center;
-		align-items: center;
+		align-items: flex-start;
 		width: 100%;
-		height: 100%; /* offset from top nav */
+		max-width: var(--page-max, 1360px);
+		margin: 0 auto;
+		padding: 8px 20px 20px;
+		box-sizing: border-box;
+		height: calc(100vh - 68px);
 	}
 
 	.settings-layout {
 		display: flex;
 		/* SCALING FIX: Use viewport units */
-		width: 95%;
-		max-width: 1400px;
-		height: 75vh;
-		min-height: 600px;
+		width: 100%;
+		height: 100%;
+		min-height: 0;
 
 		background: var(--glass-bg);
-		backdrop-filter: blur(30px);
-		-webkit-backdrop-filter: blur(30px);
+		box-shadow: var(--shadow);
 
-		border: 1px solid rgba(255, 255, 255, 0.1);
-		border-radius: 24px;
+		border: 1px solid var(--glass-border);
+		border-radius: var(--radius-lg, 18px);
 		color: var(--text-main);
-		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+		font-family: inherit;
 		position: relative;
 		overflow: hidden;
 	}
@@ -378,6 +382,7 @@
 		.modal-backdrop {
 			align-items: flex-start;
 			overflow-y: auto;
+			height: auto;
 			padding: 12px;
 			box-sizing: border-box;
 		}
@@ -430,12 +435,12 @@
 		transition: 0.2s;
 	}
 	.settings-sidebar button:hover {
-		background: rgba(255, 255, 255, 0.05);
-		color: white;
+		background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+		color: var(--text-primary);
 	}
 	.settings-sidebar button.active {
-		background: rgba(255, 255, 255, 0.1);
-		color: white;
+		background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+		color: var(--text-primary);
 		font-weight: 600;
 		box-shadow: inset 3px 0 0 var(--accent);
 	}
@@ -491,7 +496,7 @@
 
 		.settings-sidebar button.active {
 			box-shadow: none;
-			background: rgba(255, 255, 255, 0.15);
+			background: color-mix(in srgb, var(--text-primary) 15%, transparent);
 		}
 
 		.nav-footer {
@@ -583,7 +588,7 @@
 	}
 
 	.setting-card {
-		background: var(--card-bg);
+		background: var(--set-card-bg);
 		padding: 20px;
 		border-radius: 16px;
 		display: flex;
@@ -611,14 +616,14 @@
 		display: flex;
 		align-items: center;
 		gap: 12px;
-		background: rgba(0, 0, 0, 0.3);
+		background: var(--input-bg);
 		padding: 6px;
 		border-radius: 30px;
 	}
 	.stepper button {
-		background: rgba(255, 255, 255, 0.1);
+		background: color-mix(in srgb, var(--text-primary) 10%, transparent);
 		border: none;
-		color: white;
+		color: var(--text-primary);
 		width: 32px;
 		height: 32px;
 		border-radius: 50%;
@@ -629,7 +634,7 @@
 		transition: 0.2s;
 	}
 	.stepper button:hover {
-		background: rgba(255, 255, 255, 0.2);
+		background: color-mix(in srgb, var(--text-primary) 20%, transparent);
 		transform: scale(1.05);
 	}
 	.stepper .val {
@@ -664,7 +669,7 @@
 	}
 	.toggle-row:hover,
 	.list-item:hover {
-		background: var(--card-bg);
+		background: var(--set-card-bg);
 	}
 
 	.label-group {
@@ -684,7 +689,7 @@
 	.toggle-switch {
 		width: 50px;
 		height: 28px;
-		background: rgba(255, 255, 255, 0.1);
+		background: color-mix(in srgb, var(--text-primary) 10%, transparent);
 		border-radius: 30px;
 		position: relative;
 		cursor: pointer;
@@ -712,14 +717,14 @@
 	/* --- COMPONENT: DROPDOWN --- */
 	.select-wrapper select {
 		appearance: none;
-		background: var(--card-bg);
+		background: var(--set-card-bg);
 		border: 1px solid var(--glass-border);
-		color: white;
+		color: var(--text-primary);
 		padding: 10px 36px 10px 16px;
 		border-radius: 10px;
 		font-size: 0.95rem;
 		cursor: pointer;
-		background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+		background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
 		background-repeat: no-repeat;
 		background-position: right 10px center;
 		background-size: 16px;
@@ -730,7 +735,7 @@
 		flex-direction: column;
 		align-items: stretch;
 		gap: 15px;
-		background: var(--card-bg);
+		background: var(--set-card-bg);
 		border-radius: 16px;
 		border: 1px solid var(--glass-border);
 	}
@@ -751,7 +756,7 @@
 		position: relative;
 		width: 100%;
 		height: 6px;
-		background: rgba(255, 255, 255, 0.1);
+		background: color-mix(in srgb, var(--text-primary) 10%, transparent);
 		border-radius: 3px;
 	}
 	.range-wrap input {
@@ -787,7 +792,7 @@
 		align-items: center;
 		gap: 15px;
 		padding: 20px;
-		background: var(--card-bg);
+		background: var(--set-card-bg);
 		border-radius: 16px;
 		margin-bottom: 20px;
 		border: 1px solid var(--glass-border);
@@ -802,7 +807,7 @@
 		justify-content: center;
 		font-weight: 700;
 		font-size: 1.4rem;
-		color: white;
+		color: var(--on-primary);
 	}
 	.acc-details {
 		flex: 1;
@@ -827,7 +832,7 @@
 	}
 
 	.plan-card {
-		background: linear-gradient(135deg, rgba(0, 0, 0, 0.4), var(--card-bg), rgba(0, 0, 0, 0.4));
+		background: linear-gradient(135deg, rgba(0, 0, 0, 0.4), var(--set-card-bg), rgba(0, 0, 0, 0.4));
 		border: 1px solid var(--glass-border);
 		padding: 20px;
 		border-radius: 16px;
@@ -843,7 +848,7 @@
 	.plan-icon {
 		width: 36px;
 		height: 36px;
-		background: rgba(255, 255, 255, 0.1);
+		background: color-mix(in srgb, var(--text-primary) 10%, transparent);
 		border-radius: 8px;
 		display: flex;
 		align-items: center;
@@ -866,8 +871,8 @@
 	}
 
 	.btn-upgrade {
-		background: white;
-		color: black;
+		background: var(--nav-active-bg);
+		color: var(--nav-active-text);
 		border: none;
 		padding: 10px 20px;
 		border-radius: 8px;
@@ -877,18 +882,18 @@
 	}
 	.btn-upgrade:hover {
 		transform: translateY(-2px);
-		box-shadow: 0 5px 15px rgba(255, 255, 255, 0.2);
+		box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
 	}
 	.btn-outline {
 		background: transparent;
 		border: 1px solid var(--glass-border);
-		color: white;
+		color: var(--text-primary);
 		padding: 8px 16px;
 		border-radius: 8px;
 		cursor: pointer;
 	}
 	.btn-outline:hover {
-		background: rgba(255, 255, 255, 0.05);
+		background: color-mix(in srgb, var(--text-primary) 5%, transparent);
 	}
 
 	.btn-signout {
@@ -908,7 +913,7 @@
 		transition: 0.2s;
 	}
 	.btn-signout:hover {
-		background: var(--card-bg);
+		background: var(--set-card-bg);
 	}
 
 	.spacer {
@@ -921,11 +926,11 @@
 	.feedback-form textarea {
 		width: 100%;
 		height: 140px;
-		background: var(--card-bg);
+		background: var(--set-card-bg);
 		border: 1px solid var(--glass-border);
 		border-radius: 12px;
 		padding: 15px;
-		color: white;
+		color: var(--text-primary);
 		font-family: inherit;
 		resize: none;
 		margin-bottom: 15px;
@@ -934,12 +939,12 @@
 	.feedback-form textarea:focus {
 		outline: none;
 		border-color: var(--accent);
-		background: rgba(0, 0, 0, 0.2);
+		background: var(--input-bg);
 	}
 
 	.btn-primary {
 		background: var(--accent);
-		color: white;
+		color: var(--on-primary);
 		border: none;
 		padding: 12px 24px;
 		border-radius: 10px;
@@ -965,7 +970,7 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		background: var(--card-bg);
+		background: var(--set-card-bg);
 		padding: 15px;
 		border-radius: 12px;
 		text-decoration: none;
@@ -975,7 +980,7 @@
 	}
 	.link-card:hover {
 		border-color: var(--glass-border);
-		color: white;
+		color: var(--text-primary);
 		background: var(--card-hover);
 	}
 </style>
