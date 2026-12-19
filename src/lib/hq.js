@@ -1,7 +1,7 @@
 // HQ data layer: thin wrappers over the hq_* tables (see supabase-hq.sql).
 // Row Level Security limits every query to the signed-in user's rows.
 import { supabase } from '$lib/supabase';
-import { treeRows, buildTree, payroll, tally } from '$lib/company';
+import { treeRows, buildTree, payroll, tally, upgradePlan } from '$lib/company';
 
 const ONLINE_MS = 20 * 60 * 1000; // a computer checks in every 10 min; 20 min of silence = offline
 
@@ -40,7 +40,8 @@ export async function loadAll() {
 	const admin = await isAdmin();
 	const access = admin ? await loadAccess() : null;
 	return {
-		agents,
+		// standing workers (company model) live on /hq/company, not in HQ's agent lists
+		agents: agents.filter((a) => a.kind !== 'worker'),
 		orders,
 		rules,
 		reports,
@@ -181,7 +182,7 @@ const missing = (error) =>
 
 // Returns null when supabase-hq-company.sql hasn't been run, so HQ still works without it.
 // tree = branches with their managers; orders = recent work, for the workers view.
-export async function loadCompany() {
+export async function loadCompany({ upgrade = true } = {}) {
 	const [nodes, pitches, memos, meetings, orders, settings] = await Promise.all([
 		supabase.from('hq_agents').select('*').not('slug', 'is', null).order('created_at'),
 		supabase.from('hq_pitches').select('*').order('created_at', { ascending: false }).limit(200),
@@ -200,6 +201,8 @@ export async function loadCompany() {
 			throw new Error(r.error.message);
 		}
 	}
+	// A team hired before personas and standing workers: bring it up to date once.
+	if (upgrade && nodes.data.length && (await upgradeCompany(nodes.data))) return loadCompany({ upgrade: false });
 	return {
 		nodes: nodes.data,
 		tree: buildTree(nodes.data),
@@ -213,7 +216,7 @@ export async function loadCompany() {
 
 // First visit: create the default branches, then their managers under them.
 export async function seedTree() {
-	const { branches, managers } = treeRows();
+	const { branches, managers, workers } = treeRows();
 	const pay = payroll(
 		branches.map((b) => ({ ...b, managers: managers.filter((m) => m._branch === b.slug) })),
 		[]
@@ -225,15 +228,37 @@ export async function seedTree() {
 			.select()
 	);
 	const idOf = Object.fromEntries(made.map((b) => [b.slug, b.id]));
-	await q(
-		supabase.from('hq_agents').insert(
-			managers.map(({ _branch, ...m }) => ({
-				...m,
-				parent_id: idOf[_branch],
-				pay_share: pay[m.slug].share
-			}))
-		)
+	const mgrs = await q(
+		supabase
+			.from('hq_agents')
+			.insert(
+				managers.map(({ _branch, ...m }) => ({
+					...m,
+					parent_id: idOf[_branch],
+					pay_share: pay[m.slug].share
+				}))
+			)
+			.select()
 	);
+	const mid = Object.fromEntries(mgrs.map((m) => [m.slug, m.id]));
+	if (workers.length)
+		await q(supabase.from('hq_agents').insert(workers.map(({ _manager, ...w }) => ({ ...w, parent_id: mid[_manager] }))));
+}
+
+// Bring a team hired before personas/workers up to date (see upgradePlan). Quietly does
+// nothing when the profile column / worker kind isn't in the database yet.
+export async function upgradeCompany(nodes) {
+	const { patches, workers } = upgradePlan(nodes);
+	if (!patches.length && !workers.length) return false;
+	for (const { id, patch } of patches) {
+		const { error } = await supabase.from('hq_agents').update(patch).eq('id', id);
+		if (error) return false;
+	}
+	if (workers.length) {
+		const { error } = await supabase.from('hq_agents').insert(workers);
+		if (error) return false;
+	}
+	return true;
 }
 
 export const saveNode = (id, patch) =>

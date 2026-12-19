@@ -16,3 +16,6 @@ run tests/sql/seed.sql
 run supabase-hq-company.sql
 run supabase-hq-company.sql
 $PSQL -v ON_ERROR_STOP=1 -q -d $DB -f tests/sql/company.test.sql | grep -E 'PASSED|ERROR' || exit 1
+run supabase-hq-company-2.sql
+run supabase-hq-company-2.sql
+$PSQL -v ON_ERROR_STOP=1 -q -d $DB -f tests/sql/company2.test.sql | grep -E 'PASSED|ERROR' || exit 1
