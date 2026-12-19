@@ -24,20 +24,54 @@ export const checks = {
 	},
 	'hq/company': async ({ page, go, ok, w, settle }) => {
 		await go('/hq/company');
-		ok(await page.locator('g.chip').count() === 2, 'two branch chips around the core');
+		ok(await page.locator('g.node').count() === 2, 'two branches around the core');
 		ok(await page.locator('g.mgr').count() === 3, 'three managers on the first ring');
-		ok(await page.getByText('JEFF · CEO').count() === 1, 'Jeff at the core');
-		await page.locator('g.chip').first().click(); await settle();
-		ok(await page.locator('aside.panel h2').textContent() === 'Ironman', 'clicking a branch opens it');
-		ok(await page.getByText('Check recovery vs. load').count() >= 1, 'workers under its managers are listed');
-		ok(await page.locator('a.pagelink[href="/training"]').count() === 1, 'branch links to its department page');
+		ok(await page.locator('text.ceo').textContent() === 'JEFF', 'Jeff at the core');
+		ok(await page.locator('aside.panel').count() === 0, 'no side panel: the board stays clean');
+		ok(w('hq_agents', 'PATCH').some((x) => x.body.profile?.personality && /analyst/.test(x.body.persona)), 'old manager gets its full persona once');
+		ok(w('hq_agents', 'POST').some((x) => (Array.isArray(x.body) ? x.body : [x.body]).some((r) => r.slug === 'ironman-data-sync' && r.kind === 'worker')), 'missing standing workers are hired');
+		ok(!w('hq_agents', 'PATCH').some((x) => x.query.includes('m1')), 'a manager that already has a profile is left alone');
+		await page.locator('g.node').first().click();
+		await page.waitForURL('**/hq/company/ironman');
+		ok(true, 'clicking a branch opens its own page');
+		await page.goBack();
+		await page.waitForTimeout(900);
+		await page.locator('g.mgr .mdot').nth(1).click();
+		await page.waitForURL('**/hq/company/ironman#ironman-data');
+		ok(true, 'clicking a manager opens the branch at that manager');
+	},
+	'hq/company/ironman': async ({ page, go, ok, w, settle }) => {
+		await go('/hq/company/ironman');
+		ok((await page.locator('h1').textContent()).includes('Ironman'), 'branch page title');
+		ok(await page.locator('.switcher a.on').textContent() === 'Ironman', 'branch switcher marks this branch');
+		ok(await page.locator('article.mgr').count() === 2, 'both Ironman managers');
+		ok(await page.getByText('Calm, patient endurance coach', { exact: false }).count() === 1, 'manager persona shown');
+		ok(await page.locator('#ironman-coach .tags li').count() >= 3, 'what the manager tracks');
+		ok(await page.getByText('Brick').count() >= 1 && await page.getByText('Grade Saturday long ride').count() === 1, 'standing worker and what it is doing');
+		ok(await page.getByText('Check recovery vs. load').count() === 1, 'manager jobs listed');
+		ok(await page.locator('a.chip[href="/training"]').count() === 1, 'links to the department page');
+		ok(await page.locator('select, input[type=number], input[type=range]').count() === 0, 'no native dropdowns, spinners or sliders');
+		await page.locator('.seg button', { hasText: '3' }).click(); await settle();
+		ok(w('hq_agents', 'PATCH').some((x) => x.body.priority === 3), 'priority chip saves');
+		await page.locator('#ironman-coach button[title="Edit persona and voice"]').click();
+		await page.locator('#ironman-coach .chip', { hasText: 'onyx' }).click(); await settle();
+		ok(w('hq_agents', 'PATCH').some((x) => x.body.voice?.tts === 'onyx' && x.body.voice?.style), 'voice chip saves, keeps delivery style');
+		await page.locator('#ironman-coach textarea').first().fill('Gruff but kind.');
+		await page.locator('#ironman-coach textarea').first().blur(); await settle();
+		ok(w('hq_agents', 'PATCH').some((x) => x.body.profile?.personality === 'Gruff but kind.' && x.body.persona.startsWith('Gruff')), 'persona edit saves profile and prose');
+		await page.locator('#ironman-coach .stepper button[aria-label="More"]').click(); await settle();
+		ok(w('hq_agents', 'PATCH').some((x) => x.body.max_workers === 4), 'workers stepper saves');
 		const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Package branch/ }).click()]);
 		const pkg = JSON.parse(await (await import('node:fs')).promises.readFile(await dl.path(), 'utf8'));
 		ok(pkg.format === 'projecthub-branch/1' && pkg.managers.length === 2, 'package has the branch and its managers');
+		ok(pkg.managers.find((m) => m.slug === 'ironman-coach')?.workers?.[0]?.name === 'Brick', 'package carries standing workers');
 		ok(pkg.connections.gives[0]?.to === 'social' && pkg.code?.pages.includes('/training'), 'package carries connection points and code');
 		ok(!JSON.stringify(pkg).includes('user_id'), 'no account ids in the package');
-		await page.getByRole('radiogroup', { name: 'Branch priority' }).getByRole('radio', { name: '3' }).click(); await settle();
-		ok(w('hq_agents', 'PATCH').some((x) => x.body.priority === 3), 'branch priority saves');
+		await page.locator('.switcher a', { hasText: 'Content' }).click();
+		await page.waitForURL('**/hq/company/social'); await settle();
+		ok((await page.locator('h1').textContent()).includes('Content'), 'switcher moves to another branch');
+		await go('/hq/company/ironman#ironman-data');
+		ok(await page.locator('#ironman-data.focus').count() === 1, 'a manager link highlights that manager');
 	},
 	'hq/meeting': async ({ page, go, ok, w, settle }) => {
 		await go('/hq/meeting');

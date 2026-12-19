@@ -1,3 +1,4 @@
+import { PERSONAS, personaText } from '../../src/lib/personas.js';
 // Sample data for the e2e checks and screenshots. Everything here is made up.
 const U = '00000000-0000-0000-0000-00000000jeff'.replace('jeff', '0001');
 const now = new Date();
@@ -31,13 +32,15 @@ export const tables = {
     { id: 'a3', user_id: U, name: 'Tutor', skill: 'research', area: 'Study', description: 'Exam prep plans', status: 'active', created_at: iso(daysAgo(3)) },
     { id: 'b1', user_id: U, kind: 'branch', slug: 'ironman', name: 'Ironman', color: '#f97316', icon: 'bike', priority: 5, status: 'active', pay_share: 60, connections: [{ to: 'social', gives: 'ride schedule' }], description: 'Training', created_at: iso(daysAgo(2)) },
     { id: 'b2', user_id: U, kind: 'branch', slug: 'social', name: 'Content', color: '#ec4899', icon: 'camera', priority: 4, status: 'active', pay_share: 40, connections: [], description: 'Posts', created_at: iso(daysAgo(2)) },
-    { id: 'm1', user_id: U, kind: 'manager', parent_id: 'b1', slug: 'ironman-coach', name: 'Kona', title: 'Coach', color: '#f97316', icon: 'bike', status: 'active', pay_share: 30, voice: {}, persona: '', skill: 'research', max_workers: 3, created_at: iso(daysAgo(2)) },
+    { id: 'm1', user_id: U, kind: 'manager', parent_id: 'b1', slug: 'ironman-coach', name: 'Kona', title: 'Coach', color: '#f97316', icon: 'bike', status: 'active', pay_share: 30, voice: PERSONAS['ironman-coach'].voice, profile: PERSONAS['ironman-coach'].profile, persona: personaText(PERSONAS['ironman-coach'].profile), skill: 'research', max_workers: 3, created_at: iso(daysAgo(2)) },
     { id: 'm2', user_id: U, kind: 'manager', parent_id: 'b1', slug: 'ironman-data', name: 'Vector', title: 'Data analyst', color: '#f97316', icon: 'bike', status: 'active', pay_share: 30, voice: {}, persona: '', skill: 'research', max_workers: 3, created_at: iso(daysAgo(2)) },
-    { id: 'm3', user_id: U, kind: 'manager', parent_id: 'b2', slug: 'social-ideas', name: 'Echo', title: 'Ideas', color: '#ec4899', icon: 'camera', status: 'active', pay_share: 40, voice: {}, persona: '', skill: 'produce', max_workers: 3, created_at: iso(daysAgo(2)) }
+    { id: 'm3', user_id: U, kind: 'manager', parent_id: 'b2', slug: 'social-ideas', name: 'Echo', title: 'Ideas', color: '#ec4899', icon: 'camera', status: 'active', pay_share: 40, voice: {}, persona: '', skill: 'produce', max_workers: 3, created_at: iso(daysAgo(2)) },
+    { id: 'w1', user_id: U, kind: 'worker', parent_id: 'm1', slug: 'ironman-coach-review', name: 'Brick', title: 'Session reviewer', color: '#f97316', icon: 'bike', status: 'active', voice: { tts: 'ash' }, profile: PERSONAS['ironman-coach'].workers[0].profile, persona: '', skill: 'research', created_at: iso(daysAgo(2)) }
   ],
   hq_orders: [
     { id: 'o1', user_id: U, agent_id: 'a2', title: 'Build extra ProjectHub features', instructions: '', skill: 'code', priority: 1, run_after: iso(daysAgo(0, 13)), status: 'done', summary: '5 branches, 5 PRs, pitched below', spent: 41, created_at: iso(daysAgo(0, 13)), finished_at: iso(daysAgo(0, 6)) },
     { id: 'o4', user_id: U, agent_id: 'm1', parent_id: null, title: 'Check recovery vs. load', instructions: '', skill: 'research', priority: 2, run_after: iso(daysAgo(0, 1)), status: 'running', created_at: iso(daysAgo(0, 1)) },
+    { id: 'o5', user_id: U, agent_id: 'w1', parent_id: 'o4', title: 'Grade Saturday long ride', instructions: '', skill: 'research', priority: 2, run_after: iso(daysAgo(0, 1)), status: 'running', created_at: iso(daysAgo(0, 1)) },
     { id: 'o2', user_id: U, agent_id: 'a1', title: 'Plan next week around Tue long ride', instructions: '', skill: 'research', priority: 2, run_after: iso(at(23, 30)), status: 'queued', created_at: iso(daysAgo(0, 8)) },
     { id: 'o3', user_id: U, agent_id: 'a3', title: 'Exam prep plan: CS 161 midterm', instructions: '', skill: 'research', priority: 2, run_after: iso(daysAgo(1)), status: 'done', summary: '10-day plan posted', spent: 6, created_at: iso(daysAgo(1)), finished_at: iso(daysAgo(1, 9)) }
   ],

@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	payroll, nodeStats, beatsFor, cleanBeats, pickVoice, tally, pointsFor, opener, closer, PAY,
-	DEFAULT_TREE, treeRows, buildTree, packageBranch
+	DEFAULT_TREE, treeRows, buildTree, packageBranch, upgradePlan
 } from '../../src/lib/company.js';
+import { PERSONAS, personaText, TTS_VOICES } from '../../src/lib/personas.js';
 
 const M = (slug, extra = {}) => ({ slug, name: slug, kind: 'manager', status: 'active', ...extra });
 const B = (slug, priority, managers, extra = {}) => ({ slug, priority, status: 'active', managers, ...extra });
@@ -111,4 +112,66 @@ test('tally, points and lines', () => {
 	assert.match(opener({ name: 'Kona', title: 'Coach' }, [1, 2], 'Ironman'), /Kona, your coach in Ironman\. 2 things/);
 	assert.match(closer({ name: 'Kona' }, 20, 30), /raise to 30/);
 	assert.match(closer({ name: 'Kona' }, 20, 20.2), /Kona out/);
+});
+
+test('every manager has a full persona, a natural voice and standing workers', () => {
+	const { managers, workers } = treeRows();
+	for (const m of managers) {
+		const p = m.profile;
+		for (const k of ['personality', 'style', 'role', 'opens', 'never']) assert.ok(p[k]?.length > 20, `${m.slug} ${k}`);
+		assert.ok(p.tracks.length >= 3 && p.sources.length >= 1, m.slug);
+		assert.ok(TTS_VOICES.includes(m.voice.tts), `${m.slug} voice`);
+		assert.match(m.voice.google, /^[A-Z][a-z]+$/);
+		assert.ok(m.voice.style.length > 40, `${m.slug} delivery`);
+		assert.match(m.persona, /How they talk:/);
+		assert.ok(!/log|type/i.test(p.sources.join(' ')), 'data comes from tools');
+	}
+	assert.ok(workers.length >= managers.length * 2);
+	for (const w of workers) {
+		assert.ok(managers.some((m) => m.slug === w._manager), w.slug);
+		assert.ok(w.profile.role && w.profile.personality && w.profile.tracks.length, w.slug);
+		assert.equal(w.kind, 'worker');
+	}
+	// voices differ inside each branch, so managers you hear back to back sound different
+	for (const b of DEFAULT_TREE) {
+		const v = b.managers.map((m) => m.voice.tts);
+		assert.equal(new Set(v).size, v.length, b.slug);
+	}
+	const slugs = [...managers, ...workers].map((x) => x.slug);
+	assert.equal(new Set(slugs).size, slugs.length);
+	assert.equal(Object.keys(PERSONAS).length, managers.length);
+});
+
+test('buildTree nests workers under managers; packages carry them', () => {
+	const nodes = [
+		{ id: 'b', kind: 'branch', slug: 'x', connections: [] },
+		{ id: 'm', kind: 'manager', slug: 'x-m', parent_id: 'b' },
+		{ id: 'w', kind: 'worker', slug: 'x-m-w', parent_id: 'm', user_id: 'u' }
+	];
+	const t = buildTree(nodes);
+	assert.equal(t[0].managers.length, 1);
+	assert.equal(t[0].managers[0].workers[0].slug, 'x-m-w');
+	const pkg = packageBranch(t[0], t);
+	assert.equal(pkg.managers[0].workers[0].slug, 'x-m-w');
+	assert.equal(pkg.managers[0].workers[0].user_id, undefined);
+});
+
+test('upgradePlan fills old managers once, keeps edits, adds missing workers', () => {
+	const nodes = [
+		{ id: 'b1', kind: 'branch', slug: 'ironman' },
+		{ id: 'm1', kind: 'manager', slug: 'ironman-coach', parent_id: 'b1', profile: {}, voice: { name: 'Daniel' } },
+		{ id: 'm2', kind: 'manager', slug: 'ironman-data', parent_id: 'b1', profile: { personality: 'mine' }, voice: {} },
+		{ id: 'w1', kind: 'worker', slug: 'ironman-data-sync', parent_id: 'm2' }
+	];
+	const { patches, workers } = upgradePlan(nodes);
+	assert.deepEqual(patches.map((p) => p.id), ['m1'], 'edited profile left alone');
+	assert.equal(patches[0].patch.voice.tts, 'cedar');
+	assert.equal(patches[0].patch.voice.name, 'Daniel', 'chosen browser voice kept');
+	assert.match(patches[0].patch.persona, /endurance coach/);
+	const ws = workers.map((w) => w.slug).sort();
+	assert.deepEqual(ws, ['ironman-coach-recovery', 'ironman-coach-review', 'ironman-data-charts']);
+	assert.ok(workers.every((w) => w.kind === 'worker' && w.parent_id && !('_manager' in w)));
+	const again = upgradePlan([...nodes.map((n) => (n.id === 'm1' ? { ...n, ...patches[0].patch } : n)), ...workers.map((w, i) => ({ ...w, id: 'n' + i }))]);
+	assert.equal(again.patches.length + again.workers.length, 0, 'idempotent');
+	assert.equal(personaText({}), '');
 });
