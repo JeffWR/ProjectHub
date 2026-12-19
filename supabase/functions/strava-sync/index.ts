@@ -2,20 +2,23 @@
  * strava-sync Edge Function
  *
  * Exchanges or refreshes a Strava OAuth token stored in the strava_tokens table,
- * then upserts the last 60 days of activities into training_activities.
+ * then upserts new activities into training_activities (first time: last 180 days).
  *
  * Required Supabase secrets (set via `supabase secrets set` or the dashboard):
  *   STRAVA_CLIENT_ID      – from https://www.strava.com/settings/api
  *   STRAVA_CLIENT_SECRET  – from the same page
  *
- * One-time OAuth flow (run once to get the first token):
+ *   STRAVA_REDIRECT_URI   – optional, default https://project-hubs.com/strava/callback
+ *                           (its domain must be the app's "Authorization Callback Domain")
+ *
+ * One-time OAuth flow:
  *   1. The signed-in user POSTs ?action=connect (with their JWT). The function
  *      answers { url } — the Strava authorize URL with a signed `state`.
- *   2. After approving, Strava redirects to this function with ?code=...&state=...
- *      A state that wasn't signed here is refused, so nobody can attach a token to
- *      another user's account.
- *      The function exchanges the code, stores the token, and responds with "OK".
- *   3. Subsequent calls (no ?code param) refresh the token automatically and sync.
+ *   2. After approving, Strava sends the browser to /strava/callback on the site,
+ *      which POSTs { code, state } here with the user's JWT. A state that wasn't
+ *      signed here for this same user is refused. The function exchanges the code,
+ *      stores the token, then syncs.
+ *   3. Later calls refresh the token automatically and sync new activities.
  *
  * To trigger a sync from the client side, POST to this function with the user's
  * JWT in Authorization: Bearer <token>. The function reads the user's strava_tokens
@@ -44,6 +47,7 @@ const SPORT_MAP: Record<string, string> = {
   Run: 'run',
   VirtualRun: 'run',
   Trail: 'run',
+  TrailRun: 'run',
   WeightTraining: 'strength',
   Workout: 'strength',
   Crossfit: 'strength',
@@ -53,12 +57,15 @@ function mapSport(stravaType: string): string {
   return SPORT_MAP[stravaType] ?? 'other';
 }
 
-/** Estimate TSS from power data: IF^2 * hours * 100 (simplified). */
-function estimateTss(movingTimeSecs: number, avgWatts: number | null, ftp: number): number | null {
-  if (!avgWatts || ftp <= 0) return null;
+/** Estimate TSS: IF^2 * hours * 100. IF from power (vs FTP) when there is power,
+ *  else from heart rate (vs ~90% of max HR as threshold), else a flat moderate 0.7. */
+function estimateTss(movingTimeSecs: number, avgWatts: number | null, avgHr: number | null, ftp: number, maxHr: number): number | null {
+  if (!movingTimeSecs) return null;
   const hours = movingTimeSecs / 3600;
-  const if_ = avgWatts / ftp;
-  return Math.round(if_ * if_ * hours * 100);
+  let if_ = 0.7;
+  if (avgWatts && ftp > 0) if_ = avgWatts / ftp;
+  else if (avgHr && maxHr > 0) if_ = avgHr / (0.9 * maxHr);
+  return Math.round(Math.min(if_, 1.2) ** 2 * hours * 100);
 }
 
 /** Signs the OAuth `state` so a Strava redirect can only attach tokens to the
@@ -78,9 +85,24 @@ async function verifyState(state: string | null, secret: string): Promise<string
   return (await sign(userId, secret)) === mac ? userId : null;
 }
 
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  const res = await handle(req);
+  for (const [k, v] of Object.entries(CORS)) res.headers.set(k, v);
+  return res;
+});
+
+async function handle(req: Request): Promise<Response> {
   const url = new URL(req.url);
-  const code = url.searchParams.get('code');
+  const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  const code: string | null = body.code ?? null;
+  const redirectUri = Deno.env.get('STRAVA_REDIRECT_URI') ?? 'https://project-hubs.com/strava/callback';
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -94,11 +116,40 @@ Deno.serve(async (req: Request) => {
   // Service-role client — bypasses RLS so we can write to strava_tokens.
   const admin = createClient(supabaseUrl, serviceKey);
 
-  // ── STEP 1: OAuth code exchange (one-time) ──────────────────────────────
+  // Every call is made by a signed-in user (their JWT).
+  const authHeader = req.headers.get('Authorization');
+  if (!authHeader) {
+    return new Response('Authorization header required', { status: 401 });
+  }
+
+  // Identify the calling user from their JWT.
+  const userClient = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data: { user }, error: userErr } = await userClient.auth.getUser();
+  if (userErr || !user) {
+    return new Response('Unauthorized', { status: 401 });
+  }
+
+  // ?action=connect: return the Strava authorize URL with a signed state for this user.
+  if (url.searchParams.get('action') === 'connect') {
+    const authorize = new URL('https://www.strava.com/oauth/authorize');
+    authorize.searchParams.set('client_id', clientId);
+    authorize.searchParams.set('redirect_uri', redirectUri);
+    authorize.searchParams.set('response_type', 'code');
+    authorize.searchParams.set('approval_prompt', 'auto');
+    authorize.searchParams.set('scope', 'read,activity:read_all');
+    authorize.searchParams.set('state', `${user.id}.${await sign(user.id, clientSecret)}`);
+    return new Response(JSON.stringify({ url: authorize.toString() }), {
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  // ── OAuth code exchange (one-time, from /strava/callback) ──
   if (code) {
-    // state was signed by the ?action=connect step below; reject anything else.
-    const userId = await verifyState(url.searchParams.get('state'), clientSecret);
-    if (!userId) {
+    // state was signed by the ?action=connect step above, for this same user.
+    const userId = await verifyState(body.state ?? null, clientSecret);
+    if (!userId || userId !== user.id) {
       return new Response('Invalid or missing OAuth state. Start again from /training.', { status: 400 });
     }
 
@@ -117,7 +168,7 @@ Deno.serve(async (req: Request) => {
       return new Response(`Strava error: ${JSON.stringify(tok)}`, { status: 502 });
     }
 
-    await admin.from('strava_tokens').upsert({
+    const { error: saveErr } = await admin.from('strava_tokens').upsert({
       user_id: userId,
       athlete_id: tok.athlete?.id,
       access_token: tok.access_token,
@@ -126,38 +177,9 @@ Deno.serve(async (req: Request) => {
       scope: tok.scope,
       updated_at: new Date().toISOString(),
     });
+    if (saveErr) return new Response(`Could not save token: ${saveErr.message}`, { status: 500 });
 
-    return new Response('Strava connected. You can close this tab.', { status: 200 });
-  }
-
-  // ── STEP 2: Sync (called with user JWT) ─────────────────────────────────
-  const authHeader = req.headers.get('Authorization');
-  if (!authHeader) {
-    return new Response('Authorization header required', { status: 401 });
-  }
-
-  // Identify the calling user from their JWT.
-  const userClient = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!, {
-    global: { headers: { Authorization: authHeader } },
-  });
-  const { data: { user }, error: userErr } = await userClient.auth.getUser();
-  if (userErr || !user) {
-    return new Response('Unauthorized', { status: 401 });
-  }
-
-  // ?action=connect: return the Strava authorize URL with a signed state for this user.
-  if (url.searchParams.get('action') === 'connect') {
-    const redirect = `${supabaseUrl}/functions/v1/strava-sync`;
-    const authorize = new URL('https://www.strava.com/oauth/authorize');
-    authorize.searchParams.set('client_id', clientId);
-    authorize.searchParams.set('redirect_uri', redirect);
-    authorize.searchParams.set('response_type', 'code');
-    authorize.searchParams.set('approval_prompt', 'auto');
-    authorize.searchParams.set('scope', 'read,activity:read_all');
-    authorize.searchParams.set('state', `${user.id}.${await sign(user.id, clientSecret)}`);
-    return new Response(JSON.stringify({ url: authorize.toString() }), {
-      headers: { 'Content-Type': 'application/json' },
-    });
+    // fall through: first sync right away
   }
 
   // Load the user's token row.
@@ -200,13 +222,24 @@ Deno.serve(async (req: Request) => {
   // Load user's FTP for TSS estimation.
   const { data: settings } = await admin
     .from('training_settings')
-    .select('ftp')
+    .select('ftp, max_hr')
     .eq('user_id', user.id)
     .maybeSingle();
   const ftp = settings?.ftp ?? 200;
+  const maxHr = settings?.max_hr ?? 185;
 
-  // Fetch last 60 days of activities from Strava (paginated, max 200 per page).
-  const since = Math.floor((Date.now() - 60 * 86400 * 1000) / 1000);
+  // First sync: last 180 days (enough for fitness/fatigue). Later: from the newest
+  // stored Strava activity minus 2 days, so edits to recent ones are picked up.
+  const { data: newest } = await admin
+    .from('training_activities')
+    .select('start')
+    .eq('user_id', user.id)
+    .not('strava_id', 'is', null)
+    .order('start', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const fromMs = newest ? new Date(newest.start).getTime() - 2 * 86400 * 1000 : Date.now() - 180 * 86400 * 1000;
+  const since = Math.floor(fromMs / 1000);
   let page = 1;
   let totalUpserted = 0;
 
@@ -222,7 +255,7 @@ Deno.serve(async (req: Request) => {
     const rows = acts.map((a) => ({
       user_id: user.id,
       strava_id: a.id as number,
-      sport: mapSport(a.type as string),
+      sport: mapSport((a.sport_type ?? a.type) as string),
       name: (a.name as string) ?? '',
       start: a.start_date as string,
       moving_time_s: (a.moving_time as number) ?? 0,
@@ -233,7 +266,9 @@ Deno.serve(async (req: Request) => {
       tss_est: estimateTss(
         (a.moving_time as number) ?? 0,
         (a.average_watts as number) ?? null,
-        ftp
+        (a.average_heartrate as number) ?? null,
+        ftp,
+        maxHr
       ),
     }));
 
@@ -253,4 +288,4 @@ Deno.serve(async (req: Request) => {
     JSON.stringify({ ok: true, upserted: totalUpserted }),
     { headers: { 'Content-Type': 'application/json' } }
   );
-});
+}
