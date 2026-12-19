@@ -25,7 +25,19 @@ export async function mockSupabase(context) {
 			route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
 		if (p.startsWith('/auth/v1/user')) return json(user);
 		if (p.startsWith('/auth/v1/')) return json(session());
-		if (p.startsWith('/rest/v1/rpc/')) return json(p.endsWith('hq_is_owner') ? true : null);
+		if (p.startsWith('/rest/v1/rpc/')) {
+			const fn = p.slice('/rest/v1/rpc/'.length);
+			if (req.method() === 'POST') {
+				let b = {};
+				try {
+					b = JSON.parse(req.postData() || '{}');
+				} catch {}
+				writes.push({ method: 'RPC', table: fn, body: b, query: url.search });
+			}
+			// a check can answer any function via tables.__rpc[name]
+			if (tables.__rpc && fn in tables.__rpc) return json(tables.__rpc[fn]);
+			return json(fn === 'hq_is_owner' ? true : null);
+		}
 		const t = p.split('/')[3];
 		const single = (req.headers()['accept'] || '').includes('vnd.pgrst.object');
 		if (req.method() !== 'GET') {

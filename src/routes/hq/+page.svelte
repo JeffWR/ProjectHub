@@ -6,6 +6,7 @@
 	import { addToast } from '$lib/stores/toast';
 	import * as hq from '$lib/hq';
 	import MeetingCard from '$lib/components/MeetingCard.svelte';
+	import IntegrationsPanel from '$lib/components/IntegrationsPanel.svelte';
 	import {
 		Send,
 		Pause,
@@ -530,6 +531,7 @@
 	</div>
 
 	{#if data.admin}
+		<IntegrationsPanel />
 		<section class="card access">
 			<h3>
 				<Users size={18} /> HQ access {#if pending.length}<span class="count"

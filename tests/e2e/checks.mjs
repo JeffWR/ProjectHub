@@ -61,6 +61,24 @@ export const checks = {
 		ok(w('hq_agents', 'PATCH').filter((x) => 'pay_share' in x.body).length === 5, 'pay recomputed for 2 branches + 3 managers');
 		ok(await page.getByText('Pay for tonight').count() === 1, 'wrap-up shows the new pay');
 	},
+	'hq-integrations': async ({ page, go, ok, w, settle, tables }) => {
+		tables.__rpc = { hq_is_admin: true, hq_members: [], integration_status: [] };
+		tables.hq_access_requests = [];
+		await go('/hq');
+		const panel = page.locator('#integrations');
+		ok(await panel.count() === 1, 'admin sees Integrations');
+		ok(await panel.getByText('Not set up').count() === 1, 'Strava shows Not set up');
+		await panel.getByLabel('Client ID').fill('123456');
+		await panel.getByLabel('Client Secret').fill('top-secret-value');
+		// after saving, the server reports keys saved (never the secret)
+		tables.__rpc.integration_status = [{ provider: 'strava', client_id: '123456', has_secret: true, updated_at: new Date().toISOString() }];
+		await panel.getByRole('button', { name: /Save keys/ }).click(); await settle();
+		const set = w('integration_set', 'RPC')[0]?.body;
+		ok(set && set.p_provider === 'strava' && set.p_client_id === '123456' && set.p_client_secret === 'top-secret-value', 'keys sent to integration_set');
+		ok(!(await page.content()).includes('top-secret-value'), 'secret is gone from the page after saving');
+		ok(await panel.getByRole('button', { name: 'Connect Strava' }).count() === 1, 'Connect Strava offered once keys are saved');
+		ok(await panel.getByRole('button', { name: 'Replace keys' }).count() === 1, 'Replace keys offered');
+	},
 	'training': async ({ page, go, ok, w, settle, tables }) => {
 		await go('/training');
 		ok(await page.locator('form.log-form').count() === 0, 'no hand-logging form (activities come from Strava)');
