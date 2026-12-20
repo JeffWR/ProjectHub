@@ -1,6 +1,6 @@
 <script>
 	import { page } from '$app/stores';
-	import { Hexagon, User } from 'lucide-svelte';
+	import { User } from 'lucide-svelte';
 
 	// Nav comes from the company tree (src/lib/departments.js).
 	import { navFor } from '$lib/departments';
@@ -109,9 +109,28 @@
 	<nav class="top-nav">
 		<div class="nav-left">
 			<div class="logo-icon">
-				<Hexagon size={18} strokeWidth={2.5} />
+				<!-- Orbit cube (monoline): masks instead of fills, so it works on any theme -->
+				<svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true">
+					<defs>
+						<mask id="ph-logo-behind" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+							<rect width="64" height="64" fill="white" />
+							<path d="M32 15.5L46.29 23.75V40.25L32 48.5L17.71 40.25V23.75Z" fill="black" />
+						</mask>
+						<mask id="ph-logo-front" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+							<rect width="64" height="64" fill="white" />
+							<path d="M60.5 32A28.5 7.5 0 0 1 3.5 32" transform="rotate(-14 32 32)" fill="none" stroke="black" stroke-width="5.6" stroke-linecap="round" />
+						</mask>
+					</defs>
+					<path class="ring" d="M3.5 32A28.5 7.5 0 0 1 60.5 32" transform="rotate(-14 32 32)" opacity="0.35" mask="url(#ph-logo-behind)" />
+					<g mask="url(#ph-logo-front)" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+						<path d="M32 15.5L46.29 23.75V40.25L32 48.5L17.71 40.25V23.75Z" />
+						<path d="M32 32L17.71 23.75M32 32L46.29 23.75M32 32V48.5" />
+					</g>
+					<path class="ring" d="M60.5 32A28.5 7.5 0 0 1 3.5 32" transform="rotate(-14 32 32)" />
+					<circle cx="32" cy="32" r="3.6" fill="currentColor" />
+				</svg>
 			</div>
-			<span class="brand-name">ProjectHub</span>
+			<span class="brand-name"><span class="brand-accent">Project</span> Hub</span>
 		</div>
 
 		<div class="nav-center">
@@ -296,17 +315,25 @@
 	.logo-icon {
 		width: 34px;
 		height: 34px;
-		border-radius: 10px;
-		background: var(--color-primary);
-		color: var(--on-primary);
+		color: var(--color-primary);
 		display: flex;
 		align-items: center;
 		justify-content: center;
+	}
+	.logo-icon .ring {
+		fill: none;
+		stroke: var(--text-primary);
+		stroke-width: 3;
+		stroke-linecap: round;
 	}
 	.brand-name {
 		font-weight: 700;
 		font-size: 1.1rem;
 		letter-spacing: -0.02em;
+	}
+	.brand-accent {
+		color: var(--color-primary);
+		font-weight: 600;
 	}
 
 	.nav-center {
