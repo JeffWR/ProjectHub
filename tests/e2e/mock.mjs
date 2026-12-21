@@ -38,6 +38,19 @@ export async function mockSupabase(context) {
 			if (tables.__rpc && fn in tables.__rpc) return json(tables.__rpc[fn]);
 			return json(fn === 'hq_is_owner' ? true : null);
 		}
+		// Edge functions: a check can answer one via tables.__fn[name] (records the call).
+		if (p.startsWith('/functions/v1/')) {
+			const fn = p.split('/')[3];
+			if (tables.__fn && fn in tables.__fn) {
+				let b = {};
+				try {
+					b = JSON.parse(req.postData() || '{}');
+				} catch {}
+				writes.push({ method: 'FN', table: fn, body: b, query: url.search });
+				const a = tables.__fn[fn];
+				return json(a.body ?? a, a.status ?? 200);
+			}
+		}
 		const t = p.split('/')[3];
 		const single = (req.headers()['accept'] || '').includes('vnd.pgrst.object');
 		if (req.method() !== 'GET') {

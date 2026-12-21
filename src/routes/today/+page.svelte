@@ -1,8 +1,10 @@
 <script>
-	// Today: Jeff's daily command center — brief, schedule, training, focus, agents, capture.
+	// Today: Jeff's daily command center (his Daily screen) — the Secretary, brief,
+	// schedule, training, focus, agents and reports.
 	import { onMount } from 'svelte';
 	import { user } from '$lib/stores/auth';
-	import { tasks, addTask } from '$lib/stores/tasks';
+	import { tasks } from '$lib/stores/tasks';
+	import Secretary from '$lib/components/Secretary.svelte';
 	import { addToast } from '$lib/stores/toast';
 	import * as hq from '$lib/hq';
 	import * as td from '$lib/today';
@@ -11,9 +13,7 @@
 		Dumbbell,
 		Target,
 		Bot,
-		Zap,
 		Shield,
-		Plus,
 		Clock,
 		ScrollText
 	} from 'lucide-svelte';
@@ -22,12 +22,6 @@
 	let hqData = null;
 	let loading = false;
 	let loadError = '';
-
-	// event form
-
-	// quick capture
-	let capture = { type: 'order', text: '' };
-	let capturing = false;
 
 	async function refresh() {
 		if (!$user) return;
@@ -129,39 +123,6 @@
 	const fmtTime = (ts) =>
 		new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-	async function submitCapture() {
-		if (!capture.text.trim()) return;
-		capturing = true;
-		try {
-			if (capture.type === 'order') {
-				await hq.addOrder({
-					title: capture.text.trim(),
-					instructions: '',
-					skill: 'research',
-					priority: 2,
-					run_after: new Date().toISOString()
-				});
-				addToast('Order sent to HQ', 'success');
-			} else {
-				await addTask({ title: capture.text.trim(), priority: 'Medium', estTime: 25 });
-				addToast('Task created', 'success');
-			}
-			capture = { ...capture, text: '' };
-			await refresh();
-		} catch (e) {
-			addToast(e.message, 'error');
-		} finally {
-			capturing = false;
-		}
-	}
-
-	function handleCaptureKey(e) {
-		if (e.key === 'Enter' && !e.shiftKey) {
-			e.preventDefault();
-			submitCapture();
-		}
-	}
-
 	const dateLabel = new Date().toLocaleDateString([], {
 		weekday: 'long',
 		month: 'long',
@@ -227,7 +188,7 @@
 		</header>
 
 		<div class="grid">
-			<!-- ── COLUMN 1: brief + training + focus ── -->
+			<!-- ── COLUMN 1: brief + training + focus + agents + reports ── -->
 			<div class="col">
 				<!-- Morning brief -->
 				<section class="card">
@@ -282,7 +243,7 @@
 				</section>
 
 				<!-- Focus tasks -->
-				<section class="card grow">
+				<section class="card">
 					<h3><Target size={16} /> In Focus</h3>
 					{#if data.focusRules.length}
 						<div class="rules-list">
@@ -307,90 +268,7 @@
 						<p class="muted small">Nothing in focus — drag a task to the In Focus column.</p>
 					{/if}
 				</section>
-			</div>
 
-			<!-- ── COLUMN 2: schedule timeline ── -->
-			<div class="col timeline-col">
-				<section class="card timeline-card">
-					<div class="timeline-header">
-						<h3><Clock size={16} /> Schedule</h3>
-						<span class="muted small" title="Agents copy your calendar here">from your calendar</span>
-					</div>
-
-					<div class="tl-scroll" bind:this={tlScroll} bind:clientHeight={tlAvail}>
-						<div class="tl-body" style="height: {TL_HEIGHT}px">
-							<!-- Hour labels + grid lines -->
-							{#each Array(TL_END - TL_START) as _, i}
-								{@const y = i * 60 * TL_PX_PER_MIN}
-								<div class="tl-hour" style="top: {y}px">
-									<span class="tl-hour-label"
-										>{String(TL_START + i).padStart(2, '0')}:00</span
-									>
-									<div class="tl-grid-line"></div>
-								</div>
-							{/each}
-
-							<!-- Now line -->
-							{#if nowY >= 0}
-								<div class="now-line" style="top: {nowY}px">
-									<div class="now-dot"></div>
-								</div>
-							{/if}
-
-							<!-- Events -->
-							{#each data.events as ev (ev.id)}
-								<div
-									class="tl-event"
-									style="top: {evTop(ev)}px; height: {evH(ev)}px;
-                       background: {KIND_COLOR[ev.kind]};
-                       border-left-color: {KIND_BORDER[ev.kind]}"
-								>
-									<span class="ev-title">{ev.title}</span>
-									<span class="ev-time muted">{fmtTime(ev.start)} – {fmtTime(ev.end)}</span>
-
-								</div>
-							{/each}
-						</div>
-					</div>
-				</section>
-			</div>
-
-			<!-- ── COLUMN 3: capture + agents + reports ── -->
-			<div class="col">
-				<!-- Quick capture -->
-				<section class="card capture-card">
-					<h3><Zap size={16} /> Quick Capture</h3>
-					<div class="capture-tabs">
-						<button
-							class="cap-tab {capture.type === 'order' ? 'active' : ''}"
-							on:click={() => (capture = { ...capture, type: 'order' })}
-						>
-							HQ Order
-						</button>
-						<button
-							class="cap-tab {capture.type === 'task' ? 'active' : ''}"
-							on:click={() => (capture = { ...capture, type: 'task' })}
-						>
-							Task
-						</button>
-					</div>
-					<div class="capture-row">
-						<input
-							placeholder={capture.type === 'order'
-								? 'Give an agent an order…'
-								: 'Add a task to focus on…'}
-							bind:value={capture.text}
-							on:keydown={handleCaptureKey}
-						/>
-						<button
-							class="primary"
-							on:click={submitCapture}
-							disabled={!capture.text.trim() || capturing}
-						>
-							<Plus size={14} />
-						</button>
-					</div>
-				</section>
 				<!-- Agents working now -->
 				<section class="card">
 					<h3><Bot size={16} /> Agents</h3>
@@ -442,6 +320,57 @@
 						<p class="muted small">Agents post reports here when they finish work.</p>
 					{/each}
 				</section>
+			</div>
+
+			<!-- ── COLUMN 2: schedule timeline ── -->
+			<div class="col timeline-col">
+				<section class="card timeline-card">
+					<div class="timeline-header">
+						<h3><Clock size={16} /> Schedule</h3>
+						<span class="muted small" title="Agents copy your calendar here">from your calendar</span>
+					</div>
+
+					<div class="tl-scroll" bind:this={tlScroll} bind:clientHeight={tlAvail}>
+						<div class="tl-body" style="height: {TL_HEIGHT}px">
+							<!-- Hour labels + grid lines -->
+							{#each Array(TL_END - TL_START) as _, i}
+								{@const y = i * 60 * TL_PX_PER_MIN}
+								<div class="tl-hour" style="top: {y}px">
+									<span class="tl-hour-label"
+										>{String(TL_START + i).padStart(2, '0')}:00</span
+									>
+									<div class="tl-grid-line"></div>
+								</div>
+							{/each}
+
+							<!-- Now line -->
+							{#if nowY >= 0}
+								<div class="now-line" style="top: {nowY}px">
+									<div class="now-dot"></div>
+								</div>
+							{/if}
+
+							<!-- Events -->
+							{#each data.events as ev (ev.id)}
+								<div
+									class="tl-event"
+									style="top: {evTop(ev)}px; height: {evH(ev)}px;
+                       background: {KIND_COLOR[ev.kind]};
+                       border-left-color: {KIND_BORDER[ev.kind]}"
+								>
+									<span class="ev-title">{ev.title}</span>
+									<span class="ev-time muted">{fmtTime(ev.start)} – {fmtTime(ev.end)}</span>
+
+								</div>
+							{/each}
+						</div>
+					</div>
+				</section>
+			</div>
+
+			<!-- ── COLUMN 3: the Secretary ── -->
+			<div class="col secretary-col">
+				<Secretary on:changed={refresh} />
 			</div>
 		</div>
 	</div>
@@ -539,7 +468,7 @@
 		flex: 1;
 		min-height: 0;
 		display: grid;
-		grid-template-columns: 1fr 1.3fr 1fr;
+		grid-template-columns: 1fr 1.15fr 1.25fr;
 		gap: 14px;
 	}
 
@@ -784,78 +713,18 @@
 		background: rgba(110, 231, 160, 0.3);
 	}
 
-	/* ── capture ── */
-	.capture-card {
+	/* ── the Secretary column: one full-height card ── */
+	.secretary-col {
+		overflow: visible;
 	}
-	.capture-tabs {
-		display: flex;
-		gap: 6px;
-		margin-bottom: 10px;
-	}
-	.cap-tab {
-		flex: 1;
-		background: var(--input-bg);
-		border: 1px solid var(--border);
-		color: var(--text-secondary);
-		border-radius: 8px;
-		padding: 6px 10px;
-		font: inherit;
-		font-size: 0.8rem;
-		cursor: pointer;
-		transition: 0.15s;
-	}
-	.cap-tab.active {
-		background: var(--surface-hover);
-		color: var(--text-primary);
-		border-color: var(--border-strong);
-	}
-	.capture-row {
-		display: flex;
-		gap: 7px;
-	}
-	.capture-row input {
+	.secretary-col > :global(.secretary) {
 		flex: 1;
 	}
 
 	/* ── shared form elements ── */
-	input,
-	select {
-		background: var(--input-bg);
-		border: 1px solid var(--border);
-		color: var(--text-primary);
-		border-radius: 10px;
-		padding: 8px 11px;
-		font: inherit;
-		font-size: 0.85rem;
-		box-sizing: border-box;
-		width: 100%;
-	}
-	select option {
-		color: #222;
-	}
-	input::placeholder {
-		color: var(--text-faint);
-	}
 	button {
 		font: inherit;
 		cursor: pointer;
-	}
-	.primary {
-		background: white;
-		color: var(--color-primary);
-		border: none;
-		border-radius: 10px;
-		padding: 8px 14px;
-		font-weight: 600;
-		font-size: 0.85rem;
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		justify-content: center;
-	}
-	.primary:disabled {
-		opacity: 0.5;
-		cursor: default;
 	}
 	.ghost-sm {
 		background: none;
@@ -929,6 +798,9 @@
 			height: auto;
 			min-height: 0;
 		}
+		.secretary-col {
+			height: 560px;
+		}
 		.timeline-col {
 			height: calc(100vh - 140px);
 			min-height: 560px;
@@ -963,6 +835,10 @@
 		}
 		.timeline-card {
 			height: 500px;
+		}
+		.secretary-col {
+			order: -1;
+			height: min(72vh, 620px);
 		}
 	}
 	.plan-row {
