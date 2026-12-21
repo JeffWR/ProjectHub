@@ -128,6 +128,29 @@ export const checks = {
 		ok(await page.locator('.tl-event').count() >= 1, 'calendar blocks show on the schedule');
 		ok(await page.getByRole('button', { name: /Add block/ }).count() === 0, 'no hand-entry of blocks (calendar fills it)');
 	},
+	'today-secretary': async ({ page, go, ok, w, settle, tables }) => {
+		tables.__fn = {
+			'hq-secretary': { reply: 'Added "Call the bike shop" to your tasks.', actions: [], changed: ['tasks'] }
+		};
+		await go('/today');
+		const box = page.locator('section.secretary');
+		ok(await box.count() === 1, 'the Secretary is on Today');
+		ok(await page.locator('.capture-card').count() === 0, 'Quick Capture is gone (the Secretary takes orders and tasks)');
+		await box.locator('textarea').fill('Add a task to call the bike shop');
+		await box.locator('button.send').click();
+		await page.waitForTimeout(800);
+		const call = w('hq-secretary', 'FN')[0];
+		ok(call?.body.messages?.at(-1)?.text === 'Add a task to call the bike shop', 'sends what he typed');
+		ok(typeof call?.body.offset_min === 'number', 'sends his time zone offset');
+		ok((await box.locator('.msg.assistant').last().textContent())?.includes('bike shop'), 'shows the reply');
+		await go('/today');
+		ok(await page.locator('section.secretary .msg').count() === 2, 'keeps the conversation after a reload');
+		tables.__fn['hq-secretary'] = { status: 503, body: { error: 'not configured' } };
+		await box.locator('textarea').fill('hello');
+		await box.locator('button.send').click();
+		await page.waitForTimeout(800);
+		ok(await box.locator('.notice').count() === 1, 'no Claude key yet: says where to add it, without asking for it');
+	},
 	'today-plan': async ({ page, go, ok, w, settle }) => {
 		await go('/today');
 		const row = page.locator('.plan-row').first();

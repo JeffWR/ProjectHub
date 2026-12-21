@@ -20,7 +20,29 @@
 import { Activity, Clapperboard, CalendarDays, Building2, ListTodo, Timer, BarChart3 } from 'lucide-svelte';
 
 export const ORG = {
-	ceo: { name: 'Jeff', page: '/hq' },
+	ceo: {
+		name: 'Jeff',
+		page: '/hq',
+		// The CEO's office: staff who work for Jeff directly rather than for one department.
+		staff: [
+			{
+				id: 'secretary',
+				name: 'Secretary',
+				status: 'live',
+				pages: [{ href: '/today', label: 'Today' }],
+				lib: 'src/lib/secretary.js',
+				ui: 'src/lib/components/Secretary.svelte',
+				sql: null, // uses the existing tables, nothing of its own
+				workers: [
+					'hq-secretary edge function: reads the hub and acts as Jeff (Claude API)',
+					'hq-voice edge function: speaks the replies'
+				],
+				// Reads every branch through its tables; writes only tasks, calendar blocks,
+				// orders and memos, so any branch can still be lifted out on its own.
+				uses: { orders: 'hq_orders', memos: 'hq_memos', calendar: 'hq_events', tasks: 'tasks' }
+			}
+		]
+	},
 	departments: [
 		{
 			id: 'ironman',
