@@ -1,18 +1,23 @@
 <script>
 	// The Secretary: the one agent Jeff talks to. Type, talk, or send a photo or PDF.
 	// It reads the hub and acts on it through the hq-secretary edge function, and answers
-	// out loud through hq-voice (browser voices if that isn't set up).
+	// out loud through hq-voice (the browser's most natural voice if that isn't set up).
+	//
+	// Talk is a hands-free voice session, like a call: it listens the whole time, answers
+	// when he pauses, stops talking the moment he cuts in, and ends when he taps End,
+	// says "that's all", or stays quiet for a few minutes.
 	import { onMount, onDestroy, tick, createEventDispatcher } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { Mic, MicOff, Send, Paperclip, Volume2, VolumeX, X, Radio, Trash2 } from 'lucide-svelte';
 	import * as sec from '$lib/secretary';
-	import { say, stop as stopVoice, loadVoices } from '$lib/speech';
+	import { say, prepare, stop as stopVoice, loadVoices } from '$lib/speech';
 	import { loadTasks, moveTask, tasks } from '$lib/stores/tasks';
 	import { timer } from '$lib/stores/timer';
 	import { addToast } from '$lib/stores/toast';
 	import { get } from 'svelte/store';
 
 	const dispatch = createEventDispatcher();
+	const QUIET_END_MS = 3 * 60 * 1000; // a voice session ends after 3 quiet minutes
 
 	let messages = [];
 	let draft = '';
@@ -22,7 +27,14 @@
 	let setup = ''; // '' | 'setup' | 'deploy' | 'private'
 	let talk = false; // hands-free voice session
 	let speakAll = false; // read typed replies aloud too
-	let listener = null;
+	let listener = null; // one-shot mic
+	let ears = null; // voice session mic
+	let saying = ''; // the reply being spoken (to tell his voice from its echo)
+	let cut = false; // he cut in: stop speaking
+	let pending = []; // things he said while it was thinking
+	let lastHeard = 0;
+	let spokeUntil = 0; // when it last stopped speaking (its echo can trail a moment)
+	let quietTimer;
 	let scroller;
 	let fileInput;
 	let input;
@@ -40,11 +52,7 @@
 		loadVoices();
 		scrollDown();
 	});
-	onDestroy(() => {
-		talk = false;
-		listener?.stop();
-		stopVoice();
-	});
+	onDestroy(() => endTalk());
 
 	async function scrollDown() {
 		await tick();
@@ -54,13 +62,40 @@
 	function toggleSpeakAll() {
 		speakAll = !speakAll;
 		localStorage.setItem('secretary:speak', speakAll ? '1' : '0');
-		if (!speakAll && state === 'speaking') stopVoice();
+		if (!speakAll && state === 'speaking') hush();
+	}
+
+	// Speak a reply sentence by sentence: the first one starts sooner, and a cut-in
+	// stops it between (or in the middle of) sentences.
+	async function speak(text) {
+		saying = text;
+		cut = false;
+		state = 'speaking';
+		const parts = sec.sentences(text);
+		for (let i = 0; i < parts.length && !cut; i++) {
+			if (parts[i + 1]) prepare(parts[i + 1], sec.SECRETARY_VOICE);
+			await say(parts[i], sec.SECRETARY_VOICE);
+		}
+		spokeUntil = Date.now();
+		if (state === 'speaking') state = talk ? 'listening' : 'idle';
+	}
+	// Could this be its own voice coming back through the mic?
+	const echo = (heard) =>
+		!cut && (state === 'speaking' || Date.now() - spokeUntil < 1500) && sec.isEcho(heard, saying);
+
+	function hush() {
+		cut = true;
+		stopVoice();
 	}
 
 	async function send(text = draft, { spoken = false } = {}) {
 		text = text.trim();
-		if ((!text && !files.length) || state === 'thinking') return;
-		stopVoice();
+		if (!text && !files.length) return;
+		if (state === 'thinking') {
+			if (spoken) pending = [...pending, text];
+			return;
+		}
+		hush();
 		const attach = files;
 		const msg = { role: 'user', text: text || 'Here you go.', at: Date.now() };
 		if (attach.length) msg.files = attach.map((f) => f.name);
@@ -80,20 +115,25 @@
 			sec.saveHistory(messages);
 			scrollDown();
 			await act(res);
-			if (spoken || talk || speakAll) {
-				state = 'speaking';
-				await say(res.reply, sec.SECRETARY_VOICE);
+			state = 'idle';
+			// He spoke again while it was thinking: answer that instead of reading this out.
+			if (pending.length) {
+				const next = pending.join(' ');
+				pending = [];
+				return send(next, { spoken: true });
 			}
+			if (spoken || talk || speakAll) await speak(res.reply);
 		} catch (e) {
 			if (e.code) setup = e.code;
 			messages = [...messages, { role: 'assistant', text: e.message, error: true, at: Date.now() }];
 			sec.saveHistory(messages);
 			scrollDown();
-			talk = false;
+			pending = [];
+			if (e.code) endTalk(); // not set up yet: no point keeping the mic open
 		} finally {
-			if (state !== 'listening') state = 'idle';
+			if (state === 'thinking') state = 'idle';
+			if (talk && state === 'idle') state = 'listening';
 		}
-		if (talk) listen();
 	}
 
 	// Carry out what the Secretary did or asked the screen to do.
@@ -113,32 +153,74 @@
 		}
 	}
 
-	async function listen() {
-		if (!canListen || state === 'listening') return;
-		stopVoice();
+	// ── voice session ──
+	function startTalk() {
+		if (!canListen) return;
+		talk = true;
+		lastHeard = Date.now();
+		if (state === 'idle') state = 'listening';
+		ears = sec.startEars({
+			onSpeech: (heard) => {
+				// While it speaks, the mic also hears the speakers: only his own words cut in.
+				if (echo(heard)) return;
+				lastHeard = Date.now();
+				if (state === 'speaking') {
+					hush();
+					state = 'listening';
+				}
+				partial = heard;
+			},
+			onUtterance: (heard) => {
+				partial = '';
+				if (echo(heard)) return;
+				lastHeard = Date.now();
+				if (sec.isGoodbye(heard)) return endTalk();
+				send(heard, { spoken: true });
+			}
+		});
+		clearInterval(quietTimer);
+		quietTimer = setInterval(() => {
+			if (talk && state === 'listening' && Date.now() - lastHeard > QUIET_END_MS) endTalk();
+			if (talk && ears && !ears.alive) endTalk(); // mic permission refused
+		}, 5000);
+	}
+
+	function endTalk() {
+		talk = false;
+		ears?.stop();
+		ears = null;
+		listener?.stop();
+		clearInterval(quietTimer);
+		partial = '';
+		pending = [];
+		hush();
+		if (state === 'listening' || state === 'speaking') state = 'idle';
+	}
+
+	function toggleTalk() {
+		if (talk) endTalk();
+		else startTalk();
+	}
+
+	// The mic button: in a voice session it cuts the Secretary off; otherwise it listens once.
+	async function micClick() {
+		if (talk) {
+			if (state === 'speaking') {
+				hush();
+				state = 'listening';
+			}
+			return;
+		}
+		if (state === 'listening') return listener?.stop();
+		hush();
 		state = 'listening';
 		partial = '';
 		listener = sec.listenOnce({ onPartial: (t) => (partial = t) });
 		const heard = await listener.done;
 		listener = null;
 		partial = '';
-		state = 'idle';
+		if (state === 'listening') state = 'idle';
 		if (heard) send(heard, { spoken: true });
-		else talk = false; // silence ends a voice session
-	}
-
-	function micClick() {
-		if (state === 'listening') return listener?.stop();
-		listen();
-	}
-
-	function toggleTalk() {
-		talk = !talk;
-		if (talk) listen();
-		else {
-			listener?.stop();
-			stopVoice();
-		}
 	}
 
 	async function pickFiles(e) {
@@ -167,14 +249,14 @@
 
 	$: status =
 		state === 'listening'
-			? partial || 'Listening…'
+			? partial || (talk ? 'Listening, just talk' : 'Listening…')
 			: state === 'thinking'
-				? 'Thinking…'
+				? partial || 'Thinking…'
 				: state === 'speaking'
-					? 'Speaking'
-					: talk
-						? 'Voice session on'
-						: 'Here when you need me';
+					? talk
+						? 'Speaking, talk over me to cut in'
+						: 'Speaking'
+					: 'Here when you need me';
 </script>
 
 <section class="card secretary" aria-label="Secretary">
@@ -297,7 +379,7 @@
 				class="icon-btn mic"
 				class:on={state === 'listening'}
 				on:click={micClick}
-				title={state === 'listening' ? 'Stop listening' : 'Speak'}
+				title={talk ? 'Stop it talking' : state === 'listening' ? 'Stop listening' : 'Speak'}
 			>
 				{#if state === 'listening'}<MicOff size={16} />{:else}<Mic size={16} />{/if}
 			</button>

@@ -13,11 +13,16 @@ column, and answers in text and, when asked, out loud.
   for a manager; marks reports read; starts a focus timer on a task; opens another page.
 - **Takes photos and PDFs:** a menu, a syllabus, a screenshot. Photos are shrunk to
   1568 px JPEG in the browser before they're sent.
-- **Talks:** the mic button listens once; **Talk** starts a hands-free voice session
-  (listen, answer out loud, listen again; silence ends it). The speaker button reads every
-  reply aloud. Listening uses the browser's own speech recognition (free; Chrome, Edge and
-  Safari). Speaking uses `hq-voice`, so it is the natural voice once a voice key is set,
-  and the browser's voice until then.
+- **Talks:** **Talk** starts a voice session that works like a call. It listens the whole
+  time, answers when you pause, and stops talking the moment you talk over it (it ignores
+  its own voice coming back through the speakers). Anything you say while it's thinking is
+  answered next. It ends when you tap End, say "that's all" or "goodbye", or stay quiet for
+  3 minutes. The mic button listens once; the speaker button reads every reply aloud.
+  Listening uses the browser's own speech recognition (free; Chrome, Edge and Safari).
+  Replies are spoken sentence by sentence through `hq-voice`: a natural voice once a voice
+  key is set (`OPENAI_API_KEY`, about 1.5 cents a minute, or `GOOGLE_TTS_API_KEY`, free up to
+  1M characters a month), and until then the most natural voice the browser has (Edge's
+  "Natural" voices, Apple's Premium or Enhanced voices, then Google US English).
 
 The conversation is kept on the device (last 60 messages, localStorage), and the last 30
 go with each turn. Nothing new is stored in the database.

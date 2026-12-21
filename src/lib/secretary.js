@@ -19,10 +19,57 @@ export const SECRETARY_VOICE = {
 	google: 'Aoede',
 	style:
 		'Warm, calm and quick, like a trusted chief of staff giving a short spoken update. Natural pace, no drama.',
-	pitch: 1.05,
+	pitch: 1,
 	rate: 1.05,
-	prefer: ['Samantha', 'Google US English', 'Microsoft Aria']
+	// Until a voice key is set, the most natural free voice the browser has. Edge's
+	// "Online (Natural)" voices and Apple's Premium/Enhanced voices sound close to real.
+	prefer: [
+		'Ava Online (Natural)',
+		'Jenny Online (Natural)',
+		'Aria Online (Natural)',
+		'Emma Online (Natural)',
+		'Ava (Premium)',
+		'Zoe (Premium)',
+		'Ava (Enhanced)',
+		'Zoe (Enhanced)',
+		'Samantha (Enhanced)',
+		'Google US English',
+		'Samantha'
+	]
 };
+
+// ── conversation helpers (pure, for tests) ──────────────────────────────────
+const words = (t) =>
+	String(t ?? '')
+		.toLowerCase()
+		.replace(/[^a-z0-9' ]+/g, ' ')
+		.split(/\s+/)
+		.filter(Boolean);
+
+/** Split a reply into sentences so speech can start sooner and stop between them. */
+export function sentences(text) {
+	return (String(text ?? '').match(/[^.!?\n]+(?:[.!?]+["')\]]*|\n|$)/g) ?? [])
+		.map((s) => s.trim())
+		.filter(Boolean);
+}
+
+/**
+ * True when what the mic heard is most likely the Secretary's own voice coming back
+ * out of the speakers (most of the heard words are in what it is saying).
+ */
+export function isEcho(heard, spoken) {
+	const h = words(heard);
+	if (!h.length) return true;
+	const s = new Set(words(spoken));
+	const hits = h.filter((w) => s.has(w)).length;
+	return h.length <= 2 ? hits === h.length : hits / h.length >= 0.6;
+}
+
+/** "That's all", "goodbye", "stop listening": he's done with the voice session. */
+export const isGoodbye = (t) =>
+	/^(ok(ay)?[, ]+)?(that'?s (all|it)|good ?bye|bye|stop listening|end (the )?(session|call)|thanks,? that'?s all)[.! ]*$/i.test(
+		String(t ?? '').trim()
+	);
 
 /** Keep the newest messages, dropping a dangling assistant opener. Pure, for tests. */
 export function trim(list, max = MAX_KEEP) {
@@ -158,4 +205,72 @@ export function listenOnce({ onPartial } = {}) {
 	});
 	r.start();
 	return { done, stop: () => r.stop() };
+}
+
+/**
+ * A voice session's ears: listens the whole time (the browser stops recognition now and
+ * then, so it restarts itself) and hands over each thing he says once he pauses.
+ *   onSpeech(partialText)  as soon as he's talking (used to cut the Secretary off)
+ *   onUtterance(text)      what he said, after a short pause
+ * Returns { stop, setPaused }.
+ */
+export function startEars({ onSpeech, onUtterance, pauseMs = 900 } = {}) {
+	const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+	let r = null;
+	let on = true;
+	let said = ''; // finished phrases not yet handed over
+	let timer = null;
+	const flush = () => {
+		clearTimeout(timer);
+		const t = said.trim();
+		said = '';
+		if (t) onUtterance?.(t);
+	};
+	const begin = () => {
+		if (!on) return;
+		r = new SR();
+		r.lang = navigator.language || 'en-US';
+		r.continuous = true;
+		r.interimResults = true;
+		r.onresult = (e) => {
+			let interim = '';
+			for (let i = e.resultIndex; i < e.results.length; i++) {
+				const x = e.results[i];
+				if (x.isFinal) said += ' ' + x[0].transcript;
+				else interim += x[0].transcript;
+			}
+			const now = (said + ' ' + interim).trim();
+			if (now) onSpeech?.(now);
+			clearTimeout(timer);
+			if (!interim.trim()) timer = setTimeout(flush, pauseMs);
+		};
+		r.onerror = (e) => {
+			if (e.error === 'not-allowed' || e.error === 'service-not-allowed') on = false;
+		};
+		r.onend = () => {
+			flush();
+			if (on) setTimeout(begin, 150);
+		};
+		try {
+			r.start();
+		} catch {
+			/* already started */
+		}
+	};
+	begin();
+	return {
+		stop() {
+			on = false;
+			clearTimeout(timer);
+			said = '';
+			try {
+				r?.abort();
+			} catch {
+				/* already stopped */
+			}
+		},
+		get alive() {
+			return on;
+		}
+	};
 }
