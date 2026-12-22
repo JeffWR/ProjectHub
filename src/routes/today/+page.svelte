@@ -219,11 +219,11 @@
 					<strong>{workingOrders.length} working</strong>
 					<span class="muted small">{tonightOrders.length} queued for tonight</span>
 				</div>
-				<a class="tile link" href="/hq">
+				<div class="tile">
 					<span class="t-label"><ScrollText size={13} /> Reports</span>
 					<strong>{unread.length} new</strong>
 					<span class="muted small">{recentReports[0] ? `latest ${hq.ago(recentReports[0].created_at)}` : 'none yet'}</span>
-				</a>
+				</div>
 			</div>
 		</header>
 
@@ -436,12 +436,12 @@
 				<section class="card grow">
 					<h3><ScrollText size={16} /> Latest reports</h3>
 					{#each recentReports as r (r.id)}
-						<a class="item report" href="/hq">
+						<div class="item report">
 							<div class="item-main">
 								<strong>{#if !r.read}<span class="unread"></span>{/if}{r.title}</strong>
 								<span class="muted small">{hq.ago(r.created_at)}{r.spent != null ? ` · used ${r.spent}%` : ''}</span>
 							</div>
-						</a>
+						</div>
 					{:else}
 						<p class="muted small">Agents post reports here when they finish work.</p>
 					{/each}

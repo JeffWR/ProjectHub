@@ -17,10 +17,10 @@
 // personas, voices and pay) lives in the database and src/lib/company.js; branch slugs
 // there use the same ids as departments here, and /hq/company shows both.
 
-import { Activity, Clapperboard, CalendarDays, Building2, ListTodo, Timer, BarChart3, GraduationCap } from 'lucide-svelte';
+import { Activity, Clapperboard, CalendarDays, ListTodo, Timer, BarChart3, GraduationCap } from 'lucide-svelte';
 
 export const ORG = {
-	ceo: { name: 'Jeff', page: '/hq' },
+	ceo: { name: 'Jeff', page: '/today' },
 	departments: [
 		{
 			id: 'ironman',
@@ -41,7 +41,9 @@ export const ORG = {
 			id: 'social',
 			name: 'Social media',
 			manager: 'content skill (Mac agent)',
-			status: 'live',
+			// Archived 2026-12-21: the Content page moved to archive/routes/content (Jeff's
+			// cleanup). Its code and connection points stay so it can be plugged back in.
+			status: 'archived',
 			pages: [{ href: '/content', label: 'Content', icon: Clapperboard }],
 			lib: 'src/lib/content.js',
 			sql: 'supabase-content.sql',
@@ -90,8 +92,8 @@ export function navFor(isHqMember) {
 	const all = [
 		...CEO_PAGES,
 		...CORE_PAGES,
-		...dept,
-		{ href: '/hq', label: 'HQ', icon: Building2, personal: true }
+		...dept
+		// HQ (/hq, company board, morning meeting) archived 2026-12-21: archive/routes/hq.
 	];
 	return all.filter((p) => !p.personal || isHqMember);
 }
