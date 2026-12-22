@@ -2,6 +2,7 @@
 // Pure functions only (no Supabase), so `node --test tests/company.test.js` covers them.
 // Design notes: docs/company-model.md.
 import { PERSONAS, personaText } from './personas.js';
+import { plugForPackage } from './ports.js';
 
 // ── The starting tree. Every field is editable on /hq/company. ──
 // CEO (Jeff) > branch (a field of his life) > managers he talks to > workers they hire.
@@ -176,6 +177,8 @@ export function packageBranch(branch, allBranches, dept = null) {
 		branch: strip({ ...branch, managers: undefined }),
 		managers: (branch.managers ?? []).map((m) => ({ ...strip(m), workers: (m.workers ?? []).map(strip) })),
 		connections: { gives: branch.connections ?? [], takes },
+		// How the branch plugs into a core: its 4 ports and its score (src/lib/ports.js).
+		plug: plugForPackage(branch.slug),
 		code: dept
 			? {
 					pages: (dept.pages ?? []).map((p) => p.href),
