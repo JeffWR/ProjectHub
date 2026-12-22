@@ -43,7 +43,7 @@
 <section class="card learn">
 	<div class="head">
 		<h3><GraduationCap size={16} /> Learning</h3>
-		<a class="gear" href="/study" title="Study system: agents, specs, schedule"
+		<a class="gear" href="/study/system" title="Study system: agents, specs, schedule"
 			><Settings2 size={15} /></a
 		>
 	</div>
