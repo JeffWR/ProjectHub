@@ -17,7 +17,7 @@
 // personas, voices and pay) lives in the database and src/lib/company.js; branch slugs
 // there use the same ids as departments here, and /hq/company shows both.
 
-import { Activity, Clapperboard, CalendarDays, Building2, ListTodo, Timer, BarChart3, GraduationCap } from 'lucide-svelte';
+import { Activity, Clapperboard, CalendarDays, CalendarRange, Building2, ListTodo, Timer, BarChart3, GraduationCap } from 'lucide-svelte';
 
 export const ORG = {
 	ceo: { name: 'Jeff', page: '/hq' },
@@ -69,6 +69,29 @@ export const ORG = {
 			],
 			provides: { studyPlanToday: 'src/lib/study/core.js (loadToday)' },
 			uses: { calendar: 'cal_items when Calendar is set up, else hq_events (src/lib/study/core.js busyToday)' }
+		},
+		{
+			// The foundation module: every department writes its time here (plan: "Project Hub:
+			// Calendar and study cycle plan", Phase 1). Works on its own with Apple Calendar
+			// and Canvas when nothing else is plugged in.
+			id: 'calendar',
+			name: 'Calendar',
+			manager: 'Coordinator (places flexible blocks, Phase 3)',
+			status: 'live',
+			pages: [{ href: '/calendar', label: 'Calendar', icon: CalendarRange }],
+			lib: 'src/lib/calendar.js',
+			sql: 'supabase-calendar.sql',
+			workers: [
+				'calendar-sync edge function: Canvas calendar feed, nightly (no hand entry)',
+				'scripts/mac/apple-calendar-sync.swift: copies Apple Calendar in from the Mac every 15 min'
+			],
+			provides: {
+				items: 'src/lib/calendar.js',
+				freeSlots: 'src/lib/calendar.js',
+				place: 'src/lib/calendar.js',
+				propose: 'src/lib/calendar.js'
+			},
+			uses: {}
 		}
 	]
 };
