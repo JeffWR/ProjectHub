@@ -1,11 +1,12 @@
 <script>
-	// Today: Jeff's daily command center — brief, schedule, training, focus, agents, capture.
+	// Today: Jeff's daily command center — brief, learning, schedule, training, focus, agents, capture.
 	import { onMount } from 'svelte';
 	import { user } from '$lib/stores/auth';
 	import { tasks, addTask } from '$lib/stores/tasks';
 	import { addToast } from '$lib/stores/toast';
 	import * as hq from '$lib/hq';
 	import * as td from '$lib/today';
+	import LearningCard from '$lib/components/study/LearningCard.svelte';
 	import {
 		Sun,
 		Dumbbell,
@@ -239,6 +240,9 @@
 						<p class="muted small">No daily brief yet — agents post one after overnight runs.</p>
 					{/if}
 				</section>
+
+				<!-- Learning blocks (Academics department: src/lib/study) -->
+				<LearningCard />
 
 				<!-- Training -->
 				<section class="card">

@@ -1,0 +1,23 @@
+/* Buttons shared by the study pages (Today's learning blocks and /study). */
+.sbtn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 9px 16px;
+	border-radius: 999px;
+	border: 1px solid var(--border);
+	background: var(--input-bg);
+	color: var(--text-primary);
+	font-size: 0.9rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+.sbtn.primary {
+	background: var(--color-primary);
+	border-color: var(--color-primary);
+	color: var(--on-primary, #fff);
+}
+.sbtn:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
