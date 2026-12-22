@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Runs the Apple Calendar sync every 15 minutes. Install steps: docs/calendar.md. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.projecthub.calendar-sync</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/local/bin/projecthub-calendar-sync</string>
+	</array>
+	<key>StartInterval</key>
+	<integer>900</integer>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardOutPath</key>
+	<string>/tmp/projecthub-calendar-sync.log</string>
+	<key>StandardErrorPath</key>
+	<string>/tmp/projecthub-calendar-sync.log</string>
+</dict>
+</plist>

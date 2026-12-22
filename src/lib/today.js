@@ -1,5 +1,6 @@
-// /today data layer: hq_events + today's slice of orders, reports, and rules.
+// /today data layer: today's calendar + today's slice of orders, reports, and rules.
 import { supabase } from '$lib/supabase';
+import { toTodayEvent } from '$lib/calendar-core';
 
 async function q(promise) {
 	const { data, error } = await promise;
@@ -28,14 +29,7 @@ export async function loadToday() {
 				.limit(1)
 				.maybeSingle()
 		),
-		q(
-			supabase
-				.from('hq_events')
-				.select('*')
-				.gte('start', start)
-				.lt('start', end)
-				.order('start')
-		),
+		loadEventsToday(start, end),
 		q(
 			supabase
 				.from('hq_orders')
@@ -62,6 +56,21 @@ export async function loadToday() {
 		activeOrders: activeOrders ?? [],
 		focusRules: focusRules ?? []
 	};
+}
+
+// Today's events from the Calendar (cal_items, supabase-calendar.sql), shaped like the old
+// hq_events rows this page was built on. Falls back to hq_events until the Calendar is set up.
+async function loadEventsToday(start, end) {
+	const cal = await supabase
+		.from('cal_items')
+		.select('id,title,starts_at,ends_at,kind,department,source,proposed_by,status')
+		.lt('starts_at', end)
+		.gte('ends_at', start)
+		.neq('status', 'skipped')
+		.neq('status', 'proposed')
+		.order('starts_at');
+	if (!cal.error) return (cal.data ?? []).map(toTodayEvent);
+	return q(supabase.from('hq_events').select('*').gte('start', start).lt('start', end).order('start'));
 }
 
 // Today's sessions from the Training plan (supabase-training.sql). Empty if Training isn't set up.
