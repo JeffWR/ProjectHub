@@ -180,3 +180,10 @@ test('markdown: escapes HTML and only links http(s)', () => {
 		/href="https:\/\/seeing-theory.brown.edu\/x"/
 	);
 });
+
+test('video channel stays on its own line', () => {
+	const v = findVideo(
+		'## Intro resource\n**Video:** https://www.youtube.com/watch?v=x — "Big O" by Back To Back SWE\n'
+	);
+	assert.deepEqual([v.title, v.channel], ['Big O', 'Back To Back SWE']);
+});

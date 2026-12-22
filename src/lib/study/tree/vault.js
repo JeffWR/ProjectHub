@@ -101,15 +101,20 @@ export function findVideo(md) {
 	if (i < 0) return null;
 	const url = lines[i].match(URL_RE)?.[0];
 	if (!url) return null;
-	// title and channel are on the same line or the line above ("**"Title" — Channel**")
-	const near = [lines[i], lines[i - 1] ?? ''].join(' ');
-	const title = near.match(/[“"]([^”"]{3,140})[”"]/)?.[1] ?? null;
+	// title and channel sit on the link's own line, or on the line above it
+	// ("**"Title" — Channel**" then "URL: ...")
+	const titleRe = /[“"]([^”"]{3,140})[”"]/;
+	const near = titleRe.test(lines[i]) ? lines[i] : (lines[i - 1] ?? '');
+	const title = near.match(titleRe)?.[1] ?? null;
 	let channel =
 		near.match(/[”"]\s*(?:—|–|-|by)\s*([^*(\n]{2,60}?)\s*(?:\*\*|\(|$)/)?.[1] ??
 		near.match(/—\s*([A-Z][^"“(*\n]{1,40}?)\s+[“"]/)?.[1] ??
 		null;
 	if (channel && /^https?:/.test(channel)) channel = null;
-	const timestamp = near.match(/\(timestamps?\s*([^)]*)\)/i)?.[1]?.trim() || null;
+	const timestamp =
+		lines[i].match(/\(timestamps?\s*([^)]*)\)/i)?.[1]?.trim() ||
+		near.match(/\(timestamps?\s*([^)]*)\)/i)?.[1]?.trim() ||
+		null;
 	// a sentence on the next line that says what to watch
 	const next = (lines[i + 1] ?? '').trim();
 	const note = next && !/^(#|\*\*|URL:|---)/.test(next) ? next : null;
