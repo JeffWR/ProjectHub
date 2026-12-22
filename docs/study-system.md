@@ -118,3 +118,23 @@ agent.
   pack; exam dates from the syllabus.
 - Better rules, one agent at a time: FSRS spacing, exam mode, interleaving, a Planner that
   weighs Econ and the tutoring job.
+
+## The Study map (/study)
+
+`/study` draws every course as one radial tree: course > topic > subtopic. Hover a node
+and its path back to the centre lights up; click it and the side panel shows its notes:
+what it solves, the intro video, a visual tool, reading, any ready-made study session,
+then the explanation, check questions, exam-style problems and traps. The agents'
+control room moved to `/study/system`.
+
+The notes live in the Obsidian vault (`<Course>/Research/00 Plan.md` plus one note per
+subtopic). `scripts/vault-to-tree.mjs` turns them into rows of `study_tree_nodes`
+(`supabase-study-tree.sql`, owner-only like every study table):
+
+```
+node scripts/vault-to-tree.mjs --sql /tmp/study-tree.sql --outline src/lib/study/tree/outline.json
+```
+
+Run the SQL in the Supabase SQL editor; it upserts, and drops nodes whose notes left the
+vault. The notes stay out of git, since this repo is public. `outline.json` (titles
+only) is committed, so the map still draws before the notes are imported.

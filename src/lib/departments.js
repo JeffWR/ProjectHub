@@ -60,9 +60,11 @@ export const ORG = {
 			// answers; the old held Study page (PR 7) asked for typed-in courses.
 			status: 'live',
 			pages: [{ href: '/study', label: 'Study', icon: GraduationCap }],
+			// /study is the map of every course (hover a topic for its path, click for its
+			// notes); the agents' control room moved to /study/system.
 			widgets: ['src/lib/components/study/LearningCard.svelte (on Today)'],
 			lib: 'src/lib/study/',
-			sql: 'supabase-study.sql',
+			sql: 'supabase-study.sql, supabase-study-tree.sql',
 			workers: [
 				'content agent: lessons and questions per chapter (spec: src/lib/study/specs/content.md)',
 				'analysis agent: wakes on new answers, spaces reviews (specs/analysis.md)',

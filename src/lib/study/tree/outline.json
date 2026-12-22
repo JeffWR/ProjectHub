@@ -1,0 +1,818 @@
+[
+	{
+		"node_key": "stats-120b",
+		"parent_key": null,
+		"course": "Stats 120B",
+		"kind": "course",
+		"title": "Stats 120B",
+		"position": 0
+	},
+	{
+		"node_key": "stats-120b/120a-review",
+		"parent_key": "stats-120b",
+		"course": "Stats 120B",
+		"kind": "topic",
+		"title": "120A Review",
+		"position": 0
+	},
+	{
+		"node_key": "stats-120b/120a-review/random-variables",
+		"parent_key": "stats-120b/120a-review",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Random Variables",
+		"position": 0
+	},
+	{
+		"node_key": "stats-120b/120a-review/common-distributions",
+		"parent_key": "stats-120b/120a-review",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Common Distributions",
+		"position": 1
+	},
+	{
+		"node_key": "stats-120b/120a-review/joint-distributions",
+		"parent_key": "stats-120b/120a-review",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Joint Distributions",
+		"position": 2
+	},
+	{
+		"node_key": "stats-120b/120a-review/transformations",
+		"parent_key": "stats-120b/120a-review",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Transformations",
+		"position": 3
+	},
+	{
+		"node_key": "stats-120b/sampling-distributions",
+		"parent_key": "stats-120b",
+		"course": "Stats 120B",
+		"kind": "topic",
+		"title": "Sampling Distributions",
+		"position": 1
+	},
+	{
+		"node_key": "stats-120b/sampling-distributions/sample-mean-and-variance",
+		"parent_key": "stats-120b/sampling-distributions",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Sample Mean and Variance",
+		"position": 0
+	},
+	{
+		"node_key": "stats-120b/sampling-distributions/chi-square-t-and-f",
+		"parent_key": "stats-120b/sampling-distributions",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Chi-square, t and F",
+		"position": 1
+	},
+	{
+		"node_key": "stats-120b/limit-theorems",
+		"parent_key": "stats-120b",
+		"course": "Stats 120B",
+		"kind": "topic",
+		"title": "Limit Theorems",
+		"position": 2
+	},
+	{
+		"node_key": "stats-120b/limit-theorems/law-of-large-numbers",
+		"parent_key": "stats-120b/limit-theorems",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Law of Large Numbers",
+		"position": 0
+	},
+	{
+		"node_key": "stats-120b/limit-theorems/central-limit-theorem",
+		"parent_key": "stats-120b/limit-theorems",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Central Limit Theorem",
+		"position": 1
+	},
+	{
+		"node_key": "stats-120b/limit-theorems/normal-approximation",
+		"parent_key": "stats-120b/limit-theorems",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Normal Approximation",
+		"position": 2
+	},
+	{
+		"node_key": "stats-120b/point-estimation",
+		"parent_key": "stats-120b",
+		"course": "Stats 120B",
+		"kind": "topic",
+		"title": "Point Estimation",
+		"position": 3
+	},
+	{
+		"node_key": "stats-120b/point-estimation/method-of-moments",
+		"parent_key": "stats-120b/point-estimation",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Method of Moments",
+		"position": 0
+	},
+	{
+		"node_key": "stats-120b/point-estimation/maximum-likelihood",
+		"parent_key": "stats-120b/point-estimation",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Maximum Likelihood",
+		"position": 1
+	},
+	{
+		"node_key": "stats-120b/point-estimation/bias-variance-and-mse",
+		"parent_key": "stats-120b/point-estimation",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Bias, Variance and MSE",
+		"position": 2
+	},
+	{
+		"node_key": "stats-120b/point-estimation/consistency",
+		"parent_key": "stats-120b/point-estimation",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Consistency",
+		"position": 3
+	},
+	{
+		"node_key": "stats-120b/interval-estimation",
+		"parent_key": "stats-120b",
+		"course": "Stats 120B",
+		"kind": "topic",
+		"title": "Interval Estimation",
+		"position": 4
+	},
+	{
+		"node_key": "stats-120b/interval-estimation/pivots",
+		"parent_key": "stats-120b/interval-estimation",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Pivots",
+		"position": 0
+	},
+	{
+		"node_key": "stats-120b/interval-estimation/cis-for-means",
+		"parent_key": "stats-120b/interval-estimation",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "CIs for Means",
+		"position": 1
+	},
+	{
+		"node_key": "stats-120b/interval-estimation/cis-for-proportions",
+		"parent_key": "stats-120b/interval-estimation",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "CIs for Proportions",
+		"position": 2
+	},
+	{
+		"node_key": "stats-120b/interval-estimation/cis-for-variances",
+		"parent_key": "stats-120b/interval-estimation",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "CIs for Variances",
+		"position": 3
+	},
+	{
+		"node_key": "stats-120b/hypothesis-testing",
+		"parent_key": "stats-120b",
+		"course": "Stats 120B",
+		"kind": "topic",
+		"title": "Hypothesis Testing",
+		"position": 5
+	},
+	{
+		"node_key": "stats-120b/hypothesis-testing/test-setup-and-p-values",
+		"parent_key": "stats-120b/hypothesis-testing",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Test Setup and p-values",
+		"position": 0
+	},
+	{
+		"node_key": "stats-120b/hypothesis-testing/type-i-and-ii-errors",
+		"parent_key": "stats-120b/hypothesis-testing",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Type I and II Errors",
+		"position": 1
+	},
+	{
+		"node_key": "stats-120b/hypothesis-testing/power",
+		"parent_key": "stats-120b/hypothesis-testing",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Power",
+		"position": 2
+	},
+	{
+		"node_key": "stats-120b/hypothesis-testing/likelihood-ratio-tests",
+		"parent_key": "stats-120b/hypothesis-testing",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Likelihood Ratio Tests",
+		"position": 3
+	},
+	{
+		"node_key": "stats-120b/bayesian-inference",
+		"parent_key": "stats-120b",
+		"course": "Stats 120B",
+		"kind": "topic",
+		"title": "Bayesian Inference",
+		"position": 6
+	},
+	{
+		"node_key": "stats-120b/bayesian-inference/prior-and-posterior",
+		"parent_key": "stats-120b/bayesian-inference",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Prior and Posterior",
+		"position": 0
+	},
+	{
+		"node_key": "stats-120b/bayesian-inference/conjugate-priors",
+		"parent_key": "stats-120b/bayesian-inference",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Conjugate Priors",
+		"position": 1
+	},
+	{
+		"node_key": "stats-120b/bayesian-inference/credible-intervals",
+		"parent_key": "stats-120b/bayesian-inference",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Credible Intervals",
+		"position": 2
+	},
+	{
+		"node_key": "stats-120b/simulation",
+		"parent_key": "stats-120b",
+		"course": "Stats 120B",
+		"kind": "topic",
+		"title": "Simulation",
+		"position": 7
+	},
+	{
+		"node_key": "stats-120b/simulation/monte-carlo",
+		"parent_key": "stats-120b/simulation",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Monte Carlo",
+		"position": 0
+	},
+	{
+		"node_key": "stats-120b/bootstrap",
+		"parent_key": "stats-120b",
+		"course": "Stats 120B",
+		"kind": "topic",
+		"title": "Bootstrap",
+		"position": 8
+	},
+	{
+		"node_key": "stats-120b/bootstrap/resampling",
+		"parent_key": "stats-120b/bootstrap",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Resampling",
+		"position": 0
+	},
+	{
+		"node_key": "stats-120b/bootstrap/bootstrap-intervals",
+		"parent_key": "stats-120b/bootstrap",
+		"course": "Stats 120B",
+		"kind": "subtopic",
+		"title": "Bootstrap Intervals",
+		"position": 1
+	},
+	{
+		"node_key": "cs-161",
+		"parent_key": null,
+		"course": "CS 161",
+		"kind": "course",
+		"title": "CS 161",
+		"position": 1
+	},
+	{
+		"node_key": "cs-161/math-background",
+		"parent_key": "cs-161",
+		"course": "CS 161",
+		"kind": "topic",
+		"title": "Math Background",
+		"position": 0
+	},
+	{
+		"node_key": "cs-161/math-background/asymptotic-notation",
+		"parent_key": "cs-161/math-background",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Asymptotic Notation",
+		"position": 0
+	},
+	{
+		"node_key": "cs-161/math-background/sums-and-logs",
+		"parent_key": "cs-161/math-background",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Sums and Logs",
+		"position": 1
+	},
+	{
+		"node_key": "cs-161/math-background/induction-proofs",
+		"parent_key": "cs-161/math-background",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Induction Proofs",
+		"position": 2
+	},
+	{
+		"node_key": "cs-161/data-structures",
+		"parent_key": "cs-161",
+		"course": "CS 161",
+		"kind": "topic",
+		"title": "Data Structures",
+		"position": 1
+	},
+	{
+		"node_key": "cs-161/data-structures/hash-tables",
+		"parent_key": "cs-161/data-structures",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Hash Tables",
+		"position": 0
+	},
+	{
+		"node_key": "cs-161/data-structures/binary-trees",
+		"parent_key": "cs-161/data-structures",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Binary Trees",
+		"position": 1
+	},
+	{
+		"node_key": "cs-161/searching",
+		"parent_key": "cs-161",
+		"course": "CS 161",
+		"kind": "topic",
+		"title": "Searching",
+		"position": 2
+	},
+	{
+		"node_key": "cs-161/searching/binary-search",
+		"parent_key": "cs-161/searching",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Binary Search",
+		"position": 0
+	},
+	{
+		"node_key": "cs-161/comparison-sorting",
+		"parent_key": "cs-161",
+		"course": "CS 161",
+		"kind": "topic",
+		"title": "Comparison Sorting",
+		"position": 3
+	},
+	{
+		"node_key": "cs-161/comparison-sorting/insertion-and-selection-sort",
+		"parent_key": "cs-161/comparison-sorting",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Insertion and Selection Sort",
+		"position": 0
+	},
+	{
+		"node_key": "cs-161/comparison-sorting/quicksort",
+		"parent_key": "cs-161/comparison-sorting",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Quicksort",
+		"position": 1
+	},
+	{
+		"node_key": "cs-161/comparison-sorting/merge-sort",
+		"parent_key": "cs-161/comparison-sorting",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Merge Sort",
+		"position": 2
+	},
+	{
+		"node_key": "cs-161/comparison-sorting/counting-inversions",
+		"parent_key": "cs-161/comparison-sorting",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Counting Inversions",
+		"position": 3
+	},
+	{
+		"node_key": "cs-161/heaps",
+		"parent_key": "cs-161",
+		"course": "CS 161",
+		"kind": "topic",
+		"title": "Heaps",
+		"position": 4
+	},
+	{
+		"node_key": "cs-161/heaps/binary-heaps",
+		"parent_key": "cs-161/heaps",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Binary Heaps",
+		"position": 0
+	},
+	{
+		"node_key": "cs-161/heaps/heapify",
+		"parent_key": "cs-161/heaps",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Heapify",
+		"position": 1
+	},
+	{
+		"node_key": "cs-161/heaps/heap-sort",
+		"parent_key": "cs-161/heaps",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Heap Sort",
+		"position": 2
+	},
+	{
+		"node_key": "cs-161/sorting-theory",
+		"parent_key": "cs-161",
+		"course": "CS 161",
+		"kind": "topic",
+		"title": "Sorting Theory",
+		"position": 5
+	},
+	{
+		"node_key": "cs-161/sorting-theory/stable-sorting",
+		"parent_key": "cs-161/sorting-theory",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Stable Sorting",
+		"position": 0
+	},
+	{
+		"node_key": "cs-161/sorting-theory/sorting-lower-bound",
+		"parent_key": "cs-161/sorting-theory",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Sorting Lower Bound",
+		"position": 1
+	},
+	{
+		"node_key": "cs-161/non-comparison-sorting",
+		"parent_key": "cs-161",
+		"course": "CS 161",
+		"kind": "topic",
+		"title": "Non-comparison Sorting",
+		"position": 6
+	},
+	{
+		"node_key": "cs-161/non-comparison-sorting/counting-sort",
+		"parent_key": "cs-161/non-comparison-sorting",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Counting Sort",
+		"position": 0
+	},
+	{
+		"node_key": "cs-161/non-comparison-sorting/radix-sort",
+		"parent_key": "cs-161/non-comparison-sorting",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Radix Sort",
+		"position": 1
+	},
+	{
+		"node_key": "cs-161/non-comparison-sorting/external-sorting",
+		"parent_key": "cs-161/non-comparison-sorting",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "External Sorting",
+		"position": 2
+	},
+	{
+		"node_key": "cs-161/divide-and-conquer",
+		"parent_key": "cs-161",
+		"course": "CS 161",
+		"kind": "topic",
+		"title": "Divide and Conquer",
+		"position": 7
+	},
+	{
+		"node_key": "cs-161/divide-and-conquer/master-method",
+		"parent_key": "cs-161/divide-and-conquer",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Master Method",
+		"position": 0
+	},
+	{
+		"node_key": "cs-161/divide-and-conquer/integer-multiplication",
+		"parent_key": "cs-161/divide-and-conquer",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Integer Multiplication",
+		"position": 1
+	},
+	{
+		"node_key": "cs-161/divide-and-conquer/strassen-method",
+		"parent_key": "cs-161/divide-and-conquer",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Strassen Method",
+		"position": 2
+	},
+	{
+		"node_key": "cs-161/dynamic-programming",
+		"parent_key": "cs-161",
+		"course": "CS 161",
+		"kind": "topic",
+		"title": "Dynamic Programming",
+		"position": 8
+	},
+	{
+		"node_key": "cs-161/dynamic-programming/weighted-interval-scheduling",
+		"parent_key": "cs-161/dynamic-programming",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Weighted Interval Scheduling",
+		"position": 0
+	},
+	{
+		"node_key": "cs-161/dynamic-programming/0-1-knapsack",
+		"parent_key": "cs-161/dynamic-programming",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "0-1 Knapsack",
+		"position": 1
+	},
+	{
+		"node_key": "cs-161/dynamic-programming/matrix-chain",
+		"parent_key": "cs-161/dynamic-programming",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Matrix Chain",
+		"position": 2
+	},
+	{
+		"node_key": "cs-161/dynamic-programming/lcs",
+		"parent_key": "cs-161/dynamic-programming",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "LCS",
+		"position": 3
+	},
+	{
+		"node_key": "cs-161/dynamic-programming/bellman-ford",
+		"parent_key": "cs-161/dynamic-programming",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Bellman-Ford",
+		"position": 4
+	},
+	{
+		"node_key": "cs-161/greedy-algorithms",
+		"parent_key": "cs-161",
+		"course": "CS 161",
+		"kind": "topic",
+		"title": "Greedy Algorithms",
+		"position": 9
+	},
+	{
+		"node_key": "cs-161/greedy-algorithms/fractional-knapsack",
+		"parent_key": "cs-161/greedy-algorithms",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Fractional Knapsack",
+		"position": 0
+	},
+	{
+		"node_key": "cs-161/greedy-algorithms/interval-scheduling",
+		"parent_key": "cs-161/greedy-algorithms",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Interval Scheduling",
+		"position": 1
+	},
+	{
+		"node_key": "cs-161/greedy-algorithms/huffman-coding",
+		"parent_key": "cs-161/greedy-algorithms",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Huffman Coding",
+		"position": 2
+	},
+	{
+		"node_key": "cs-161/graphs",
+		"parent_key": "cs-161",
+		"course": "CS 161",
+		"kind": "topic",
+		"title": "Graphs",
+		"position": 10
+	},
+	{
+		"node_key": "cs-161/graphs/bfs-and-dfs",
+		"parent_key": "cs-161/graphs",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "BFS and DFS",
+		"position": 0
+	},
+	{
+		"node_key": "cs-161/graphs/topological-sort",
+		"parent_key": "cs-161/graphs",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Topological Sort",
+		"position": 1
+	},
+	{
+		"node_key": "cs-161/graphs/strong-connectivity",
+		"parent_key": "cs-161/graphs",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Strong Connectivity",
+		"position": 2
+	},
+	{
+		"node_key": "cs-161/weighted-graphs",
+		"parent_key": "cs-161",
+		"course": "CS 161",
+		"kind": "topic",
+		"title": "Weighted Graphs",
+		"position": 11
+	},
+	{
+		"node_key": "cs-161/weighted-graphs/dijkstra",
+		"parent_key": "cs-161/weighted-graphs",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Dijkstra",
+		"position": 0
+	},
+	{
+		"node_key": "cs-161/weighted-graphs/prim-jarnik",
+		"parent_key": "cs-161/weighted-graphs",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Prim-Jarnik",
+		"position": 1
+	},
+	{
+		"node_key": "cs-161/weighted-graphs/kruskal",
+		"parent_key": "cs-161/weighted-graphs",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Kruskal",
+		"position": 2
+	},
+	{
+		"node_key": "cs-161/weighted-graphs/max-flow",
+		"parent_key": "cs-161/weighted-graphs",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "Max Flow",
+		"position": 3
+	},
+	{
+		"node_key": "cs-161/weighted-graphs/np-completeness",
+		"parent_key": "cs-161/weighted-graphs",
+		"course": "CS 161",
+		"kind": "subtopic",
+		"title": "NP-completeness",
+		"position": 4
+	},
+	{
+		"node_key": "cs-171",
+		"parent_key": null,
+		"course": "CS 171",
+		"kind": "course",
+		"title": "CS 171",
+		"position": 2
+	},
+	{
+		"node_key": "cs-171/intelligent-agents",
+		"parent_key": "cs-171",
+		"course": "CS 171",
+		"kind": "topic",
+		"title": "Intelligent Agents",
+		"position": 0
+	},
+	{
+		"node_key": "cs-171/uninformed-search",
+		"parent_key": "cs-171",
+		"course": "CS 171",
+		"kind": "topic",
+		"title": "Uninformed Search",
+		"position": 1
+	},
+	{
+		"node_key": "cs-171/heuristic-search",
+		"parent_key": "cs-171",
+		"course": "CS 171",
+		"kind": "topic",
+		"title": "Heuristic Search",
+		"position": 2
+	},
+	{
+		"node_key": "cs-171/constraint-satisfaction",
+		"parent_key": "cs-171",
+		"course": "CS 171",
+		"kind": "topic",
+		"title": "Constraint Satisfaction",
+		"position": 3
+	},
+	{
+		"node_key": "cs-171/adversarial-search",
+		"parent_key": "cs-171",
+		"course": "CS 171",
+		"kind": "topic",
+		"title": "Adversarial Search",
+		"position": 4
+	},
+	{
+		"node_key": "cs-171/propositional-logic",
+		"parent_key": "cs-171",
+		"course": "CS 171",
+		"kind": "topic",
+		"title": "Propositional Logic",
+		"position": 5
+	},
+	{
+		"node_key": "cs-171/first-order-logic",
+		"parent_key": "cs-171",
+		"course": "CS 171",
+		"kind": "topic",
+		"title": "First Order Logic",
+		"position": 6
+	},
+	{
+		"node_key": "cs-171/planning-and-strips",
+		"parent_key": "cs-171",
+		"course": "CS 171",
+		"kind": "topic",
+		"title": "Planning & STRIPS",
+		"position": 7
+	},
+	{
+		"node_key": "cs-171/local-search",
+		"parent_key": "cs-171",
+		"course": "CS 171",
+		"kind": "topic",
+		"title": "Local Search",
+		"position": 8
+	},
+	{
+		"node_key": "cs-171/probabilities",
+		"parent_key": "cs-171",
+		"course": "CS 171",
+		"kind": "topic",
+		"title": "Probabilities",
+		"position": 9
+	},
+	{
+		"node_key": "cs-171/bayesian-networks",
+		"parent_key": "cs-171",
+		"course": "CS 171",
+		"kind": "topic",
+		"title": "Bayesian Networks",
+		"position": 10
+	},
+	{
+		"node_key": "cs-171/learning-decision-trees-perceptrons-neural-nets",
+		"parent_key": "cs-171",
+		"course": "CS 171",
+		"kind": "topic",
+		"title": "Learning: Decision Trees, Perceptrons, Neural Nets",
+		"position": 11
+	},
+	{
+		"node_key": "cs-171/mdps-and-decision-theory",
+		"parent_key": "cs-171",
+		"course": "CS 171",
+		"kind": "topic",
+		"title": "MDPs and Decision Theory",
+		"position": 12
+	},
+	{
+		"node_key": "cs-171/ai-ethics",
+		"parent_key": "cs-171",
+		"course": "CS 171",
+		"kind": "topic",
+		"title": "AI Ethics",
+		"position": 13
+	}
+]

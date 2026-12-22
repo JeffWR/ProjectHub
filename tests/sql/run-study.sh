@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Throwaway Postgres shaped like the live Supabase project (stub auth schema), then
-# supabase-hq.sql + supabase-study.sql (twice, to prove it re-runs) and the study tests.
+# supabase-hq.sql + supabase-study.sql + supabase-study-tree.sql (each twice, to prove they
+# re-run) and their tests.
 # Needs a local Postgres reachable with psql (PSQL env var overrides).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -17,3 +18,7 @@ sed 's/create extension if not exists pgcrypto;//' supabase-study.sql > /tmp/ph-
 run /tmp/ph-study.sql
 run /tmp/ph-study.sql
 $PSQL -v ON_ERROR_STOP=1 -q -d $DB -f tests/sql/study.test.sql 2>&1 | grep -E 'PASSED|ERROR' || exit 1
+sed 's/create extension if not exists pgcrypto;//' supabase-study-tree.sql > /tmp/ph-study-tree.sql
+run /tmp/ph-study-tree.sql
+run /tmp/ph-study-tree.sql
+$PSQL -v ON_ERROR_STOP=1 -q -d $DB -f tests/sql/study-tree.test.sql 2>&1 | grep -E 'PASSED|ERROR' || exit 1
