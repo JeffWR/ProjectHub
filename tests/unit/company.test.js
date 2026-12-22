@@ -83,6 +83,8 @@ test('buildTree and packageBranch: a branch lifts out with its connection points
 	assert.deepEqual(pkg.connections.gives, [{ to: 'content', gives: 'rides' }]);
 	assert.deepEqual(pkg.connections.takes, [{ from: 'content', gets: 'questions' }]);
 	assert.equal(pkg.managers[0].user_id, undefined, 'no account ids in a package');
+	assert.deepEqual(Object.keys(pkg.plug.ports), ['orders', 'calendar', 'report', 'budget'], 'the package carries its 4-port plug');
+	assert.equal(packageBranch(tree[1], tree).plug, null, 'a branch with no plug yet packages without one');
 	assert.equal(pkg.branch.pay_share, undefined);
 });
 
