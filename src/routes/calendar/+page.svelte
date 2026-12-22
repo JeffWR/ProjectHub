@@ -13,11 +13,8 @@
 		Trash2, Link2, Bookmark
 	} from 'lucide-svelte';
 
-	const START_H = 6;
 	const END_H = 24;
 	const HOUR_PX = 48;
-	const GRID_PX = (END_H - START_H) * HOUR_PX;
-	const HOURS = Array.from({ length: END_H - START_H }, (_, i) => START_H + i);
 
 	let view = 'week';
 	let anchor = new Date();
@@ -43,6 +40,10 @@
 	$: shown = cal.visibleItems(items, lens);
 	$: chips = cal.chipOptions(items);
 	$: days = view === 'day' ? [cal.startOfDay(anchor)] : cal.weekDays(anchor);
+	// the grid starts at 6 AM, or earlier when something starts earlier
+	$: START_H = cal.firstHour(items, days);
+	$: GRID_PX = (END_H - START_H) * HOUR_PX;
+	$: HOURS = Array.from({ length: END_H - START_H }, (_, i) => START_H + i);
 	$: title = headerTitle(view, anchor);
 
 	function headerTitle(v, a) {
@@ -306,12 +307,14 @@
 	const color = (it) => cal.deptOf(it.department).color;
 	function boxStyle(b) {
 		const w = 100 / b.cols;
-		return `top:${b.top * GRID_PX}px;height:${Math.max(b.height * GRID_PX, 18)}px;left:calc(${b.col * w}% + 2px);width:calc(${w}% - 4px);--c:${color(b.item)}`;
+		return `top:${b.top * GRID_PX}px;height:${Math.max(b.height * GRID_PX, 16)}px;left:calc(${b.col * w}% + 2px);width:calc(${w}% - 4px);--c:${color(b.item)}`;
 	}
 	$: nowTop = ((now.getHours() + now.getMinutes() / 60 - START_H) / (END_H - START_H)) * GRID_PX;
 	const allDayOn = (list, d) => cal.itemsOnDay(list, d).filter((it) => it.all_day);
 	function monthItems(list, d) {
-		return cal.itemsOnDay(list, d).sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at));
+		// deadlines and exams first, so a busy day never hides what is due
+		const due = (it) => (it.kind === 'deadline' || it.kind === 'milestone' ? 0 : 1);
+		return cal.itemsOnDay(list, d).sort((a, b) => due(a) - due(b) || +new Date(a.starts_at) - +new Date(b.starts_at));
 	}
 	// timeline: x position in % of the 8-week range
 	$: tlRows = cal.timelineRows(shown);

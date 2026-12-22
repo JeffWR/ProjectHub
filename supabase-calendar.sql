@@ -165,7 +165,12 @@ begin
 			p_user, left(btrim(it->>'title'), 300), (it->>'start')::timestamptz,
 			greatest(coalesce((it->>'end')::timestamptz, (it->>'start')::timestamptz), (it->>'start')::timestamptz),
 			coalesce((it->>'all_day')::boolean, false), v_kind, 'fixed', 'planned', v_dept,
-			nullif(left(it->>'project_ref', 60), ''), p_provider, left(it->>'uid', 300), left(v_cal, 120),
+			-- a class from Apple Calendar named "STATS 120B ..." gets its course code too,
+			-- so course filters and the timeline match it with that course's Canvas deadlines
+			coalesce(nullif(left(it->>'project_ref', 60), ''),
+				case when v_dept = 'academics'
+					then substring(upper(btrim(it->>'title')) from '^([A-Z&]+(?: [A-Z&]+)* [0-9]+[A-Z]*)') end),
+			p_provider, left(it->>'uid', 300), left(v_cal, 120),
 			nullif(left(it->>'location', 300), ''), nullif(left(it->>'notes', 4000), ''),
 			case when it->>'url' ~ '^https://' then left(it->>'url', 1000) end, p_provider)
 		on conflict (user_id, source, source_uid) where source_uid is not null do update set

@@ -34,6 +34,7 @@ declare c record; n int;
 begin
 	select * into c from cal_items where source_uid = 'a1';
 	if c.kind <> 'class' or c.department <> 'academics' or c.flex <> 'fixed' then raise exception 'mapping wrong: %', row_to_json(c); end if;
+	if c.project_ref is distinct from 'STATS 120B' then raise exception 'course code not taken from the class title: %', c.project_ref; end if;
 	select * into c from cal_items where source_uid = 'a2';
 	if c.kind <> 'shift' or c.department <> 'career' then raise exception 'work mapping wrong'; end if;
 	select * into c from cal_items where source_uid = 'a3';

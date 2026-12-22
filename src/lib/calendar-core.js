@@ -164,8 +164,11 @@ export function layoutDay(items, day, startHour = 6, endHour = 24) {
 		.map((item) => {
 			let a = Math.max(+new Date(item.starts_at), v0);
 			let b = Math.min(Math.max(+new Date(item.ends_at), a + minH), v1);
-			if (a >= v1) a = v1 - minH;
-			if (b <= a) b = a + minH;
+			// keep a short box inside the grid: an 11:59 PM deadline sits just above midnight
+			if (b - a < minH) {
+				b = Math.min(v1, a + minH);
+				a = Math.max(v0, b - minH);
+			}
 			return { item, a, b };
 		})
 		.sort((x, y) => x.a - y.a || y.b - x.b);
@@ -200,6 +203,18 @@ export function layoutDay(items, day, startHour = 6, endHour = 24) {
 		col: r.col,
 		cols: r.cols
 	}));
+}
+
+/** The grid's first hour: 6 AM, or earlier when something starts earlier (a 4 AM practice). */
+export function firstHour(items, days, floor = 6) {
+	let h = floor;
+	for (const d of days)
+		for (const it of itemsOnDay(items, d)) {
+			if (it.all_day) continue;
+			const a = new Date(it.starts_at);
+			if (sameDay(a, d)) h = Math.min(h, a.getHours());
+		}
+	return h;
 }
 
 // ── free time (Calendar's connection point for other departments) ──────────

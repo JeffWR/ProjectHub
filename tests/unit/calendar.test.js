@@ -166,3 +166,20 @@ test('Canvas feed: unfolds lines, unescapes text, splits course from title, skip
 	assert.equal(items[1].location, 'SSL 270');
 	assert.equal(courseCode('COMPSCI 121 LEC A'), 'COMPSCI 121');
 });
+
+test('the grid starts earlier when a practice starts before 6 AM', () => {
+	const day = new Date(2027, 0, 6);
+	const items = [item('boat', '2027-01-06T04:00', '2027-01-06T06:00'), item('class', '2027-01-06T09:00', '2027-01-06T10:00')];
+	assert.equal(c.firstHour(items, [day]), 4);
+	assert.equal(c.firstHour(items.slice(1), [day]), 6);
+	const boat = c.layoutDay(items, day, 4, 24).find((b) => b.item.id === 'boat');
+	assert.equal(boat.top, 0);
+	assert.ok(Math.abs(boat.height - 2 / 20) < 1e-9, 'shows its real two hours');
+});
+
+test('an 11:59 PM deadline stays inside the grid', () => {
+	const day = new Date(2027, 0, 8);
+	const [b] = c.layoutDay([item('due', '2027-01-08T23:59', '2027-01-08T23:59', { kind: 'deadline' })], day, 6, 24);
+	assert.ok(Math.abs(b.top + b.height - 1) < 1e-9);
+	assert.ok(b.height * 18 * 60 >= 19.99, 'at least 20 minutes tall');
+});
