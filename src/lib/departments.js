@@ -68,7 +68,7 @@ export const ORG = {
 				'tutor agent: grades answers in place (specs/tutor.md)'
 			],
 			provides: { studyPlanToday: 'src/lib/study/core.js (loadToday)' },
-			uses: { calendar: 'hq_events (Today)' }
+			uses: { calendar: 'cal_items when Calendar is set up, else hq_events (src/lib/study/core.js busyToday)' }
 		}
 	]
 };

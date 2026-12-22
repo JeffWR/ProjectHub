@@ -63,18 +63,8 @@ export const db = {
 					(v) => (ctx.directives = v)
 				)
 			);
-		if (want.has('calendar')) {
-			const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-			const end = new Date(start.getTime() + 86400000);
-			jobs.push(
-				supabase
-					.from('hq_events')
-					.select('title,start,end,kind')
-					.gte('start', start.toISOString())
-					.lt('start', end.toISOString())
-					.then(({ data }) => (ctx.calendar = { events: data ?? [] }))
-			);
-		}
+		if (want.has('calendar'))
+			jobs.push(busyToday(now).then((events) => (ctx.calendar = { events })));
 		if (want.has('attempts')) {
 			jobs.push(
 				(async () => {
@@ -159,6 +149,31 @@ export const db = {
 	queueRun: (agent, reason, input = {}) =>
 		q(supabase.from('study_runs').insert({ agent, reason, input }))
 };
+
+// Today's busy time for the Planner. Reads the Calendar department's cal_items when it
+// exists (PR 25: Apple Calendar + Canvas), else the older hq_events. Deadlines, all-day
+// items and skipped or proposed blocks don't take up time.
+async function busyToday(now) {
+	const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+	const end = new Date(start.getTime() + 86400000);
+	const cal = await supabase
+		.from('cal_items')
+		.select('title,starts_at,ends_at,kind,all_day,status')
+		.lt('starts_at', end.toISOString())
+		.gt('ends_at', start.toISOString())
+		.in('status', ['planned', 'done'])
+		.eq('all_day', false);
+	if (!cal.error)
+		return (cal.data ?? [])
+			.filter((e) => !['deadline', 'milestone'].includes(e.kind))
+			.map((e) => ({ title: e.title, start: e.starts_at, end: e.ends_at, kind: e.kind }));
+	const { data } = await supabase
+		.from('hq_events')
+		.select('title,start,end,kind')
+		.gte('start', start.toISOString())
+		.lt('start', end.toISOString());
+	return data ?? [];
+}
 
 // ── setup ─────────────────────────────────────────────────────────────────────
 /** First visit: copy the default specs and schedule in, and ask Content then Planner to run. */
@@ -302,14 +317,12 @@ export async function saveSpec(agent, spec_md, note = '') {
 	if (problems.length) throw new Error(problems.join(' '));
 	const version = (agent.version ?? 1) + 1;
 	await q(
-		supabase
-			.from('study_agent_versions')
-			.insert({
-				slug: agent.slug,
-				version: agent.version ?? 1,
-				spec_md: agent.spec_md,
-				note: 'before edit'
-			})
+		supabase.from('study_agent_versions').insert({
+			slug: agent.slug,
+			version: agent.version ?? 1,
+			spec_md: agent.spec_md,
+			note: 'before edit'
+		})
 	);
 	return q(
 		supabase

@@ -30,7 +30,7 @@ flowchart LR
   T -- "each answer" --> TU
   TU -- "feedback" --> T
   T -- "attempts" --> DB
-  CAL["Calendar<br/>hq_events"] --> R
+  CAL["Calendar<br/>cal_items, or hq_events"] --> R
 ```
 
 **The loop.** In the morning the Planner writes today's blocks. Jeff opens one on Today,
@@ -98,7 +98,7 @@ agent.
   are optional.
 - **Packageable node.** The Academics branch owns `src/lib/study/`,
   `src/lib/components/study/`, `/study`, `supabase-study.sql` and these docs. It uses the
-  calendar (`hq_events`) and gives Today its plan (`loadToday`).
+  calendar (`cal_items` from the Calendar department once PR 25 is in, `hq_events` before) and gives Today its plan (`loadToday`).
 - In-page controls only (segmented toggles, the site's time picker), desktop and phone
   layouts, theme colours.
 
