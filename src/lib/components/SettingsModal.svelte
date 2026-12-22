@@ -1,9 +1,9 @@
 <script>
 	import { createEventDispatcher } from 'svelte';
 	import { fade, scale } from 'svelte/transition';
-	import { X, User, LogOut, Loader2, Mail, Download, Trash2, Building2 } from 'lucide-svelte';
+	import { X, User, LogOut, Loader2, Mail, Download, Trash2 } from 'lucide-svelte';
 	import { supabase } from '$lib/supabase';
-	import { user, hqMember } from '$lib/stores/auth';
+	import { user } from '$lib/stores/auth';
 	import { addToast } from '$lib/stores/toast';
 	import { settings } from '$lib/stores/settings';
 	import { themes, themeLabels } from '$lib/themes';
@@ -289,13 +289,6 @@
 				{/if}
 			</div>
 
-			{#if !$hqMember}
-				<div class="section">
-					<a class="hq-invite" href="/hq" on:click={() => dispatch('close')}>
-						<Building2 size={16} /> Agent HQ is invite-only. Request access →
-					</a>
-				</div>
-			{/if}
 
 			<div class="divider"></div>
 		{:else}
@@ -854,17 +847,6 @@
 		border-radius: 8px;
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
-		color: var(--text-primary);
-	}
-	.hq-invite {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		color: var(--text-muted);
-		font-size: 0.85rem;
-		text-decoration: none;
-	}
-	.hq-invite:hover {
 		color: var(--text-primary);
 	}
 	.forgot {
