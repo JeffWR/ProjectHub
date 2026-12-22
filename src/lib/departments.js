@@ -17,7 +17,7 @@
 // personas, voices and pay) lives in the database and src/lib/company.js; branch slugs
 // there use the same ids as departments here, and /hq/company shows both.
 
-import { Activity, Clapperboard, CalendarDays, CalendarRange, Building2, ListTodo, Timer, BarChart3 } from 'lucide-svelte';
+import { Activity, Clapperboard, CalendarDays, CalendarRange, Building2, ListTodo, Timer, BarChart3, GraduationCap } from 'lucide-svelte';
 
 export const ORG = {
 	ceo: { name: 'Jeff', page: '/hq' },
@@ -52,14 +52,23 @@ export const ORG = {
 		{
 			id: 'academics',
 			name: 'Academics',
-			manager: 'study skill (Mac agent)',
-			// Held 2026-12-19: the Study page asked Jeff to type in every course, deadline
-			// and study session by hand. It comes back once a tool (Canvas, calendar)
-			// can fill it. Code: PR 7 / branch claude/project-thread-t67mea-study.
-			status: 'held',
-			pages: [],
-			provides: {},
-			uses: {}
+			manager: 'study agents (Content, Analysis, Planner, Tutor)',
+			// Live again 2026-12-22 as the adaptive study system: nothing to type in.
+			// Agents build the material, plan blocks into free calendar time and grade
+			// answers; the old held Study page (PR 7) asked for typed-in courses.
+			status: 'live',
+			pages: [{ href: '/study', label: 'Study', icon: GraduationCap }],
+			widgets: ['src/lib/components/study/LearningCard.svelte (on Today)'],
+			lib: 'src/lib/study/',
+			sql: 'supabase-study.sql',
+			workers: [
+				'content agent: lessons and questions per chapter (spec: src/lib/study/specs/content.md)',
+				'analysis agent: wakes on new answers, spaces reviews (specs/analysis.md)',
+				'planner agent: picks today’s blocks to fit free time (specs/planner.md)',
+				'tutor agent: grades answers in place (specs/tutor.md)'
+			],
+			provides: { studyPlanToday: 'src/lib/study/core.js (loadToday)' },
+			uses: { calendar: 'cal_items when Calendar is set up, else hq_events (src/lib/study/core.js busyToday)' }
 		},
 		{
 			// The foundation module: every department writes its time here (plan: "Project Hub:
