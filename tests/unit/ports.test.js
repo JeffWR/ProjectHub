@@ -7,7 +7,9 @@ import {
 	PLUGS,
 	checkPlug,
 	scoreRatio,
-	plugForPackage
+	plugForPackage,
+	checkIn,
+	needsCeo
 } from '../../src/lib/ports.js';
 import { DEFAULT_TREE } from '../../src/lib/company.js';
 
@@ -60,4 +62,38 @@ test('plugForPackage lists all 4 ports with their tables', () => {
 	assert.deepEqual(pkg.ports.calendar.tables, ['cal_items']);
 	assert.equal(pkg.score.source, 'strava');
 	assert.equal(plugForPackage('nobody'), null);
+});
+
+test('check-ins: one state and one line, and only off track or blocked needs Jeff', () => {
+	assert.deepEqual(
+		checkIn({ state: 'on_track', line: '  Plan  drafted ', order_id: 'o1', at: 't' }),
+		{
+			state: 'on_track',
+			line: 'Plan drafted',
+			order_id: 'o1',
+			at: 't'
+		}
+	);
+	assert.equal(checkIn({ state: 'fine', line: 'x' }), null);
+	assert.equal(checkIn({ state: 'blocked', line: '   ' }), null);
+	assert.equal(checkIn({ state: 'done', line: 'x'.repeat(500) }).line.length, 280);
+	const at = (m) => new Date(2026, 11, 22, 1, m).toISOString();
+	assert.equal(needsCeo([]), false);
+	assert.equal(needsCeo([checkIn({ state: 'on_track', line: 'a', at: at(1) })]), false);
+	assert.equal(
+		needsCeo([
+			checkIn({ state: 'on_track', line: 'a', at: at(1) }),
+			checkIn({ state: 'blocked', line: 'No Strava key', at: at(5) })
+		]),
+		true
+	);
+	assert.equal(
+		needsCeo([
+			checkIn({ state: 'off_track', line: 'a', at: at(1) }),
+			checkIn({ state: 'on_track', line: 'fixed', at: at(5) })
+		]),
+		false,
+		'a later on-track check-in clears it'
+	);
+	assert.deepEqual(PORTS.report.tables, ['hq_reports', 'hq_pitches']);
 });

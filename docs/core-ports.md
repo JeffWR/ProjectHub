@@ -35,7 +35,11 @@ and sets the rule that a department uses nothing else.
    `checkPlug()` refuses a plug without one.
 4. **Judged like a real department.** Score and spend are what the core reviews. Payroll
    already raises or cuts pay from Jeff's votes; from Dec 26 the score feeds in too.
-5. **Packageable.** `plugForPackage()` writes a department's plug (what it does on each
+5. **Check-ins along the way.** Managers send short check-ins while work runs, not just a
+   final report: one state (`on_track`, `off_track`, `blocked`, `done`) and one plain line,
+   tied to the HQ order. Off track or blocked shows up for Jeff right away (`needsCeo()`), so
+   a problem is caught the same night; everything else waits for the morning meeting.
+6. **Packageable.** `plugForPackage()` writes a department's plug (what it does on each
    port, the tables behind them, its score) so the branch can be lifted out and plugged
    into someone else's core.
 
@@ -53,6 +57,7 @@ unit tests fail until it lists all 4 ports and a score from a tool.
 ## Next (from the roadmap)
 
 - Dec 23: calendar port = PR 25 (calendar core).
-- Dec 26: report port score (store each department's daily score with its pitch) and the
+- Dec 26: report port check-ins (managers post them to `hq_reports` during a shift; HQ
+  flags off track and blocked ones) and score (store each department's daily score with its pitch) and the
   budget view on HQ (spend against salary per department).
 - Dec 27: orders port: Jeff's goals flow down to each department's manager.

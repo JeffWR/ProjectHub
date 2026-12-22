@@ -6,7 +6,8 @@
 //
 //   orders    core -> department   Jeff's goals and focus, as HQ orders for its managers
 //   calendar  both ways            time blocks in free time, as proposals Jeff accepts
-//   report    department -> core   the daily pitch card for the morning meeting + one score
+//   report    department -> core   short check-ins while work runs, then the daily pitch card
+//                                  for the morning meeting + one score
 //   budget    both ways            token salary in, tokens spent out
 //
 // Departments never read each other's tables. When one needs another's data (Content
@@ -32,9 +33,10 @@ export const PORTS = {
 	},
 	report: {
 		direction: 'out',
-		carries: 'A daily pitch card for the morning meeting, plus one score',
-		tables: ['hq_pitches'],
-		status: 'live (score: Dec 26)'
+		carries:
+			'Short check-ins while work runs, then a daily pitch card for the morning meeting, plus one score',
+		tables: ['hq_reports', 'hq_pitches'],
+		status: 'pitches live; check-ins and score: Dec 26'
 	},
 	budget: {
 		direction: 'both',
@@ -94,6 +96,30 @@ export function checkPlug(id, plug = PLUGS[id]) {
 		);
 	else if (!(Number(s.target) > 0)) errors.push(`${id}'s score needs a target above 0.`);
 	return errors;
+}
+
+// ── Check-ins ──
+// Managers send short check-ins along the way, not just a final report, so work that
+// goes off track is caught the same night instead of at the morning meeting.
+// A check-in is one state and one plain line, tied to the HQ order it is about.
+export const CHECKIN_STATES = ['on_track', 'off_track', 'blocked', 'done'];
+
+// A clean check-in, or null if it can't be one (unknown state, no line).
+export function checkIn({ state, line, order_id = null, at = null } = {}) {
+	const text = String(line ?? '')
+		.trim()
+		.replace(/\s+/g, ' ');
+	if (!CHECKIN_STATES.includes(state) || !text) return null;
+	return { state, line: text.slice(0, 280), order_id, at };
+}
+
+// Does the latest check-in on an order need Jeff? Off track or blocked does; anything
+// else stays out of his way until the morning meeting.
+export function needsCeo(checkins = []) {
+	const latest = [...checkins]
+		.filter(Boolean)
+		.sort((a, b) => new Date(b.at ?? 0) - new Date(a.at ?? 0))[0];
+	return latest ? latest.state === 'off_track' || latest.state === 'blocked' : false;
 }
 
 // One score, as the morning meeting and payroll see it: value against target,
