@@ -7,6 +7,7 @@
 	import { buildTree, pathTo, ROOT } from '$lib/study/tree/layout.js';
 	import { loadTree, loadContent } from '$lib/study/tree/load.js';
 	import StudyMap from '$lib/components/study/StudyMap.svelte';
+	import SwarmView from '$lib/components/study/viz/SwarmView.svelte';
 	import TopicPanel from '$lib/components/study/TopicPanel.svelte';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import '$lib/components/study/study.css';
@@ -23,6 +24,15 @@
 	$: courses = tree ? tree.root.children.map((c) => c.course) : [];
 	const PALETTE = ['var(--color-primary)', 'var(--info)', 'var(--success)', 'var(--warning)'];
 	$: colorOf = (course) => PALETTE[Math.max(0, courses.indexOf(course)) % PALETTE.length];
+
+	// how the tree is drawn: the flat map, or the 3D swarm
+	const VIEWS = [
+		{ value: 'map', label: 'Map' },
+		{ value: 'swarm', label: 'Swarm' }
+	];
+	let view = (typeof localStorage !== 'undefined' && localStorage.getItem('study-view')) || 'map';
+	if (!VIEWS.some((v) => v.value === view)) view = 'map';
+	$: if (typeof localStorage !== 'undefined') localStorage.setItem('study-view', view);
 
 	let focus = 'all';
 	$: options = [{ value: 'all', label: 'All' }, ...courses.map((c) => ({ value: c, label: c }))];
@@ -93,6 +103,7 @@
 				</p>
 			</div>
 			<div class="actions">
+				<Segmented bind:value={view} options={VIEWS} size="sm" label="View" />
 				{#if courses.length > 1}
 					<Segmented bind:value={focus} {options} size="sm" label="Course" />
 				{/if}
@@ -109,14 +120,24 @@
 		{/if}
 
 		<div class="stage" class:open={node}>
-			<section class="map-card">
-				<StudyMap
-					root={center}
-					byKey={tree.byKey}
-					{selected}
-					{colorOf}
-					on:select={(e) => select(e.detail)}
-				/>
+			<section class="map-card" class:dark={view !== 'map'}>
+				{#if view === 'swarm'}
+					<SwarmView
+						root={tree.root}
+						{selected}
+						focusKey={focus === 'all' ? null : center?.node_key}
+						{colorOf}
+						on:select={(e) => select(e.detail)}
+					/>
+				{:else}
+					<StudyMap
+						root={center}
+						byKey={tree.byKey}
+						{selected}
+						{colorOf}
+						on:select={(e) => select(e.detail)}
+					/>
+				{/if}
 			</section>
 			{#if node}
 				<TopicPanel
@@ -202,6 +223,9 @@
 		border-radius: 20px;
 		overflow: hidden;
 		min-height: 0;
+	}
+	.map-card.dark {
+		background: #05080b;
 	}
 	.center-msg {
 		display: flex;
