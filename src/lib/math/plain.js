@@ -23,7 +23,7 @@ const MARKS = {
 const SUP = {
 	'⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8',
 	'⁹': '9', '⁺': '+', '⁻': '-', '⁼': '=', '⁽': '(', '⁾': ')', ⁿ: 'n', ⁱ: 'i', ᵏ: 'k',
-	ᵗ: 't', ˣ: 'x', ᵃ: 'a', ᵇ: 'b', ᵐ: 'm', ᵖ: 'p', ʲ: 'j', ᵀ: 'T', ʰ: 'h', ᶿ: '\\theta '
+	ᵗ: 't', ˣ: 'x', ᵃ: 'a', ᵇ: 'b', ᵐ: 'm', ᵖ: 'p', ʲ: 'j', ᵀ: 'T', ʰ: 'h', ʸ: 'y', ᶿ: '\\theta '
 }; // prettier-ignore
 const SUB = {
 	'₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8',
@@ -409,6 +409,10 @@ class Reader {
 				needs: true
 			};
 		}
+		if (s.startsWith('...', this.i)) {
+			this.i += 3;
+			return { tex: '\\ldots' };
+		}
 		if (c in CONST) {
 			this.i++;
 			return { tex: CONST[c] };
@@ -435,7 +439,8 @@ class Reader {
 				const scripted = after === '^' || isMark(after) || after in SUP || after in SUB;
 				// aT(n/b), cx dy
 				const applied =
-					/^[a-z][A-Za-z]\(/.test(rest()) && !/^(if|in|is|to|of|or|by|on|at|an|as)\(/.test(rest());
+					/^([a-z][A-Za-z]\(|[a-z][A-Z]\))/.test(rest()) &&
+					!/^(if|in|is|to|of|or|by|on|at|an|as)\(/.test(rest());
 				const integrand = /^[a-z]{2} d[a-z]\b/.test(rest());
 				if (!PRODUCTS.has(run) && !(run.length === 2 && (scripted || applied || integrand)))
 					return null;
@@ -557,8 +562,8 @@ function inside(src) {
 }
 
 const STRONG =
-	/[\u0302\u0303\u0304\u0305\u0307Α-ωϕϵµℓ√∑∏∫∞∂∀∃⁰¹²³⁴-⁾ⁿⁱᵏᵗˣᵃᵇᵐᵖʲʰᶿᵀ₀-₎ₐₑₕᵢⱼₖ-ₜᵤᵥₓ]|\\[A-Za-z]{2}|[A-Za-z)\]\d]\^|(^|[^A-Za-z])[A-Za-z]_[({\w]|[A-Z]\*\(|[A-Za-z]∗/;
-const RELATION = /[=≠<>≤≥≈~∼∝∈∉⊆⊂]/;
+	/[\u0302\u0303\u0304\u0305\u0307Α-ωϕϵµℓ√∑∏∫∞∂∀∃⁰¹²³⁴-⁾ⁿⁱᵏᵗˣᵃᵇᵐᵖʲʰʸᶿᵀ₀-₎ₐₑₕᵢⱼₖ-ₜᵤᵥₓ]|\\[A-Za-z]{2}|[A-Za-z)\]\d]\^|(^|[^A-Za-z])[A-Za-z]_[({\w]|[A-Z]\*\(|[A-Za-z]∗/;
+const RELATION = /[=±≠<>≤≥≈~∼∝∈∉⊆⊂]/;
 const VARIABLE = /(^|[^A-Za-z])[A-Za-z]([^A-Za-z]|$)/;
 const APPLIED = /(^|[^A-Za-z])[A-Z]([([])/; // P(A | B), E[X], O(n log n)
 const ARITHMETIC = /=.*\d ?[×·÷/+−*] ?\d|\d ?[×·÷/+−*] ?\d.*=/;
@@ -575,7 +580,7 @@ const isMath = (src) =>
 	NAMED.test(src) ||
 	// p(1-p), (a+b)/2, 1/p; but not "(a-c)" on its own
 	(/\([^()]*[-+−·][^()]*\)/.test(src) && VARIABLE.test(src) && !/^\([^()]*\)$/.test(src)) ||
-	/^[12]\/[a-z]$/.test(src);
+	/^[12]\/([a-z]|\([a-z][A-Z]\))$/.test(src);
 
 // a name or number that is still going when we reach it ("word" in "password")
 const midWord = (s, i) =>
@@ -590,7 +595,7 @@ export function wholeMath(s) {
 }
 
 /** @returns {{ start: number, end: number, tex: string }[]} the equations found in plain text */
-export function findPlainMath(s) {
+export function findPlainMath(s, { slash = false } = {}) {
 	const out = [];
 	let i = 0;
 	while (i < s.length) {
@@ -599,6 +604,7 @@ export function findPlainMath(s) {
 			continue;
 		}
 		const r = new Reader(s, i);
+		if (slash) r.frac = 1; // σ/√n on one line, for small labels
 		let tex = r.expr();
 		let end = r.i;
 		// X₁, …, Xₙ is one list

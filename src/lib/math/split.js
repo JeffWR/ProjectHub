@@ -25,7 +25,7 @@ const MONEY = /^\d[\d,.]*\s*([kKmMbB]\b|\/|[a-z]{2,}\b|[-–]\s*$|$)[^\\^_=]*$/;
 /**
  * @returns {({ text: string } | { tex: string, display: boolean, src: string })[]}
  */
-export function splitMath(text, { plain = true } = {}) {
+export function splitMath(text, { plain = true, slash = false } = {}) {
 	const s = String(text ?? '');
 	const out = [];
 	const words = (t) => {
@@ -34,7 +34,7 @@ export function splitMath(text, { plain = true } = {}) {
 		t.split(KEEP).forEach((bit, k) => {
 			let at = 0;
 			if (k % 2 === 0)
-				for (const m of findPlainMath(bit)) {
+				for (const m of findPlainMath(bit, { slash })) {
 					if (m.start > at) out.push({ text: bit.slice(at, m.start) });
 					out.push({ tex: m.tex, display: false, src: bit.slice(m.start, m.end) });
 					at = m.end;

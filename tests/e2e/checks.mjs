@@ -180,6 +180,31 @@ export const checks = {
 		const seen = await panel.evaluate((el) => { const c = el.cloneNode(true); c.querySelectorAll('.katex').forEach((k) => k.remove()); return c.textContent; });
 		ok(!/\\|\$\$|\^\{/.test(seen) && /\$5 and \$10/.test(seen), 'no LaTeX source is left, and money stays money');
 	},
+	'study-canvas': async ({ page, go, ok, settle, tables }) => {
+		const node = (node_key, kind, title) => ({ node_key, parent_key: node_key.split('/').slice(0, -1).join('/') || null, course: 'Stats 120B', kind, title, position: 0, content: {} });
+		tables.study_tree_nodes = [
+			node('stats-120b', 'course', 'Stats 120B'),
+			node('stats-120b/interval-estimation', 'topic', 'Interval Estimation'),
+			node('stats-120b/interval-estimation/cis-for-means', 'subtopic', 'CIs for Means')
+		];
+		// what the animation draws, and in which font
+		await page.addInitScript(() => {
+			window.drawn = { math: 0, raw: 0 };
+			const fill = CanvasRenderingContext2D.prototype.fillText;
+			CanvasRenderingContext2D.prototype.fillText = function (s, ...rest) {
+				if (/KaTeX/.test(this.font)) window.drawn.math++;
+				if (/[\\{}]/.test(s)) window.drawn.raw++;
+				return fill.call(this, s, ...rest);
+			};
+		});
+		await go('/study');
+		await page.locator('g.node[aria-label="CIs for Means"] .hit').click(); await settle();
+		await page.getByRole('button', { name: 'Play animation' }).click(); await settle();
+		await page.waitForFunction(() => window.drawn.math > 0, null, { timeout: 15000 }).catch(() => {});
+		const drawn = await page.evaluate(() => window.drawn);
+		ok(drawn.math > 0, 'equations in a course animation are drawn in math type');
+		ok(drawn.raw === 0, 'no LaTeX source is painted on the canvas');
+	},
 	'today-math': async ({ page, go, ok, settle, tables }) => {
 		const day = new Date().toLocaleDateString('en-CA');
 		const item = (id, activity) => ({ id, module_id: 'm1', key: id, unit: 'ch1', kind: 'question', position: 1, est_seconds: 60, tags: [], activity, retired: false });
