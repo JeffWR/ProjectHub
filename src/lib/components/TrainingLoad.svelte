@@ -4,7 +4,10 @@
 
 	export let activities = [];
 
-	const W = 560;
+	// wider drawing on a wide card, so the labels keep their size instead of growing with it
+	let cardW = 0;
+	const uiScale = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
+	$: W = Math.max(560, cardW ? Math.round(cardW / (1.5 * uiScale())) : 0);
 	const H = 150;
 	const PAD = 26;
 
@@ -31,7 +34,7 @@
 		.filter((m, k, all) => k === all.length - 1 || all[k + 1].i - m.i > 10); // no overlapping labels
 </script>
 
-<section class="card load-card">
+<section class="card load-card" bind:clientWidth={cardW}>
 	<h3>Fitness, fatigue and form</h3>
 	{#if !hasData}
 		<p class="muted small">Log a few workouts and this shows how fit, tired and fresh you are.</p>

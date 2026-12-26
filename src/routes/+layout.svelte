@@ -218,7 +218,7 @@
 <style>
 	/* CSS VARIABLE DEFAULTS (Graphite theme; the active theme overrides these on load) */
 	:global(:root) {
-		--bg-gradient: #0e1014;
+		--bg-gradient: #06080b;
 		--color-primary: #f25f4c;
 		--color-primary-2: #ff7d6b;
 		--on-primary: #ffffff;
@@ -226,19 +226,19 @@
 		--text-secondary: #a7acb7;
 		--text-muted: #7a808c;
 		--text-faint: #59606b;
-		--surface: #15171c;
-		--surface-hover: #191c22;
-		--surface-modal: #17191f;
-		--border: #23262e;
-		--border-strong: #31353e;
-		--input-bg: #0f1115;
-		--card-bg: #1d2027;
-		--card-border: #2a2e37;
+		--surface: #0e1115;
+		--surface-hover: #13161c;
+		--surface-modal: #101318;
+		--border: #1d2128;
+		--border-strong: #2b3038;
+		--input-bg: #090b0e;
+		--card-bg: #161a20;
+		--card-border: #242932;
 		--card-text: #eceef2;
 		--card-text-2: #a7acb7;
 		--card-muted: #7a808c;
-		--track: #2a2e37;
-		--nav-active-bg: #272b34;
+		--track: #242932;
+		--nav-active-bg: #222731;
 		--nav-active-text: #ffffff;
 		--success: #3ecf8e;
 		--warning: #f5b041;
@@ -250,7 +250,38 @@
 		--radius-lg: 18px;
 		--radius-md: 12px;
 		--radius-sm: 8px;
-		--page-max: 1360px;
+		/* Pages use the width of the screen, up to a very wide monitor's worth */
+		--page-max: max(1360px, min(94vw, 2720px));
+		--nav-h: 68px;
+		/* Big monitors: everything (text, spacing, panels, icons) grows by this much.
+		   Sizes in px become rem at build time (scripts/px-to-rem.js), so one number does it. */
+		--ui: 1;
+	}
+	@media (min-width: 1800px) and (min-height: 850px) {
+		:global(:root) {
+			--ui: 1.125;
+		}
+	}
+	@media (min-width: 2300px) and (min-height: 1050px) {
+		:global(:root) {
+			--ui: 1.25;
+		}
+	}
+	@media (min-width: 3000px) and (min-height: 1250px) {
+		:global(:root) {
+			--ui: 1.4;
+		}
+	}
+	@media (min-width: 3700px) and (min-height: 1700px) {
+		:global(:root) {
+			--ui: 1.7;
+		}
+	}
+	:global(html) {
+		font-size: calc(100% * var(--ui));
+	}
+	:global(svg.lucide-icon) {
+		zoom: var(--ui);
 	}
 
 	:global(body) {
@@ -295,7 +326,7 @@
 
 	/* ── TOP NAV (desktop) ── */
 	.top-nav {
-		height: 68px;
+		height: var(--nav-h);
 		width: 100%;
 		max-width: var(--page-max);
 		margin: 0 auto;
