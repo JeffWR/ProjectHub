@@ -11,7 +11,8 @@
 		BookOpen,
 		ChevronRight,
 		ExternalLink,
-		NotebookPen
+		NotebookPen,
+		Play
 	} from 'lucide-svelte';
 
 	export let node;
@@ -22,6 +23,10 @@
 	export let error = '';
 	/** true when only the outline (titles) is loaded */
 	export let outlineOnly = false;
+	/** animations for this node: [{ id, title }] */
+	export let animations = [];
+	/** id of the one playing now */
+	export let playing = null;
 	export let color = 'var(--color-primary)';
 
 	const dispatch = createEventDispatcher();
@@ -64,6 +69,21 @@
 	</header>
 
 	<div class="body">
+		{#if animations.length}
+			<div class="anims">
+				{#each animations as a (a.id)}
+					<button
+						type="button"
+						class:on={playing === a.id}
+						aria-pressed={playing === a.id}
+						on:click={() => dispatch('play', a.id)}
+					>
+						<span class="pl"><Play size={14} /></span>
+						<span class="t">{a.title}</span>
+					</button>
+				{/each}
+			</div>
+		{/if}
 		{#if loading}
 			<p class="muted">Loading notes…</p>
 		{:else if error}
@@ -232,6 +252,40 @@
 		background: var(--input-bg);
 		color: var(--text-secondary);
 		cursor: pointer;
+	}
+	.anims {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		margin-bottom: 14px;
+	}
+	.anims button {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 9px 12px;
+		border-radius: 12px;
+		border: 1px solid var(--border);
+		background: var(--input-bg);
+		color: var(--text-primary);
+		font-size: 0.9rem;
+		font-weight: 600;
+		text-align: left;
+		cursor: pointer;
+	}
+	.anims button:hover,
+	.anims button.on {
+		border-color: var(--c);
+	}
+	.pl {
+		display: grid;
+		place-items: center;
+		width: 26px;
+		height: 26px;
+		flex-shrink: 0;
+		border-radius: 50%;
+		background: var(--c);
+		color: #0a0c10;
 	}
 	.body {
 		padding: 14px 18px 22px;

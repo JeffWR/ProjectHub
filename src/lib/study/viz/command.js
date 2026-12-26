@@ -9,6 +9,8 @@
 //   mats: { "Course|Subtopic": [[kind, label, text]] }   study material dots around a subtopic
 //   related: [[topicTitle, topicTitle]]   links between courses that light up together
 //   exams: { [course]: { label } }
+//   anim: the animation library's swarm adapter, or null. A topic's or subtopic's animations
+//     (a: [{ id, n }]) become bodies you fly into, and play there
 /* eslint-disable */
 
 export const STYLES = [
@@ -24,6 +26,7 @@ export function createCommandSwarm({
 	mats = {},
 	related = [],
 	exams = {},
+	anim = null,
 	week = 4,
 	onSelect,
 	onChange
@@ -245,7 +248,7 @@ export function createCommandSwarm({
 							j,
 							{ or: 0.03, key: tp.id }
 						);
-					const s = tp.k || [];
+					const s = [...(tp.a || []).map((x) => ({ n: x.n, k: [], anim: x.id })), ...(tp.k || [])];
 					s.forEach((sb, q) => {
 						const b = (q / s.length) * TAU,
 							so = mk(
@@ -259,8 +262,12 @@ export function createCommandSwarm({
 								q,
 								{ course: c.n, or: 0.009, key: sb.id }
 							);
-						const mt = MATS[c.n + '|' + sb.n] || [];
+						const mt = [
+							...(sb.a || []).map((x) => ['anim', 'Animation', x.n, x.id]),
+							...((!sb.anim && MATS[c.n + '|' + sb.n]) || [])
+						];
 						so.mats = mt;
+						so.anim = sb.anim;
 						mt.forEach((mm, z) => {
 							const e = (z / mt.length) * TAU;
 							mk(
@@ -740,7 +747,13 @@ export function createCommandSwarm({
 			}
 			this.drawShip(g, P, w, h, t, c1, c2, d, pw);
 			if (this.battle) this.drawFleet(g, P, w, h, t, c1, c2, d);
-			if (this.battle) this.drawBattle(g, P, w, h, t, c1, c2, d, pw);
+			// an open animation covers the view, so the battle layer waits
+			const showing =
+				!!anim &&
+				anim.draw(g, this, { project: P, width: w, height: h, panelWidth: pw, dt, style: pal });
+			this.animOpen = showing;
+			if (showing) this.hud = [];
+			else if (this.battle) this.drawBattle(g, P, w, h, t, c1, c2, d, pw);
 			if (panel) this.panel(g, w, h, pw, c1, c2, t);
 			const crumb = [];
 			let f = this.focus;
@@ -754,7 +767,7 @@ export function createCommandSwarm({
 			let cs = crumb.join('  ›  ').toUpperCase();
 			while (g.measureText(cs).width > w - pw - 90 && cs.length > 10) cs = '…' + cs.slice(2);
 			g.fillText(cs, 14, h - 16);
-			const hA = this.focus === this.ship ? 0 : clamp(1 - (t - this.t0 - 7) / 2, 0, 1);
+			const hA = this.focus === this.ship || showing ? 0 : clamp(1 - (t - this.t0 - 7) / 2, 0, 1);
 			if (hA > 0) {
 				txt(
 					g,
@@ -853,6 +866,7 @@ export function createCommandSwarm({
 				);
 				y += 18;
 			}
+			if (anim?.drawPanel(g, f, px, y, iw, h)) return;
 			if (f.depth === 3 && f.mat) {
 				y += 4;
 				y += wrap(g, f.mat[2] || 'Open it in your hub', px, y, iw, 16, '#e6eef3', 12, 7) * 16;
@@ -936,6 +950,8 @@ export function createCommandSwarm({
 				lines.push('Topic ' + (n.idx + 1) + ' of ' + n.parent.kids.length + ' in ' + n.parent.n);
 				if (u) lines.push(u.ready === 0 ? 'Not taught yet' : Math.round(u.ready * 100) + '% ready');
 				if (n.kids.length) lines.push(n.kids.length + ' subtopics');
+			} else if (n.anim) {
+				lines.push('Animation');
 			} else if (n.depth === 2) {
 				lines.push((n.mats || []).length + ' study materials');
 			} else if (n.depth === 3 && n.mat && n.mat[2]) {
@@ -962,6 +978,10 @@ export function createCommandSwarm({
 			lines.forEach((l, i) => txt(g, l, bx + 10, by + 34 + i * 15, hexA('#ffffff', 0.75), 11));
 		},
 		move(x, y) {
+			if (anim?.inside(x, y)) {
+				this.hover = null;
+				return;
+			}
 			this.cmdHover = null;
 			if (this.cmdBtns) {
 				const cb = this.cmdBtns.find(
@@ -2476,6 +2496,7 @@ export function createCommandSwarm({
 			}
 		},
 		click(x, y) {
+			if (anim?.click(x, y)) return;
 			if (this.cmdBtns) {
 				const cb = this.cmdBtns.find(
 					(q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h
@@ -2518,6 +2539,7 @@ export function createCommandSwarm({
 			this.setFocus(best, true);
 		},
 		key(e) {
+			if (anim?.key(e)) return true;
 			if (e.key === 'ArrowRight') {
 				this.step(1);
 				return true;

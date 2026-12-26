@@ -149,4 +149,17 @@ export const checks = {
 		await page.getByTitle('Draft script').first().click(); await settle();
 		ok(w('hq_orders', 'POST').length === 1, 'Script sends an HQ order');
 	},
+	'study-animations': async ({ page, go, ok, settle }) => {
+		await go('/study');
+		await page.locator('g.node[aria-label="Max Flow"] .hit').click(); await settle();
+		ok(await page.locator('.anims button').count() === 2, 'the notes panel lists both Max Flow animations');
+		await page.getByRole('button', { name: 'Play animation' }).click(); await settle();
+		ok(await page.locator('.anim canvas').count() === 1, 'Play animation opens it over the map');
+		await page.getByTitle(/Next step/).click();
+		ok(await page.getByText(/Step 2 of/).count() === 1, 'next step moves on');
+		await page.getByRole('button', { name: 'Next animation' }).click(); await settle();
+		ok(await page.locator('.anims button.on').textContent().then((t) => /Matching/.test(t)), 'next animation moves to the second one');
+		await page.keyboard.press('Escape'); await settle();
+		ok(await page.locator('.anim').count() === 0 && await page.locator('aside.panel').count() === 1, 'Esc closes the animation and keeps the notes');
+	},
 };

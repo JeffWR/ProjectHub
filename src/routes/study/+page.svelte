@@ -11,9 +11,11 @@
 	import GraphView from '$lib/components/study/viz/GraphView.svelte';
 	import WarTableView from '$lib/components/study/viz/WarTableView.svelte';
 	import TopicPanel from '$lib/components/study/TopicPanel.svelte';
+	import AnimationPlayer from '$lib/components/study/AnimationPlayer.svelte';
+	import { animationsFor, loadAnimations } from '$lib/study/viz/animations.js';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import '$lib/components/study/study.css';
-	import { Network, Shield, Settings2, Maximize2, Minimize2 } from 'lucide-svelte';
+	import { Network, Shield, Settings2, Maximize2, Minimize2, Play } from 'lucide-svelte';
 
 	let data = null;
 	let error = '';
@@ -87,6 +89,22 @@
 		}
 		loading = false;
 	}
+	// ── animations: one plays over whichever view is open ──
+	let lib = null;
+	let playing = null; // animation id
+	let cardEl;
+	$: if (tree && !lib)
+		loadAnimations()
+			.then((l) => (lib = l))
+			.catch(() => {}); // no animations, everything else works
+	$: anims =
+		lib && node ? animationsFor(node).map((id) => ({ id, title: lib.info(id).title })) : [];
+	$: (selected, view, (playing = null)); // moving on closes it
+	function play(id) {
+		playing = id;
+		if (innerWidth <= 900) cardEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
+
 	// full screen: the whole stage (view and notes panel) fills the display
 	let stageEl;
 	let full = false;
@@ -98,7 +116,9 @@
 		full = !!document.fullscreenElement && document.fullscreenElement === stageEl;
 	}
 	function keydown(e) {
-		if (e.key === 'Escape' && selected) selected = null;
+		if (e.key !== 'Escape') return;
+		if (playing) playing = null;
+		else if (selected) selected = null;
 	}
 </script>
 
@@ -152,7 +172,7 @@
 		{/if}
 
 		<div class="stage" class:open={node} class:fill={view !== 'map'} class:full bind:this={stageEl}>
-			<section class="map-card" class:dark={view !== 'map'}>
+			<section class="map-card" class:dark={view !== 'map'} bind:this={cardEl}>
 				{#if view === 'swarm'}
 					<SwarmView
 						root={tree.root}
@@ -186,6 +206,21 @@
 						on:select={(e) => select(e.detail)}
 					/>
 				{/if}
+				{#if playing}
+					<AnimationPlayer
+						{lib}
+						id={playing}
+						list={anims.map((a) => a.id)}
+						on:pick={(e) => (playing = e.detail)}
+						on:close={() => (playing = null)}
+						on:full={toggleFull}
+						{full}
+					/>
+				{:else if anims.length && view !== 'swarm'}
+					<button type="button" class="play-pill" on:click={() => play(anims[0].id)}>
+						<Play size={15} /> Play animation
+					</button>
+				{/if}
 			</section>
 			{#if node}
 				<TopicPanel
@@ -193,6 +228,9 @@
 					{crumbs}
 					{content}
 					{loading}
+					animations={anims}
+					{playing}
+					on:play={(e) => play(e.detail)}
 					error={loadError}
 					outlineOnly={data.source !== 'notes'}
 					color={node.course ? colorOf(node.course) : 'var(--color-primary)'}
@@ -266,11 +304,34 @@
 		grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
 	}
 	.map-card {
+		position: relative;
 		background: var(--surface);
 		border: 1px solid var(--border);
 		border-radius: 20px;
 		overflow: hidden;
 		min-height: 0;
+	}
+	.play-pill {
+		position: absolute;
+		left: 50%;
+		bottom: 18px;
+		transform: translateX(-50%);
+		z-index: 4;
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		padding: 11px 20px;
+		border: 0;
+		border-radius: 999px;
+		background: #ff8a3a;
+		color: #0a0a0a;
+		font-size: 0.92rem;
+		font-weight: 700;
+		cursor: pointer;
+		box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+	}
+	.play-pill:hover {
+		filter: brightness(1.08);
 	}
 	.map-card.dark {
 		background: #05080b;
