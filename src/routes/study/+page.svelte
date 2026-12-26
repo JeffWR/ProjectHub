@@ -9,6 +9,7 @@
 	import StudyMap from '$lib/components/study/StudyMap.svelte';
 	import SwarmView from '$lib/components/study/viz/SwarmView.svelte';
 	import GraphView from '$lib/components/study/viz/GraphView.svelte';
+	import WarTableView from '$lib/components/study/viz/WarTableView.svelte';
 	import TopicPanel from '$lib/components/study/TopicPanel.svelte';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import '$lib/components/study/study.css';
@@ -26,11 +27,12 @@
 	const PALETTE = ['var(--color-primary)', 'var(--info)', 'var(--success)', 'var(--warning)'];
 	$: colorOf = (course) => PALETTE[Math.max(0, courses.indexOf(course)) % PALETTE.length];
 
-	// how the tree is drawn: the flat map, the 3D swarm, or the galaxy graph
+	// how the tree is drawn: the flat map, the 3D swarm, the galaxy graph, or the war table
 	const VIEWS = [
 		{ value: 'map', label: 'Map' },
 		{ value: 'swarm', label: 'Swarm' },
-		{ value: 'graph', label: 'Graph' }
+		{ value: 'graph', label: 'Graph' },
+		{ value: 'table', label: 'War table' }
 	];
 	let view = (typeof localStorage !== 'undefined' && localStorage.getItem('study-view')) || 'map';
 	if (!VIEWS.some((v) => v.value === view)) view = 'map';
@@ -133,6 +135,14 @@
 					/>
 				{:else if view === 'graph'}
 					<GraphView
+						root={tree.root}
+						{selected}
+						focusKey={focus === 'all' ? null : center?.node_key}
+						{colorOf}
+						on:select={(e) => select(e.detail)}
+					/>
+				{:else if view === 'table'}
+					<WarTableView
 						root={tree.root}
 						{selected}
 						focusKey={focus === 'all' ? null : center?.node_key}
