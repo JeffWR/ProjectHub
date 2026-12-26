@@ -194,10 +194,8 @@
 					/>
 				{:else if view === 'table'}
 					<WarTableView
-						root={tree.root}
 						{selected}
 						focusKey={focus === 'all' ? null : center?.node_key}
-						{colorOf}
 						on:select={(e) => select(e.detail)}
 					/>
 				{:else}
