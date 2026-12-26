@@ -162,4 +162,27 @@ export const checks = {
 		await page.keyboard.press('Escape'); await settle();
 		ok(await page.locator('.anim').count() === 0 && await page.locator('aside.panel').count() === 1, 'Esc closes the animation and keeps the notes');
 	},
+	'study-graph': async ({ page, go, ok, settle }) => {
+		await go('/study');
+		await page.getByRole('radio', { name: 'Graph' }).click();
+		const cv = page.locator('canvas.viz');
+		await page.waitForTimeout(1200);
+		await cv.focus();
+		await page.keyboard.press('ArrowRight'); await settle();
+		const btn = page.getByRole('button', { name: /Open my notes/ });
+		ok(await btn.count() === 1, 'opening a topic offers its notes');
+		await btn.click(); await settle();
+		const title = () => page.locator('aside.panel h2').textContent();
+		const first = await title();
+		ok(await btn.count() === 0 && !!first, 'the notes panel opens beside the graph');
+		await cv.focus();
+		for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+		await settle();
+		ok(await title() !== first, 'open notes follow the graph');
+		await cv.focus();
+		await page.keyboard.press('Enter'); await settle();
+		ok(await page.locator('.anim canvas').count() === 1, 'Enter plays the topic\'s animation');
+		await page.keyboard.press('ArrowRight');
+		ok(await page.getByText(/Step 2 of/).count() === 1, 'arrows then step the animation, not the graph');
+	},
 };

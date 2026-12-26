@@ -186,8 +186,11 @@
 						root={tree.root}
 						{selected}
 						focusKey={focus === 'all' ? null : center?.node_key}
+						byKey={tree.byKey}
+						busy={!!playing}
 						{colorOf}
 						on:select={(e) => select(e.detail)}
+						on:play={(e) => play(e.detail)}
 					/>
 				{:else if view === 'table'}
 					<WarTableView
@@ -206,17 +209,17 @@
 						on:select={(e) => select(e.detail)}
 					/>
 				{/if}
-				{#if playing}
+				{#if playing && lib}
 					<AnimationPlayer
 						{lib}
 						id={playing}
-						list={anims.map((a) => a.id)}
+						list={anims.some((a) => a.id === playing) ? anims.map((a) => a.id) : [playing]}
 						on:pick={(e) => (playing = e.detail)}
 						on:close={() => (playing = null)}
 						on:full={toggleFull}
 						{full}
 					/>
-				{:else if anims.length && view !== 'swarm'}
+				{:else if anims.length && (view === 'map' || view === 'table')}
 					<button type="button" class="play-pill" on:click={() => play(anims[0].id)}>
 						<Play size={15} /> Play animation
 					</button>
