@@ -63,16 +63,32 @@ export function createCommandSwarm({
 	const ease = (x) => (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x));
 	const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 	const lerp = (a, b, u) => a + (b - a) * u;
-	function grain(g, w, h, t) {
+	// Dune style: a steady warm grade with a soft vignette and fixed fine grain; nothing moves
+	function grain(g, w, h) {
 		if (!C()[2]) return;
-		for (let i = 0; i < 500; i++) {
-			g.fillStyle = `rgba(255,230,190,${Math.random() * 0.09})`;
-			g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5);
+		g.save();
+		g.globalCompositeOperation = 'soft-light';
+		g.fillStyle = 'rgba(255,176,96,.22)';
+		g.fillRect(0, 0, w, h);
+		g.globalCompositeOperation = 'source-over';
+		const v = g.createRadialGradient(
+			w / 2,
+			h * 0.48,
+			Math.min(w, h) * 0.28,
+			w / 2,
+			h / 2,
+			Math.max(w, h) * 0.75
+		);
+		v.addColorStop(0, 'rgba(30,14,2,0)');
+		v.addColorStop(1, 'rgba(30,14,2,.42)');
+		g.fillStyle = v;
+		g.fillRect(0, 0, w, h);
+		const r = rnd(77);
+		for (let k = 0; k < 420; k++) {
+			g.fillStyle = 'rgba(255,226,186,' + (r() * 0.06).toFixed(3) + ')';
+			g.fillRect(r() * w, r() * h, 1.2, 1.2);
 		}
-		for (let y = (t * 30) % 4; y < h; y += 4) {
-			g.fillStyle = 'rgba(0,0,0,.16)';
-			g.fillRect(0, y, w, 1.5);
-		}
+		g.restore();
 	}
 	function hashSeed(str) {
 		let s = 7;
