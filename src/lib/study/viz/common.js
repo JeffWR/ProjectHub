@@ -54,13 +54,15 @@ export function resolveColor(el, css, fallback = '#ff8a3a') {
 
 /**
  * Runs a view on a canvas: sizes it for the screen, calls view.draw every frame, and
- * passes the pointer through (move, click, drag, wheel). Returns a stop function.
+ * passes the pointer through (move, click, drag, wheel). On a big monitor the view draws in
+ * larger units, so its text and lines grow with the rest of the site. Returns a stop function.
  */
 export function runCanvas(canvas, view) {
 	const g = canvas.getContext('2d');
 	const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	let w = 0,
 		h = 0,
+		ui = 1,
 		last = now(),
 		raf = 0,
 		down = null,
@@ -68,11 +70,12 @@ export function runCanvas(canvas, view) {
 	const fit = () => {
 		const r = canvas.getBoundingClientRect(),
 			d = devicePixelRatio || 1;
-		w = r.width;
-		h = r.height;
-		canvas.width = Math.round(w * d);
-		canvas.height = Math.round(h * d);
-		g.setTransform(d, 0, 0, d, 0, 0);
+		ui = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
+		w = r.width / ui;
+		h = r.height / ui;
+		canvas.width = Math.round(r.width * d);
+		canvas.height = Math.round(r.height * d);
+		g.setTransform(d * ui, 0, 0, d * ui, 0, 0);
 	};
 	const ro = new ResizeObserver(fit);
 	ro.observe(canvas);
@@ -88,7 +91,7 @@ export function runCanvas(canvas, view) {
 	raf = requestAnimationFrame(frame);
 	const pos = (e) => {
 		const r = canvas.getBoundingClientRect();
-		return [e.clientX - r.left, e.clientY - r.top];
+		return [(e.clientX - r.left) / ui, (e.clientY - r.top) / ui];
 	};
 	const onMove = (e) => {
 		const [x, y] = pos(e);

@@ -1,14 +1,26 @@
 // Study tree and notes -> the shapes the command swarm draws from.
+import { ANIMATIONS, animationsFor } from './animations.js';
 
-/** buildTree root -> [{ n, id, k: [{ n, id, k: [{ n, id }] }] }] (course > topic > subtopic). */
-export function toCommandTree(root) {
+/**
+ * buildTree root -> [{ n, id, k: [{ n, id, a, k: [{ n, id, a }] }] }] (course > topic > subtopic).
+ * a lists the node's animations as [{ id, n }]; it stays empty without the animation library.
+ * A topic whose animations all sit in its subtopics gets the first of them, so that every
+ * topic opens with one.
+ */
+export function toCommandTree(root, lib = null) {
+	const named = (ids) => (lib ? (ids || []).map((id) => ({ id, n: lib.info(id).title })) : []);
 	return (root?.children || []).map((c) => ({
 		n: c.title,
 		id: c.node_key,
 		k: c.children.map((tp) => ({
 			n: tp.title,
 			id: tp.node_key,
-			k: tp.children.map((sb) => ({ n: sb.title, id: sb.node_key }))
+			a: named(ANIMATIONS[tp.node_key] || animationsFor(tp).slice(0, 1)),
+			k: tp.children.map((sb) => ({
+				n: sb.title,
+				id: sb.node_key,
+				a: named(ANIMATIONS[sb.node_key])
+			}))
 		}))
 	}));
 }

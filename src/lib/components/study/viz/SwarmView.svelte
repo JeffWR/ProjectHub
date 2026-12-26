@@ -6,6 +6,7 @@
 	import { runCanvas } from '$lib/study/viz/common.js';
 	import { createCommandSwarm, STYLES } from '$lib/study/viz/command.js';
 	import { toCommandTree, toMats, EXAMS } from '$lib/study/viz/commandData.js';
+	import { loadAnimations } from '$lib/study/viz/animations.js';
 	import { LINKS } from '$lib/study/viz/links.js';
 	import { weekNow } from '$lib/study/viz/wartable.js';
 
@@ -19,7 +20,9 @@
 	let canvas;
 	let view = null;
 	let stop = () => {};
-	let ui = { boarded: false, battle: true, fast: false, hours: 4, session: false, panel: false };
+	let lib = null; // the animations, once loaded
+	let ready = false;
+	let ui = { anim: false, boarded: false, battle: true, fast: false, hours: 4, session: false, panel: false };
 	let style =
 		(typeof localStorage !== 'undefined' && localStorage.getItem('study-swarm-style')) || 'ender';
 	// readiness is modelled week by week; before week 4 the battle uses week 4, as the prototype did
@@ -28,6 +31,7 @@
 	const sync = () => {
 		if (!view) return;
 		ui = {
+			anim: !!view.animOpen,
 			boarded: view.focus === view.ship,
 			battle: view.battle,
 			fast: !!view.fast,
@@ -37,15 +41,18 @@
 		};
 	};
 	function build() {
-		if (!canvas || !root) return;
+		if (!canvas || !root || !ready) return;
 		stop();
 		const keep = view && { hours: view.hours, battle: view.battle, spent: view.spentToday };
-		const tree = toCommandTree(root);
+		const tree = toCommandTree(root, lib);
 		view = createCommandSwarm({
 			tree,
 			mats: toMats(tree, notes || {}),
 			related: LINKS,
 			exams: EXAMS,
+			anim: lib?.swarm({
+				reduced: matchMedia('(prefers-reduced-motion: reduce)').matches
+			}),
 			week,
 			onSelect: (key) => dispatch('select', key),
 			onChange: sync
@@ -58,7 +65,18 @@
 		stop = runCanvas(canvas, view);
 		sync();
 	}
-	onMount(build);
+	onMount(async () => {
+		// without the animations the swarm still works, so a failed download is not an error
+		lib = await loadAnimations().catch(() => null);
+		ready = true;
+		build();
+	});
+	// while an animation plays in the swarm: Space pauses, up and down move a step
+	function keydown(e) {
+		if (!view?.animOpen || ![' ', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+		if (e.target.closest?.('input, textarea, button, a, summary')) return;
+		if (view.key(e)) e.preventDefault();
+	}
 	onDestroy(() => stop());
 	const timer = setInterval(sync, 400);
 	onDestroy(() => clearInterval(timer));
@@ -88,9 +106,11 @@
 	};
 </script>
 
+<svelte:window on:keydown={keydown} />
+
 <div class="wrap" data-style={style}>
 	<canvas bind:this={canvas} class="viz" aria-label="Knowledge swarm of your courses"></canvas>
-	{#if !ui.boarded}
+	{#if !ui.boarded && !ui.anim}
 		<div class="bar">
 			<div class="row">
 				<button class="b" on:click={act((v) => v.setFocus(v.ship, true))}>Board your ship</button>
