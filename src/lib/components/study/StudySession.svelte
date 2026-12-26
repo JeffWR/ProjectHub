@@ -2,6 +2,7 @@
 	// One learning block, learned and tested in place. The page doesn't know any study
 	// rules: it renders whatever activity type each item has, asks the Tutor (via its
 	// spec) for feedback, and saves every attempt. Analysis wakes on its own afterwards.
+	import RichText from '$lib/math/RichText.svelte';
 	import { createEventDispatcher, onMount } from 'svelte';
 	import { fly, fade } from 'svelte/transition';
 	import { X, Check, RotateCcw, ArrowRight } from 'lucide-svelte';
@@ -120,7 +121,7 @@
 		<header>
 			<div class="titles">
 				<span class="eyebrow">{block.module_title}</span>
-				<strong>{block.title}</strong>
+				<strong><RichText text={block.title} /></strong>
 			</div>
 			<button class="icon" on:click={close} aria-label="Close"><X size={18} /></button>
 		</header>
@@ -167,21 +168,21 @@
 						class:bad={feedback.correct === false}
 						in:fly={{ y: 6, duration: 120 }}
 					>
-						{#if feedback.message}<strong>{feedback.message}</strong>{/if}
+						{#if feedback.message}<strong><RichText text={feedback.message} /></strong>{/if}
 						{#if feedback.invalid}
 							<!-- nothing else to show -->
 						{:else if feedback.correct === false && feedback.answer != null}
-							<p>Answer: <b>{feedback.answer}</b></p>
+							<p>Answer: <b><RichText text={feedback.answer} /></b></p>
 						{:else if feedback.correct === true && item.activity.type === 'text' && feedback.answer}
-							<p class="muted">Model answer: {feedback.answer}</p>
+							<p class="muted">Model answer: <RichText text={feedback.answer} /></p>
 						{/if}
 						{#if feedback.steps?.length && !feedback.invalid}
 							<ol class="steps">
-								{#each feedback.steps as s}<li>{s}</li>{/each}
+								{#each feedback.steps as s}<li><RichText text={s} /></li>{/each}
 							</ol>
 						{/if}
 						{#if feedback.explanation && !feedback.invalid}<p class="muted">
-								{feedback.explanation}
+								<RichText text={feedback.explanation} />
 							</p>{/if}
 						<div class="actions">
 							{#if feedback.correct === false && feedback.retry}

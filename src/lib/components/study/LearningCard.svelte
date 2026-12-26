@@ -1,6 +1,7 @@
 <script>
 	// Today's learning blocks. It shows whatever the Planner handed over and wakes any
 	// agent that is due (catching up on a missed morning run). A block clears once done.
+	import RichText from '$lib/math/RichText.svelte';
 	import { onMount } from 'svelte';
 	import { GraduationCap, ChevronRight, Settings2, Check } from 'lucide-svelte';
 	import * as study from '$lib/study/core';
@@ -60,7 +61,9 @@
 	{:else if !data}
 		<p class="muted small">{busy ? 'Agents are getting today ready…' : ''}</p>
 	{:else if !blocks.length}
-		<p class="muted small">{data.plan?.notes || 'No plan yet. The Planner runs every morning.'}</p>
+		<p class="muted small">
+			<RichText text={data.plan?.notes || 'No plan yet. The Planner runs every morning.'} />
+		</p>
 	{:else}
 		<p class="muted small sub">
 			{#if left.length}
@@ -74,9 +77,11 @@
 				<button class="block" on:click={() => (open = b)}>
 					<div class="b-main">
 						<span class="b-mod">{b.module_title}</span>
-						<strong>{b.title}</strong>
+						<strong><RichText text={b.title} /></strong>
 						<span class="muted small"
-							>{b.minutes} min · {b.total} items{b.reason ? ` · ${b.reason}` : ''}</span
+							>{b.minutes} min · {b.total} items<RichText
+								text={b.reason ? ` · ${b.reason}` : ''}
+							/></span
 						>
 					</div>
 					<div class="b-side">
@@ -86,7 +91,7 @@
 				</button>
 			{/each}
 			{#each finished as b (b.id)}
-				<div class="block done"><Check size={14} /> <span>{b.title}</span></div>
+				<div class="block done"><Check size={14} /> <span><RichText text={b.title} /></span></div>
 			{/each}
 		</div>
 	{/if}

@@ -1,4 +1,5 @@
 <script>
+	import RichText from '$lib/math/RichText.svelte';
 	import { onMount } from 'svelte';
 	import { user } from '$lib/stores/auth';
 	import { addToast } from '$lib/stores/toast';
@@ -396,7 +397,7 @@
 									</button>
 									<span class="pr-sport" style="color: {SPORT_COLOR[row.sport] ?? 'currentColor'}">{row.sport}</span>
 									<span class="pr-date">{tr.parseDay(row.date).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</span>
-									<span class="pr-title">{row.title}</span>
+									<span class="pr-title"><RichText text={row.title} /></span>
 									<span class="pr-time muted">{row.target_minutes}m</span>
 									<button
 										class="del-btn"

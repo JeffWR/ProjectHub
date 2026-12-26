@@ -1,16 +1,29 @@
 // A small, safe markdown renderer for study notes: headings, bold/italic, inline code,
-// fenced code, lists, tables, block math ($$...$$, shown as a formula block), links
-// (http and https only). Everything is HTML-escaped first, so note text can never inject
+// fenced code, lists, tables, links (http and https only) and equations, which are found by
+// $lib/math and typeset by the function passed in ($typeset; without it, their source shows). Everything is HTML-escaped first, so note text can never inject
 // markup. Enough for the notes; not a general markdown engine.
 
-const esc = (s) =>
-	s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+import { splitMath } from '../../math/split.js';
+import { wholeMath } from '../../math/plain.js';
+import { escapeHtml as esc } from '../../math/render.js';
 
-function inline(s) {
+const source = (tex, display, src) => `<span class="math-src">${esc(src)}</span>`;
+
+function inline(s, typeset) {
 	const codes = [];
-	let t = esc(s).replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`);
-	t = t
-		.replace(/\$([^$\n]{1,200})\$/g, '<span class="math">$1</span>')
+	const math = [];
+	// code and equations step aside first, so their * _ | and < are left alone
+	let t = s
+		.replace(/[\u0000\u0001]/g, '')
+		.replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`);
+	t = splitMath(t.replace(/\\\*/g, '∗')) // \* is a star, not the start of *emphasis*
+		.map(
+			(p) =>
+				p.text ??
+				`\u0001${math.push(typeset(p.tex, p.display, p.src.replace(/∗/g, '\\*'))) - 1}\u0001`
+		)
+		.join('');
+	t = esc(t)
 		.replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>')
 		.replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\w)/g, '$1<em>$2</em>')
 		.replace(
@@ -26,23 +39,43 @@ function inline(s) {
 			(_, pre, url) =>
 				`${pre}<a href="${url}" target="_blank" rel="noopener noreferrer">${url.replace(/^https?:\/\//, '')}</a>`
 		);
-	return t.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[+i])}</code>`);
+	return t
+		.replace(/∗/g, '*')
+		.replace(/\u0001(\d+)\u0001/g, (_, i) => math[+i])
+		.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[+i])}</code>`);
 }
+
+// equations on their own lines: [opens with, closes with, keep both in the LaTeX]
+const BLOCKS = [
+	['$$', '$$'],
+	['\\[', '\\]'],
+	...['align', 'align*', 'aligned', 'equation', 'equation*', 'gather', 'gather*', 'cases'].map(
+		(e) => [`\\begin{${e}}`, `\\end{${e}}`, true]
+	)
+];
 
 const cells = (row) =>
 	row
 		.trim()
 		.replace(/^\||\|$/g, '')
-		.split('|')
-		.map((c) => c.trim());
+		.replace(/\$[^$]+\$/g, (m) => m.replace(/\|/g, '\\|')) // |x| inside an equation isn't a new cell
+		.split(/(?<!\\)\|/)
+		.map((c) => c.replace(/\\\|/g, '|').trim());
 
-export function renderMarkdown(md = '') {
+/** @param {string} md @param {((tex: string, display?: boolean, src?: string) => string) | null} [typeset] */
+export function renderMarkdown(md = '', typeset = null) {
+	const tex = typeset ?? source;
+	const text = (s) => inline(s, tex);
+	const cell = (s) => {
+		const eq = wholeMath(s);
+		return eq ? tex(eq, false, s) : text(s);
+	};
 	const lines = String(md).replace(/\r\n/g, '\n').split('\n');
 	const out = [];
 	let list = null; // 'ul' | 'ol'
 	let para = [];
 	const flushPara = () => {
-		if (para.length) out.push(`<p>${para.map(inline).join('<br>')}</p>`);
+		if (para.length) out.push(`<p>${para.map(text).join('<br>')}</p>`);
 		para = [];
 	};
 	const closeList = () => {
@@ -60,18 +93,34 @@ export function renderMarkdown(md = '') {
 			flush();
 			const body = [];
 			while (++i < lines.length && !/^```/.test(lines[i].trim())) body.push(lines[i]);
+			if (/^```(math|latex|tex)$/i.test(t)) {
+				const src = body.join('\n');
+				out.push(
+					`<div class="math-block">${tex(src.replace(/^\s*\$\$|\$\$\s*$/g, ''), true, src)}</div>`
+				);
+				continue;
+			}
 			out.push(`<pre><code>${esc(body.join('\n'))}</code></pre>`);
 			continue;
 		}
-		if (/^\$\$/.test(t)) {
-			flush();
-			const body = [t.replace(/^\$\$/, '')];
-			if (!/\$\$$/.test(t.slice(2)) || t === '$$') {
-				while (++i < lines.length && !/\$\$\s*$/.test(lines[i])) body.push(lines[i]);
-				if (i < lines.length) body.push(lines[i].replace(/\$\$\s*$/, ''));
-			} else body[0] = body[0].replace(/\$\$$/, '');
-			out.push(`<div class="math-block">${esc(body.join('\n').trim())}</div>`);
-			continue;
+		const block = BLOCKS.find(([open]) => t.startsWith(open));
+		if (block) {
+			const [open, close, keep] = block;
+			let j = i;
+			let src = t;
+			while (!src.includes(close, open.length) && j + 1 < lines.length) src += '\n' + lines[++j];
+			src = src.trim();
+			// anything after the equation means it sits in a sentence, which inline handles
+			if (
+				src.indexOf(close, open.length) === src.length - close.length &&
+				src.length > open.length
+			) {
+				flush();
+				i = j;
+				const body = keep ? src : src.slice(open.length, -close.length).trim();
+				out.push(`<div class="math-block">${tex(body, true, src)}</div>`);
+				continue;
+			}
 		}
 		if (!t) {
 			flush();
@@ -86,7 +135,7 @@ export function renderMarkdown(md = '') {
 		if (h) {
 			flush();
 			const lvl = Math.min(6, h[1].length + 2); // notes' ## and ### sit under the panel's own headings
-			out.push(`<h${lvl}>${inline(h[2])}</h${lvl}>`);
+			out.push(`<h${lvl}>${text(h[2])}</h${lvl}>`);
 			continue;
 		}
 		if (/^\|.*\|$/.test(t) && /^\|?\s*:?-{2,}/.test((lines[i + 1] ?? '').trim())) {
@@ -97,8 +146,8 @@ export function renderMarkdown(md = '') {
 			while (i + 1 < lines.length && /^\|.*\|$/.test(lines[i + 1].trim()))
 				rows.push(cells(lines[++i]));
 			out.push(
-				`<div class="table"><table><thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rows
-					.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`)
+				`<div class="table"><table><thead><tr>${head.map((c) => `<th>${text(c)}</th>`).join('')}</tr></thead><tbody>${rows
+					.map((r) => `<tr>${r.map((c) => `<td>${cell(c)}</td>`).join('')}</tr>`)
 					.join('')}</tbody></table></div>`
 			);
 			continue;
@@ -113,13 +162,13 @@ export function renderMarkdown(md = '') {
 				list = kind;
 			}
 			out.push(
-				`<li>${inline(li[2].replace(/^\[([ x])\]\s*/i, (_, x) => (x.trim() ? '✓ ' : '')))}</li>`
+				`<li>${text(li[2].replace(/^\[([ x])\]\s*/i, (_, x) => (x.trim() ? '✓ ' : '')))}</li>`
 			);
 			continue;
 		}
 		if (list && /^\s{2,}\S/.test(line)) {
 			// continuation of a list item
-			out[out.length - 1] = out[out.length - 1].replace(/<\/li>$/, ` ${inline(t)}</li>`);
+			out[out.length - 1] = out[out.length - 1].replace(/<\/li>$/, () => ` ${text(t)}</li>`);
 			continue;
 		}
 		closeList();
