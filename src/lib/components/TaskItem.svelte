@@ -1,4 +1,5 @@
 <script>
+	import RichText from '$lib/math/RichText.svelte';
 	import { Trash2, Clock, PlayCircle, Archive, ChevronLeft } from 'lucide-svelte';
 	import { deleteTask, moveTask } from '$lib/stores/tasks';
 
@@ -51,9 +52,9 @@
 	</div>
 
 	<div class="card-body">
-		<h4>{task.title}</h4>
+		<h4><RichText text={task.title} /></h4>
 		{#if task.description}
-			<p class="desc">{task.description}</p>
+			<p class="desc"><RichText text={task.description} /></p>
 		{/if}
 
 		<div class="meta-row">

@@ -1,5 +1,6 @@
 <script>
 	// Today: Jeff's daily command center — brief, learning, schedule, training, focus, agents, capture.
+	import RichText from '$lib/math/RichText.svelte';
 	import { onMount } from 'svelte';
 	import { user } from '$lib/stores/auth';
 	import { tasks, addTask } from '$lib/stores/tasks';
@@ -199,10 +200,10 @@
 				<div class="tile">
 					<span class="t-label"><Clock size={13} /> {current ? 'Now' : 'Next up'}</span>
 					{#if current}
-						<strong>{current.title}</strong>
+						<strong><RichText text={current.title} /></strong>
 						<span class="muted small">until {fmtTime(current.end)}</span>
 					{:else if nextEv}
-						<strong>{nextEv.title}</strong>
+						<strong><RichText text={nextEv.title} /></strong>
 						<span class="muted small">{until(nextEv.start)} · {fmtTime(nextEv.start)}</span>
 					{:else}
 						<strong>Nothing else today</strong>
@@ -235,7 +236,7 @@
 					<h3><Sun size={16} /> Morning Brief</h3>
 					{#if data.brief}
 						<p class="brief-time muted small">{fmtTime(data.brief.created_at)}</p>
-						<pre class="brief-body">{data.brief.body}</pre>
+						<pre class="brief-body"><RichText text={data.brief.body} /></pre>
 					{:else}
 						<p class="muted small">No daily brief yet — agents post one after overnight runs.</p>
 					{/if}
@@ -263,7 +264,7 @@
 								}}>{p.done ? '✓' : ''}</button
 							>
 							<div class="plan-body">
-								<strong>{p.title || p.sport}</strong>
+								<strong><RichText text={p.title || p.sport} /></strong>
 								<span class="muted small">{p.sport} · {p.target_minutes} min · from your plan</span>
 							</div>
 						</div>
@@ -271,7 +272,7 @@
 					{#if trainingEvents.length}
 						{#each trainingEvents as ev}
 							<div class="training-ev" style="border-left-color: {KIND_BORDER.training}">
-								<strong>{ev.title}</strong>
+								<strong><RichText text={ev.title} /></strong>
 								<span class="muted small">{fmtTime(ev.start)} – {fmtTime(ev.end)}</span>
 								{#if ev.source}<span class="muted small">{ev.source}</span>{/if}
 							</div>
@@ -291,7 +292,7 @@
 					{#if data.focusRules.length}
 						<div class="rules-list">
 							{#each data.focusRules as r}
-								<span class="rule-chip">{r.text}</span>
+								<span class="rule-chip"><RichText text={r.text} /></span>
 							{/each}
 						</div>
 					{/if}
@@ -300,7 +301,7 @@
 							<div class="task-row">
 								<div class="task-dot"></div>
 								<div class="task-body">
-									<span class="task-title">{t.title}</span>
+									<span class="task-title"><RichText text={t.title} /></span>
 									{#if t.estTime}
 										<span class="muted small">{t.estTime} min</span>
 									{/if}
@@ -349,7 +350,7 @@
                        background: {KIND_COLOR[ev.kind]};
                        border-left-color: {KIND_BORDER[ev.kind]}"
 								>
-									<span class="ev-title">{ev.title}</span>
+									<span class="ev-title"><RichText text={ev.title} /></span>
 									<span class="ev-time muted">{fmtTime(ev.start)} – {fmtTime(ev.end)}</span>
 
 								</div>
@@ -404,7 +405,7 @@
 							<div class="item">
 								<div class="item-main">
 									<span class="badge running">{o.status}</span>
-									<strong>{o.title}</strong>
+									<strong><RichText text={o.title} /></strong>
 									<span class="muted small"
 										>{agentsById[o.agent_id]?.name ?? o.skill}
 										· {hq.ago(o.claimed_at)}</span
@@ -421,7 +422,7 @@
 						{#each tonightOrders as o}
 							<div class="item">
 								<div class="item-main">
-									<strong>{o.title}</strong>
+									<strong><RichText text={o.title} /></strong>
 									<span class="muted small"
 										>{agentsById[o.agent_id]?.name ?? o.skill}
 										· starts {hq.ago(o.run_after)}</span
@@ -438,7 +439,7 @@
 					{#each recentReports as r (r.id)}
 						<div class="item report">
 							<div class="item-main">
-								<strong>{#if !r.read}<span class="unread"></span>{/if}{r.title}</strong>
+								<strong>{#if !r.read}<span class="unread"></span>{/if}<RichText text={r.title} /></strong>
 								<span class="muted small">{hq.ago(r.created_at)}{r.spent != null ? ` · used ${r.spent}%` : ''}</span>
 							</div>
 						</div>

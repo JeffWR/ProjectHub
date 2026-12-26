@@ -1,4 +1,5 @@
 <script>
+    import RichText from '$lib/math/RichText.svelte';
     import { toasts, dismissToast } from '$lib/stores/toast';
     import { fly } from 'svelte/transition';
     import { CheckCircle, AlertCircle, Info } from 'lucide-svelte';
@@ -18,7 +19,7 @@
             {:else}
                 <Info size={18} />
             {/if}
-            <span>{toast.message}</span>
+            <span><RichText text={toast.message} /></span>
         </div>
     {/each}
 </div>

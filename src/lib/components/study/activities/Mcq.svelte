@@ -1,5 +1,6 @@
 <script>
 	// mcq: pick one choice. Choices are in-page buttons, not a native radio list.
+	import RichText from '$lib/math/RichText.svelte';
 	import { createEventDispatcher } from 'svelte';
 	export let activity;
 	export let locked = false;
@@ -19,7 +20,7 @@
 
 <svelte:window on:keydown={key} />
 
-<p class="prompt">{activity.prompt}</p>
+<p class="prompt"><RichText text={activity.prompt} /></p>
 <div class="choices" role="radiogroup">
 	{#each activity.choices as c, i}
 		<button
@@ -33,7 +34,7 @@
 			on:click={() => choose(i)}
 		>
 			<span class="n">{i + 1}</span>
-			<span>{c}</span>
+			<span><RichText text={c} /></span>
 		</button>
 	{/each}
 </div>

@@ -1,4 +1,5 @@
 // Study tree and notes -> the shapes the command swarm draws from.
+import { mathToText } from '../../math/text.js';
 import { ANIMATIONS, animationsFor } from './animations.js';
 
 /**
@@ -30,7 +31,7 @@ const plain = (v, max = 140) => {
 	if (!v) return '';
 	if (typeof v === 'object' && !Array.isArray(v)) v = v.name || v.title || v.md || '';
 	if (Array.isArray(v)) v = v[0];
-	const s = String(v)
+	const s = mathToText(v)
 		.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
 		.replace(/https?:\/\/\S+/g, '')
 		.replace(/[#*_`>]/g, '')

@@ -162,4 +162,36 @@ export const checks = {
 		await page.keyboard.press('Escape'); await settle();
 		ok(await page.locator('.anim').count() === 0 && await page.locator('aside.panel').count() === 1, 'Esc closes the animation and keeps the notes');
 	},
+	'study-math': async ({ page, go, ok, settle, tables }) => {
+		tables.study_tree_nodes = [
+			{ node_key: 'c', parent_key: null, course: 'Demo', kind: 'course', title: 'Demo', position: 0, content: {} },
+			{ node_key: 'c/t', parent_key: 'c', course: 'Demo', kind: 'topic', title: 'Intervals', position: 0, content: {} },
+			{ node_key: 'c/t/s', parent_key: 'c/t', course: 'Demo', kind: 'subtopic', title: 'Means', position: 0, content: {
+				solves: 'An interval for $\\mu$.',
+				sections: [{ heading: 'Formulas', md: '$$\\bar{X} \\pm z_{\\alpha/2}\\frac{\\sigma}{\\sqrt{n}}$$\n\nUse **SE = σ/√n**, not `σ`. Books cost $5 and $10.' }],
+				traps: '| θ | $|x|$ |\n|---|---|\n| 1/λ | λe^{-λx} |' } }
+		];
+		await go('/study');
+		await page.locator('g.node[aria-label="Means"] .hit').click(); await settle();
+		await page.getByText('Formulas', { exact: true }).click(); await settle();
+		const panel = page.locator('aside.panel');
+		ok(await panel.locator('.katex').count() === 7, 'LaTeX and plain-symbol equations in notes are typeset');
+		ok(await panel.locator('.katex-display .mfrac').count() === 1, 'the block formula has a real fraction');
+		const seen = await panel.evaluate((el) => { const c = el.cloneNode(true); c.querySelectorAll('.katex').forEach((k) => k.remove()); return c.textContent; });
+		ok(!/\\|\$\$|\^\{/.test(seen) && /\$5 and \$10/.test(seen), 'no LaTeX source is left, and money stays money');
+	},
+	'today-math': async ({ page, go, ok, settle, tables }) => {
+		const day = new Date().toLocaleDateString('en-CA');
+		const item = (id, activity) => ({ id, module_id: 'm1', key: id, unit: 'ch1', kind: 'question', position: 1, est_seconds: 60, tags: [], activity, retired: false });
+		tables.study_agents = ['analysis', 'content', 'planner', 'tutor'].map((slug) => ({ slug, name: slug, impl: 'dummy-v1', spec_md: '', version: 1 }));
+		for (const t of ['study_schedule', 'study_runs', 'study_mastery', 'study_directives', 'study_attempts', 'study_modules']) tables[t] = [];
+		tables.study_items = [item('i1', { type: 'mcq', prompt: 'The MLE $\\hat{\\lambda}$ for Exponential(λ) is…', choices: ['1/x̄', '$\\bar{x}$'], answer: 0, explanation: 'ℓ = n log λ − λΣxᵢ' })];
+		tables.study_plans = [{ id: 'p1', date: day, notes: '', created_at: new Date().toISOString(), blocks: [{ id: 'b1', title: 'Estimate θ̂', module_title: 'Stats', minutes: 5, reason: '', steps: ['i1'] }] }];
+		await go('/today');
+		await page.locator('.learn .block').click(); await settle();
+		const dialog = page.getByRole('dialog');
+		ok(await dialog.locator('.prompt .katex').count() === 2 && await dialog.locator('.choice .katex').count() === 2, 'question and choices are typeset');
+		await dialog.locator('.choice').first().click(); await settle();
+		ok(await dialog.locator('.feedback .katex').count() >= 1, 'the explanation is typeset');
+	},
 };

@@ -1,6 +1,7 @@
 <script>
 	// Plays one course animation over whichever Study view is open. Drag turns it, click or
 	// Space pauses, arrows move a step. With reduced motion it shows the finished picture.
+	import RichText from '$lib/math/RichText.svelte';
 	import { onDestroy, createEventDispatcher } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { runCanvas, clamp } from '$lib/study/viz/common.js';
@@ -86,9 +87,14 @@
 
 <svelte:window on:keydown={key} />
 
-<div class="anim" transition:fade={{ duration: reduced ? 0 : 180 }} role="group" aria-label={player.title}>
+<div
+	class="anim"
+	transition:fade={{ duration: reduced ? 0 : 180 }}
+	role="group"
+	aria-label={player.title}
+>
 	<header>
-		<strong>{player.title}</strong>
+		<strong><RichText text={player.title} /></strong>
 		{#if list.length > 1}
 			<span class="which">
 				<button
@@ -118,7 +124,7 @@
 	</header>
 	<div class="screen"><canvas bind:this={canvas}></canvas></div>
 	<footer>
-		<p aria-live="polite">{player.steps[step].text}</p>
+		<p aria-live="polite"><RichText text={player.steps[step].text} /></p>
 		<div class="controls">
 			<button
 				type="button"
