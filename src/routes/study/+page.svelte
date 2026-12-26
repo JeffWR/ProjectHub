@@ -13,7 +13,7 @@
 	import TopicPanel from '$lib/components/study/TopicPanel.svelte';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import '$lib/components/study/study.css';
-	import { Network, Shield, Settings2 } from 'lucide-svelte';
+	import { Network, Shield, Settings2, Maximize2, Minimize2 } from 'lucide-svelte';
 
 	let data = null;
 	let error = '';
@@ -80,6 +80,16 @@
 		}
 		loading = false;
 	}
+	// full screen: the whole stage (view and notes panel) fills the display
+	let stageEl;
+	let full = false;
+	function toggleFull() {
+		if (document.fullscreenElement) document.exitFullscreen?.();
+		else stageEl?.requestFullscreen?.().catch(() => {});
+	}
+	function onFullChange() {
+		full = !!document.fullscreenElement && document.fullscreenElement === stageEl;
+	}
 	function keydown(e) {
 		if (e.key === 'Escape' && selected) selected = null;
 	}
@@ -87,6 +97,7 @@
 
 <svelte:head><title>Study · ProjectHub</title></svelte:head>
 <svelte:window on:keydown={keydown} />
+<svelte:document on:fullscreenchange={onFullChange} />
 
 {#if !$user}
 	<div class="center-msg">
@@ -98,7 +109,7 @@
 {:else if !tree}
 	<div class="center-msg"><p>Loading…</p></div>
 {:else}
-	<div class="page">
+	<div class="page" class:wide={view !== 'map'}>
 		<header class="top">
 			<div>
 				<h1><Network size={22} /> Study map</h1>
@@ -110,6 +121,16 @@
 				<Segmented bind:value={view} options={VIEWS} size="sm" label="View" />
 				{#if courses.length > 1}
 					<Segmented bind:value={focus} {options} size="sm" label="Course" />
+				{/if}
+				{#if view !== 'map'}
+					<button
+						class="sbtn"
+						type="button"
+						on:click={toggleFull}
+						title={full ? 'Leave full screen (Esc)' : 'Fill the whole screen with this view'}
+					>
+						{#if full}<Minimize2 size={14} /> Exit full screen{:else}<Maximize2 size={14} /> Full screen{/if}
+					</button>
 				{/if}
 				<a class="sbtn" href="/study/system" title="Study agents, specs and schedule"
 					><Settings2 size={14} /> Agents</a
@@ -123,7 +144,7 @@
 			</p>
 		{/if}
 
-		<div class="stage" class:open={node}>
+		<div class="stage" class:open={node} class:fill={view !== 'map'} class:full bind:this={stageEl}>
 			<section class="map-card" class:dark={view !== 'map'}>
 				{#if view === 'swarm'}
 					<SwarmView
@@ -246,6 +267,31 @@
 	}
 	.map-card.dark {
 		background: #05080b;
+	}
+	/* the 3D views use the whole window: full width, and tall enough to fill the screen */
+	.page.wide {
+		max-width: none;
+	}
+	.stage.fill {
+		min-height: max(560px, calc(100dvh - 190px));
+	}
+	.stage.fill .map-card {
+		display: flex;
+	}
+	.stage.fill .map-card > :global(*) {
+		flex: 1;
+		min-height: 0;
+	}
+	.stage.full {
+		min-height: 0;
+		height: 100dvh;
+		padding: 10px;
+		box-sizing: border-box;
+		background: #05080b;
+	}
+	.stage.full .map-card {
+		border-radius: 12px;
+		border-color: #12202b;
 	}
 	.center-msg {
 		display: flex;
