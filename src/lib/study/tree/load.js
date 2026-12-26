@@ -28,3 +28,15 @@ export async function loadContent(key) {
 	cache.set(key, c);
 	return c;
 }
+
+/** Every subtopic's notes at once, for the swarm's study-material dots: { [node_key]: content }. */
+export async function loadAllNotes() {
+	const { data, error } = await supabase
+		.from('study_tree_nodes')
+		.select('node_key,content')
+		.eq('kind', 'subtopic');
+	if (error) throw new Error(error.message);
+	const out = {};
+	for (const r of data || []) if (r.content) out[r.node_key] = r.content;
+	return out;
+}

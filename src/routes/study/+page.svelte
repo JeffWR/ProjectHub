@@ -5,7 +5,7 @@
 	// control room is at /study/system.
 	import { user } from '$lib/stores/auth';
 	import { buildTree, pathTo, ROOT } from '$lib/study/tree/layout.js';
-	import { loadTree, loadContent } from '$lib/study/tree/load.js';
+	import { loadTree, loadContent, loadAllNotes } from '$lib/study/tree/load.js';
 	import StudyMap from '$lib/components/study/StudyMap.svelte';
 	import SwarmView from '$lib/components/study/viz/SwarmView.svelte';
 	import GraphView from '$lib/components/study/viz/GraphView.svelte';
@@ -37,6 +37,13 @@
 	let view = (typeof localStorage !== 'undefined' && localStorage.getItem('study-view')) || 'map';
 	if (!VIEWS.some((v) => v.value === view)) view = 'map';
 	$: if (typeof localStorage !== 'undefined') localStorage.setItem('study-view', view);
+
+	// the swarm shows every subtopic's notes as small dots, so it loads them all once
+	let allNotes = null;
+	$: if (view === 'swarm' && data?.source === 'notes' && !allNotes)
+		loadAllNotes()
+			.then((n) => (allNotes = n))
+			.catch(() => (allNotes = {}));
 
 	let focus = 'all';
 	$: options = [{ value: 'all', label: 'All' }, ...courses.map((c) => ({ value: c, label: c }))];
@@ -150,8 +157,8 @@
 					<SwarmView
 						root={tree.root}
 						{selected}
+						notes={allNotes}
 						focusKey={focus === 'all' ? null : center?.node_key}
-						{colorOf}
 						on:select={(e) => select(e.detail)}
 					/>
 				{:else if view === 'graph'}
