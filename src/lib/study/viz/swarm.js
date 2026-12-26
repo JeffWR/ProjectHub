@@ -3,8 +3,9 @@
 // anything to fly in; scroll to zoom; drag to turn. The layout half is pure (buildSwarm).
 import { TAU, clamp, lerp, ease, rnd, hashSeed, hexA, mix, txt } from './common.js';
 import { linkMap } from './links.js';
+import { createFleet } from './fleet.js';
 
-const DIST = { '-1': 5.2, 0: 2, 1: 0.15, 2: 0.04 };
+const DIST = { '-2': 0.2, '-1': 5.2, 0: 2, 1: 0.15, 2: 0.04 };
 
 /** Tree root from buildTree -> swarm nodes with their resting offsets from their parent. */
 export function buildSwarm(treeRoot) {
@@ -125,11 +126,13 @@ export function createSwarm({ colorOf, onSelect }) {
 		v.nodes = b.nodes;
 		v.byKey = new Map(b.nodes.map((n) => [n.key, n]));
 		v.links = linkMap(b.nodes.filter((n) => n.depth === 1));
-		v.focus = (keep && v.byKey.get(keep)) || v.root;
+		v.focus = v.focus?.ship ? v.focus : (keep && v.byKey.get(keep)) || v.root;
+		if (v.lastTopic) v.lastTopic = v.byKey.get(v.lastTopic.key) || null;
 		v.tD = DIST[v.focus.depth] ?? 0.04;
 	};
 	const setFocus = (n) => {
 		v.focus = n;
+		if (n.depth >= 1) v.lastTopic = n;
 		v.tD = DIST[n.depth] ?? 0.04;
 	};
 	/** Fly to a node (the page's selection, or null for the overview). */
@@ -139,6 +142,9 @@ export function createSwarm({ colorOf, onSelect }) {
 		if (!key && v.focus !== v.root && v.focus?.depth > 0) setFocus(v.root);
 	};
 	v.showCourse = (key) => setFocus((key && v.byKey.get(key)) || v.root);
+	v.flyTo = setFocus;
+	const fleet = createFleet(v);
+	v.fleet = fleet;
 	const camPos = () => {
 		const c = v.cam,
 			d = Math.exp(c.ld),
@@ -214,7 +220,7 @@ export function createSwarm({ colorOf, onSelect }) {
 		const ft = v.focus.w || [0, 0, 0];
 		for (let i = 0; i < 3; i++) cam.t[i] = lerp(cam.t[i], ft[i], k);
 		cam.ld = lerp(cam.ld, Math.log(v.tD), k * 0.9);
-		if (!v.dragging && !reduce) cam.yaw += dt * 0.04;
+		if (!v.dragging && !reduce && !fleet.boarded()) cam.yaw += dt * 0.04;
 		layout();
 		const d = Math.exp(cam.ld);
 		const mv = Math.hypot(...cam.t.map((x, i) => x - v.prevT[i])) / d + Math.abs(cam.ld - v.prevLd);
@@ -445,6 +451,8 @@ export function createSwarm({ colorOf, onSelect }) {
 			}
 			if (vis > 0.3) v.hits.push({ x: p[0], y: p[1], n, r: Math.max(rad + 8, 16) });
 		});
+		fleet.draw(g, w, h, t, P, reduce);
+		if (fleet.boarded()) return;
 		// where you are, bottom left
 		const crumb = [];
 		for (let f = v.focus; f; f = f.parent) crumb.unshift(f.n);
@@ -456,7 +464,7 @@ export function createSwarm({ colorOf, onSelect }) {
 		if (hA > 0)
 			txt(
 				g,
-				'Click to fly in and open its notes · scroll to zoom · drag to turn',
+				'Click to fly in and open its notes · scroll to zoom · drag to turn · click your ship to board',
 				14,
 				22,
 				hexA(star, hA),
@@ -475,8 +483,9 @@ export function createSwarm({ colorOf, onSelect }) {
 		}
 		return best;
 	};
-	v.move = (x, y) => (v.hover = pick(x, y));
+	v.move = (x, y) => (v.hover = fleet.move(x, y) ? null : pick(x, y));
 	v.click = (x, y) => {
+		if (fleet.click(x, y)) return;
 		const n = pick(x, y);
 		if (!n) return;
 		setFocus(n);
@@ -485,6 +494,7 @@ export function createSwarm({ colorOf, onSelect }) {
 	v.drag = (dx) => (v.cam.yaw -= dx * 0.006);
 	v.wheel = (dy) => (v.tD = clamp(v.tD * Math.exp(dy * 0.0015), 0.03, 14));
 	v.back = () => {
+		if (fleet.boarded()) return setFocus(v.lastTopic || v.root);
 		if (v.focus.parent) setFocus(v.focus.parent);
 		onSelect?.(v.focus.depth >= 0 ? v.focus.key : null);
 	};
