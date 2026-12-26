@@ -458,7 +458,13 @@ export function createCommandSwarm({
 			const P = this.proj(w, h, cx),
 				zoomDir = Math.sign(this.prevLd - Math.log(this.tD)) || 1;
 			this.hits = [];
-			this._placed = [[8, 40, 330, this.battle ? (this.sugg && this.sugg.length ? 168 : 30) : 0]];
+			// keep node labels out of the bridge's corners
+			this._placed = [
+				[8, 24, 350, 310],
+				[w - pw - 240, 24, 240, 340],
+				[8, h - 120, 320, 120],
+				[w - pw - 360, h - 130, 360, 130]
+			];
 			const streak = clamp(this.speed * 0.06, 0, 0.25);
 			const fade = (p) => clamp(1.5 - p[3] / (d * 3), 0.12, 1);
 			const sr = rnd(5);
@@ -755,13 +761,14 @@ export function createCommandSwarm({
 			if (showing) this.hud = [];
 			else if (this.battle) this.drawBattle(g, P, w, h, t, c1, c2, d, pw);
 			if (panel) this.panel(g, w, h, pw, c1, c2, t);
+			if (!showing) this.commandPanel(g, w, h, t, c1, c2, pw);
 			const crumb = [];
 			let f = this.focus;
 			while (f) {
 				crumb.unshift(f.n);
 				f = f.parent;
 			}
-			if (this.focus === this.ship) crumb.length = 0;
+			crumb.length = 0; // where you are is part of the bridge view now
 			g.font = "600 13px 'Chakra Petch',sans-serif";
 			g.fillStyle = '#eef4f8';
 			let cs = crumb.join('  ›  ').toUpperCase();
@@ -771,11 +778,13 @@ export function createCommandSwarm({
 			if (hA > 0) {
 				txt(
 					g,
-					'Hover to read · click to fly in · click your ship (YOU) to board it · scroll to zoom',
-					14,
-					22,
-					hexA(c2, hA),
-					12
+					'Click a world to fly in · drag to turn · scroll to zoom · click your carrier to board',
+					(w - pw) / 2,
+					h - 34,
+					hexA(c2, hA * 0.8),
+					11,
+					false,
+					'center'
 				);
 			}
 			if (this.hover && this.hover !== this.focus) this.tip(g, P, w, h, c1, c2);
@@ -1212,13 +1221,12 @@ export function createCommandSwarm({
 			}
 			// suggestion list (click a row to fly there)
 			this.hud = [];
-			if (this.focus === this.ship) this.sugg = [];
-			g.fillStyle = this.focus === this.ship ? 'rgba(0,0,0,0)' : 'rgba(5,8,11,.72)';
+			g.fillStyle = 'rgba(0,0,0,0)';
 			g.fillRect(6, 42, 330, this.sugg.length ? 92 + this.sugg.length * 30 : 24);
 			if (this.sugg.length) {
-				txt(g, 'SUGGESTED ATTACKS', 14, 80, hexA('#ffffff', 0.6), 10, true);
+				txt(g, 'SUGGESTED ATTACKS', 32, 186, hexA('#ffffff', 0.6), 10, true);
 				this.sugg.forEach((sg, i) => {
-					const y = 97 + i * 30,
+					const y = 204 + i * 30,
 						lab = i + 1 + '  ' + sg.u.tp.n + '  ' + Math.round(sg.u.ready * 100) + '%',
 						bo = table.boost[sg.u.key],
 						why =
@@ -1227,11 +1235,11 @@ export function createCommandSwarm({
 								: 'taught W' + sg.u.taught + ', never reviewed') +
 							(sg.u.ready < 0.4 ? ' · weak' : '') +
 							(sg.u.wt >= 3 ? ' · big on exams' : '');
-					txt(g, lab, 14, y, sg.u.ready < 0.4 ? red : '#e6eef3', 11, false);
-					txt(g, '   ' + why, 14, y + 13, hexA('#ffffff', 0.45), 10, false);
+					txt(g, lab, 32, y, sg.u.ready < 0.4 ? red : '#e6eef3', 11, false);
+					txt(g, '   ' + why, 32, y + 13, hexA('#ffffff', 0.45), 10, false);
 					g.font = "11px 'IBM Plex Sans',sans-serif";
 					this.hud.push({
-						x: 10,
+						x: 28,
 						y: y - 12,
 						w: Math.max(g.measureText(lab).width, g.measureText(why).width + 18) + 10,
 						h: 28,
@@ -1264,22 +1272,21 @@ export function createCommandSwarm({
 			const all = U.flat(),
 				avg = all.reduce((a, u) => a + u.ready, 0) / all.length,
 				weakN = all.filter((u) => u.ready > 0 && u.ready < 0.4).length;
-			if (this.focus !== this.ship)
-				txt(
-					g,
-					'BATTLE · WEEK ' +
-						table.week +
-						' · ' +
-						Math.round(avg * 100) +
-						'% READY · ' +
-						weakN +
-						' UNDER ATTACK',
-					14,
-					58,
-					red,
-					11,
-					true
-				);
+			txt(
+				g,
+				'BATTLE · WEEK ' +
+					table.week +
+					' · ' +
+					Math.round(avg * 100) +
+					'% READY · ' +
+					weakN +
+					' UNDER ATTACK',
+				32,
+				166,
+				red,
+				10,
+				true
+			);
 		},
 		budget() {
 			const tot = Math.round((this.hours ?? 4) * 60),
@@ -2111,7 +2118,6 @@ export function createCommandSwarm({
 				txt(g, (b.left / 60).toFixed(1) + ' h', sp[0] + 10, sp[1] + 7, hexA('#ffffff', 0.6), 10);
 			}
 			this.cmdBtns = null;
-			if (this.focus === sh) this.commandPanel(g, w, h, t, c1, c2, pw);
 			this.hits.push({ x: sp[0], y: sp[1], n: sh, r: Math.max(16, px * 0.5) });
 			if (this.flash2 && now() - this.flash2T < 2) txt(g, this.flash2, 14, 76, '#ff4a3a', 12, true);
 		},
@@ -2599,6 +2605,352 @@ export function createCommandSwarm({
 		swarm.cam.yaw += dx * 0.008;
 		swarm.cam.pitch = clamp(swarm.cam.pitch + dy * 0.006, -0.2, 1.2);
 		swarm.lastAct = now();
+	};
+
+	// ---- the bridge: one command view for the whole swarm, information in its corners ----
+	swarm.commandPanel = function (g, w, h, t, c1, c2, pw) {
+		const S = this.session,
+			b = this.budget(),
+			FS = this.fleetSize(),
+			tg = S ? S.tg : this.lockT,
+			red = '#ff4a3a',
+			W = w - pw,
+			M = 22,
+			dim = hexA('#ffffff', 0.45),
+			hud = hexA(c2, 0.75),
+			aboard = this.focus === this.ship;
+		const u = tg ? table.unitsFor(tg.parent.idx)[tg.idx] : null,
+			el = S ? this.focusClock() : 0,
+			tr = S ? clamp(S.dur * 0.12, 60, 240) : 0,
+			R = this.returning,
+			rest = R ? Math.max(0, 300 - (now() - R.s) * (this.fast ? 60 : 1)) : 0,
+			state = S ? (el < tr * 0.6 ? 'EN ROUTE' : 'ENGAGED') : R ? 'RESTING' : 'STANDING BY',
+			sc = S ? (el < tr * 0.6 ? c1 : red) : R ? c2 : hexA('#ffffff', 0.6),
+			mmss = (v) => Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0');
+		// visor frame: corner brackets, a faint reticle, a thin rule along each edge
+		g.lineWidth = 1;
+		[
+			[M, M, 1, 1],
+			[W - M, M, -1, 1],
+			[M, h - M, 1, -1],
+			[W - M, h - M, -1, -1]
+		].forEach(([x, y, sx, sy]) => {
+			g.strokeStyle = hexA(c2, 0.4);
+			g.beginPath();
+			g.moveTo(x, y + sy * 46);
+			g.lineTo(x, y);
+			g.lineTo(x + sx * 46, y);
+			g.stroke();
+			g.fillStyle = hexA(c2, 0.5);
+			g.fillRect(x + sx * 50 - 1, y - 1, 2, 2);
+		});
+		g.strokeStyle = hexA(c2, 0.07);
+		g.beginPath();
+		g.moveTo(M + 70, M);
+		g.lineTo(W - M - 70, M);
+		g.moveTo(M + 70, h - M);
+		g.lineTo(W - M - 70, h - M);
+		g.stroke();
+		const cx = W / 2,
+			cy = h / 2;
+		g.strokeStyle = hexA(c2, aboard ? 0.18 : 0.1);
+		[
+			[-1, 0],
+			[1, 0],
+			[0, -1],
+			[0, 1]
+		].forEach(([dx, dy]) => {
+			g.beginPath();
+			g.moveTo(cx + dx * 14, cy + dy * 14);
+			g.lineTo(cx + dx * 26, cy + dy * 26);
+			g.stroke();
+		});
+		this.cmdBtns = [];
+		// a control is a line of HUD text with a hairline under it; hover brightens it
+		const link = (lab, x, y, act, align, dis, on, size = 11) => {
+			g.font = '600 ' + size + "px 'IBM Plex Sans',system-ui,sans-serif";
+			const tw = g.measureText(lab).width,
+				x0 = align === 'right' ? x - tw : x,
+				hov = this.cmdHover === act;
+			txt(g, lab, x0, y, dis ? hexA('#ffffff', 0.25) : on ? c1 : hov ? '#ffffff' : hud, size, true);
+			if (!dis) {
+				g.strokeStyle = hexA(on ? c1 : c2, hov ? 0.9 : on ? 0.7 : 0.3);
+				g.beginPath();
+				g.moveTo(x0, y + 4);
+				g.lineTo(x0 + tw, y + 4);
+				g.stroke();
+				this.cmdBtns.push({ x: x0 - 4, y: y - 13, w: tw + 8, h: 20, act });
+			}
+			return tw;
+		};
+		// top left: command state, where you are, the target
+		let y = M + 22;
+		txt(g, 'COMMAND · MOTHERSHIP', M + 10, y, hud, 10, true);
+		y += 20;
+		g.fillStyle = sc;
+		g.beginPath();
+		g.arc(M + 14, y - 4, 3.5 + (S ? Math.sin(t * 5) : 0), 0, TAU);
+		g.fill();
+		txt(g, state, M + 24, y, sc, 13, true);
+		y += 22;
+		const loc = [];
+		for (let f = this.focus; f && f.depth >= 0; f = f.parent) loc.unshift(f.n);
+		txt(g, 'LOCATION', M + 10, y, dim, 9, true);
+		y += 15;
+		let ls = aboard ? 'On the bridge' : loc.length ? loc.join('  ›  ') : 'All courses';
+		g.font = "12px 'IBM Plex Sans',system-ui,sans-serif";
+		while (g.measureText(ls).width > 300 && ls.length > 10) ls = '…' + ls.slice(2);
+		txt(g, ls, M + 10, y, '#e6eef3', 12);
+		y += 22;
+		txt(g, 'TARGET', M + 10, y, dim, 9, true);
+		y += 16;
+		txt(g, tg ? tg.n : 'none · fly to a topic', M + 10, y, tg ? '#ffffff' : dim, 13, !!tg);
+		if (u)
+			txt(
+				g,
+				u.ready === 0 ? '  not taught yet' : '  ' + Math.round(u.ready * 100) + '% ready',
+				M + 10 + g.measureText(tg.n).width + 4,
+				y,
+				u.ready < 0.4 ? red : hexA('#ffffff', 0.7),
+				11
+			);
+		// top right: focus time, hours, style, radar
+		const lf = Math.max(0, b.left - (S ? S.m : 0));
+		y = M + 22;
+		txt(g, 'FOCUS TODAY', W - M - 10, y, hud, 10, true, 'right');
+		y += 30;
+		txt(g, (lf / 60).toFixed(1) + ' h', W - M - 10, y, '#ffffff', 24, true, 'right');
+		y += 14;
+		txt(
+			g,
+			'of ' + (b.total / 60).toFixed(1) + ' h' + (S ? ' · ' + S.m + ' min in use' : ''),
+			W - M - 10,
+			y,
+			dim,
+			10,
+			false,
+			'right'
+		);
+		y += 10;
+		g.fillStyle = 'rgba(255,255,255,.12)';
+		g.fillRect(W - M - 150, y, 140, 2);
+		g.fillStyle = c1;
+		g.fillRect(W - M - 150, y, 140 * (b.total ? lf / b.total : 0), 2);
+		y += 22;
+		const tw = link('+ hour', W - M - 10, y, 'hp', 'right');
+		link('− hour', W - M - 10 - tw - 16, y, 'hm', 'right');
+		y += 22;
+		let xs = W - M - 10;
+		for (let i = STYLES.length - 1; i >= 0; i--) {
+			const st = STYLES[i];
+			xs -=
+				link(st.label.toUpperCase(), xs, y, 'st:' + st.id, 'right', false, pal === st.id, 9) + 10;
+		}
+		txt(g, 'STYLE', xs, y, dim, 9, true, 'right');
+		this.radar(g, W - M - 72, y + 82, 60, t, c1, c2);
+		// bottom left: the fleet
+		y = h - M - 74;
+		txt(g, 'FLEET', M + 10, y, hud, 10, true);
+		y += 18;
+		txt(
+			g,
+			'Home: ' +
+				Math.max(0, FS.escorts - (S ? S.ne : 0)) +
+				' escorts · ' +
+				Math.max(0, FS.dust - (S ? S.n : 0)) +
+				' interceptors',
+			M + 10,
+			y,
+			'#e6eef3',
+			11
+		);
+		y += 16;
+		txt(
+			g,
+			S
+				? 'Deployed: ' + S.ne + ' escorts · ' + S.n + ' interceptors'
+				: R
+					? 'Returning: ' + R.n + ' interceptors'
+					: 'All docked',
+			M + 10,
+			y,
+			S ? c1 : R ? c2 : dim,
+			11
+		);
+		y += 16;
+		txt(g, 'More hours today, bigger fleet', M + 10, y, hexA('#ffffff', 0.3), 10);
+		// bottom right: the clock and the orders
+		y = h - M - 92;
+		txt(g, S ? 'SESSION' : R ? 'REST' : 'NEXT SESSION', W - M - 10, y, hud, 10, true, 'right');
+		y += 28;
+		txt(
+			g,
+			S ? mmss(Math.max(0, S.dur - el)) : R ? mmss(rest) : Math.min(25, b.left) + ':00',
+			W - M - 10,
+			y,
+			S ? c1 : R ? c2 : '#ffffff',
+			22,
+			true,
+			'right'
+		);
+		if (S) {
+			g.fillStyle = 'rgba(255,255,255,.12)';
+			g.fillRect(W - M - 150, y + 8, 140, 2);
+			g.fillStyle = c1;
+			g.fillRect(W - M - 150, y + 8, 140 * clamp(el / S.dur, 0, 1), 2);
+		}
+		y += 28;
+		let xr = W - M - 10;
+		xr -=
+			link(this.battle ? 'BATTLE ON' : 'BATTLE OFF', xr, y, 'bt', 'right', false, this.battle) + 18;
+		link(this.fast ? 'PREVIEW 60× ON' : 'PREVIEW 60×', xr, y, 'fast', 'right', false, this.fast);
+		y += 20;
+		xr = W - M - 10;
+		xr -= link(aboard ? 'LEAVE THE BRIDGE' : 'TO THE BRIDGE', xr, y, 'board', 'right') + 18;
+		link(
+			S ? 'ATTACKING' : R ? 'RESTING' : 'ATTACK · 25 MIN',
+			xr,
+			y,
+			'atk',
+			'right',
+			!this.battle || !!S || !!R || !u || u.ready === 0 || b.left < 10,
+			!!S
+		);
+		// bottom centre: a scan of whatever you are looking at
+		const f = this.hover || this.focus;
+		if (f && f.depth >= 0 && !f.ship) {
+			const lines = [];
+			if (f.depth === 0)
+				lines.push(f.kids.length + ' topics' + (EXAMS[f.n] ? ' · ' + EXAMS[f.n].label : ''));
+			else if (f.depth === 1) {
+				const uu = table.unitsFor(f.parent.idx)[f.idx];
+				lines.push(
+					(uu.ready === 0 ? 'not taught yet' : Math.round(uu.ready * 100) + '% ready') +
+						' · taught week ' +
+						uu.taught +
+						' · ' +
+						f.kids.length +
+						' ideas'
+				);
+			} else if (f.depth === 2)
+				lines.push(f.anim ? 'Animation' : (f.mats || []).length + ' study materials');
+			else if (f.mat && f.mat[2])
+				lines.push(f.mat[2].length > 90 ? f.mat[2].slice(0, 88) + '…' : f.mat[2]);
+			const by = h - M - 46;
+			txt(g, 'SCAN · ' + KIND[f.depth], cx, by, hud, 9, true, 'center');
+			txt(g, f.n, cx, by + 18, '#ffffff', 14, true, 'center');
+			if (lines[0]) txt(g, lines[0], cx, by + 34, hexA('#ffffff', 0.6), 11, false, 'center');
+		}
+	};
+	// radar: a top-down map of the courses, your carrier, where you look and the target
+	swarm.radar = function (g, x, y, r, t, c1, c2) {
+		const k = r / 3.1,
+			at = (w) => [x + w[0] * k, y + w[2] * k];
+		g.strokeStyle = hexA(c2, 0.35);
+		g.lineWidth = 1;
+		g.beginPath();
+		g.arc(x, y, r, 0, TAU);
+		g.stroke();
+		g.strokeStyle = hexA(c2, 0.14);
+		g.beginPath();
+		g.arc(x, y, r * 0.5, 0, TAU);
+		g.moveTo(x - r, y);
+		g.lineTo(x + r, y);
+		g.moveTo(x, y - r);
+		g.lineTo(x, y + r);
+		g.stroke();
+		if (!reduce) {
+			const a = t * 1.2;
+			g.strokeStyle = hexA(c2, 0.3);
+			g.beginPath();
+			g.moveTo(x, y);
+			g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+			g.stroke();
+		}
+		txt(g, 'RADAR', x - r, y - r - 6, hexA('#ffffff', 0.45), 9, true);
+		let fc = this.focus;
+		while (fc && fc.depth > 0) fc = fc.parent;
+		this.root.kids.forEach((c, i) => {
+			if (!c.w) return;
+			const p = at(c.w),
+				on = fc === c,
+				col = courseCol(i);
+			if (on)
+				c.kids.forEach((tp) => {
+					if (!tp.w) return;
+					const q = at(tp.w);
+					g.fillStyle = hexA(col, 0.6);
+					g.fillRect(q[0] - 0.8, q[1] - 0.8, 1.6, 1.6);
+				});
+			g.fillStyle = hexA(col, on ? 1 : 0.75);
+			g.beginPath();
+			g.arc(p[0], p[1], on ? 4.5 : 3.5, 0, TAU);
+			g.fill();
+			txt(g, c.n, p[0], p[1] + 13, hexA('#ffffff', on ? 0.9 : 0.5), 9, on, 'center');
+			this.cmdBtns.push({ x: p[0] - 10, y: p[1] - 10, w: 20, h: 20, act: 'go:' + i });
+		});
+		const tg = this.session ? this.session.tg : this.lockT;
+		const sp = at(this.ship.w);
+		if (tg && tg.w) {
+			const q = at(tg.w);
+			g.strokeStyle = hexA('#ff4a3a', 0.8);
+			g.beginPath();
+			g.arc(q[0], q[1], 5 + (reduce ? 0 : Math.sin(t * 4)), 0, TAU);
+			g.stroke();
+			if (this.session) {
+				g.setLineDash([2, 3]);
+				g.strokeStyle = hexA(c1, 0.7);
+				g.beginPath();
+				g.moveTo(sp[0], sp[1]);
+				g.lineTo(q[0], q[1]);
+				g.stroke();
+				g.setLineDash([]);
+			}
+		}
+		g.fillStyle = c2;
+		g.beginPath();
+		g.moveTo(sp[0], sp[1] - 4);
+		g.lineTo(sp[0] + 3.5, sp[1] + 3);
+		g.lineTo(sp[0] - 3.5, sp[1] + 3);
+		g.closePath();
+		g.fill();
+		txt(g, 'YOU', sp[0] + 6, sp[1] + 3, hexA(c2, 0.9), 8, true);
+		this.cmdBtns.push({ x: sp[0] - 9, y: sp[1] - 9, w: 18, h: 18, act: 'board' });
+		const cp = this.camPos(),
+			cc = at(cp),
+			fx = this.cam.t[0] - cp[0],
+			fz = this.cam.t[2] - cp[2],
+			an = Math.atan2(fz, fx),
+			px = clamp(cc[0], x - r, x + r),
+			py = clamp(cc[1], y - r, y + r);
+		g.fillStyle = hexA('#ffffff', 0.12);
+		g.beginPath();
+		g.moveTo(px, py);
+		g.arc(px, py, r * 0.42, an - 0.45, an + 0.45);
+		g.closePath();
+		g.fill();
+		g.strokeStyle = '#ffffff';
+		g.beginPath();
+		g.arc(px, py, 2.2, 0, TAU);
+		g.stroke();
+	};
+	const click0 = swarm.click.bind(swarm);
+	swarm.click = function (x, y) {
+		const cb = (this.cmdBtns || []).find(
+			(q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h
+		);
+		if (cb && /^(bt|board|st:|go:)/.test(cb.act)) {
+			if (cb.act === 'bt') this.battle = !this.battle;
+			else if (cb.act === 'board')
+				this.setFocus(this.focus === this.ship ? this.lockT || this.root : this.ship, true);
+			else if (cb.act.startsWith('st:')) this.setStyle(cb.act.slice(3));
+			else this.setFocus(this.root.kids[+cb.act.slice(3)], true);
+			this.lastAct = now();
+			onChange?.();
+			return;
+		}
+		click0(x, y);
+		onChange?.();
 	};
 	const draw0 = swarm.draw.bind(swarm);
 	swarm.draw = (g, w, h, t, dt, rd) => {
