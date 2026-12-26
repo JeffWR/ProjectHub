@@ -4,6 +4,7 @@
 // Foundations > course > topic. Hover lights a node's path back to the centre; click
 // opens its notes. The layout half is pure (buildGraph).
 import { TAU, clamp, lerp, now, hexA, txt } from './common.js';
+import { linkMap } from './links.js';
 
 const K = 0.714; // vertical squash of the plane, used to keep orbits apart on screen
 
@@ -132,6 +133,7 @@ export function createGraph({ colorOf, onSelect, accent = '#ff8a3a' }) {
 				v.byKey.set(s.key, s);
 			});
 		});
+		v.links = linkMap(b.topics);
 		v.sel = null;
 		v.selSub = null;
 	};
@@ -237,6 +239,19 @@ export function createGraph({ colorOf, onSelect, accent = '#ff8a3a' }) {
 				if (top.core) path.add(top.core);
 			}
 		}
+		// linked topics in other courses light up too, with their course core; no names
+		const linked = [];
+		if (lit) {
+			const top = lit.kind === 'sub' ? lit.top : lit;
+			((top && v.links?.get(top.key)) || []).forEach((k) => {
+				const pn = v.byKey.get(k);
+				if (!pn || pn.kind === 'sub') return;
+				linked.push([top, pn]);
+				path.add(pn);
+				if (pn.core) path.add(pn.core);
+			});
+		}
+		const isLinked = new Set(linked.map((x) => x[1]));
 		const any = path.size > 0;
 		const cv = (A, B, bend) => {
 			const dx = B[0] - A[0],
@@ -294,6 +309,19 @@ export function createGraph({ colorOf, onSelect, accent = '#ff8a3a' }) {
 			v.nextP = t + 0.15;
 			v.pulses.push({ e: edges[Math.floor(Math.random() * edges.length)], s: t });
 		}
+		linked.forEach(([a, b], i) => {
+			if (!vis(a) || !vis(b)) return;
+			const A = P(a.r, a.th),
+				B = P(b.r, b.th),
+				e = curve(A, cv(A, B, 0.22), B, '#ffffff', 0.22, 1);
+			if (!reduce) spark(e, (t * 0.3 + i * 0.37) % 1, '#ffffff', 0.85, 1.6);
+			const pulse = reduce ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.2 + i);
+			g.strokeStyle = hexA(colorOf(b.core.course), 0.6 + 0.3 * pulse);
+			g.lineWidth = 1;
+			g.beginPath();
+			g.arc(B[0], B[1], 7 + pulse * 3, 0, TAU);
+			g.stroke();
+		});
 		v.pulses = v.pulses.filter((p) => t - p.s < 1.4);
 		if (!any) v.pulses.forEach((p) => spark(p.e, (t - p.s) / 1.4, '#ffffff', 0.85, 1.4));
 		// Foundations
@@ -390,7 +418,7 @@ export function createGraph({ colorOf, onSelect, accent = '#ff8a3a' }) {
 				if (op > 0.3 && rp > 30) v.hits.push({ x, y, n: sb, r: Math.max(7, ds + 5) });
 			});
 			const strong = v.hover === n || v.sel === n;
-			if (strong || (!dim && (v.cam.s > 1.3 || n.j < 3)))
+			if (strong || (!dim && !isLinked.has(n) && (v.cam.s > 1.3 || n.j < 3)))
 				labs.push({
 					n,
 					p,
