@@ -2,6 +2,7 @@
 // topics orbit it in teaching order, and each topic's subtopics orbit the topic. Click
 // anything to fly in; scroll to zoom; drag to turn. The layout half is pure (buildSwarm).
 import { TAU, clamp, lerp, ease, rnd, hashSeed, hexA, mix, txt } from './common.js';
+import { linkMap } from './links.js';
 
 const DIST = { '-1': 5.2, 0: 2, 1: 0.15, 2: 0.04 };
 
@@ -123,6 +124,7 @@ export function createSwarm({ colorOf, onSelect }) {
 		v.root = b.root;
 		v.nodes = b.nodes;
 		v.byKey = new Map(b.nodes.map((n) => [n.key, n]));
+		v.links = linkMap(b.nodes.filter((n) => n.depth === 1));
 		v.focus = (keep && v.byKey.get(keep)) || v.root;
 		v.tD = DIST[v.focus.depth] ?? 0.04;
 	};
@@ -308,6 +310,65 @@ export function createSwarm({ colorOf, onSelect }) {
 			const col = colOf(n);
 			if (n.depth >= 1) seg(par.w, n.w, col, 0.12 + 0.25 * po, 1);
 			if (n.depth === 1 && n.idx > 0) seg(par.kids[n.idx - 1].w, n.w, col, 0.06 + 0.1 * po, 0.8);
+		});
+		// linked topics in other courses glow, with a faint arc to each; no names, just where
+		const litT = [v.focus, v.hover]
+			.map((n) => (n?.depth === 2 ? n.parent : n))
+			.find((n) => n?.depth === 1);
+		(litT ? v.links.get(litT.key) || [] : []).forEach((key, i) => {
+			const pn = v.byKey.get(key);
+			if (!pn?.w) return;
+			const A = litT.w,
+				B = pn.w,
+				col = colOf(pn),
+				mid = [(A[0] + B[0]) / 2, Math.min(A[1], B[1]) - 0.25, (A[2] + B[2]) / 2],
+				at = (u) =>
+					[0, 1, 2].map((m) => (1 - u) ** 2 * A[m] + 2 * (1 - u) * u * mid[m] + u * u * B[m]);
+			for (let k = 0; k < 24; k++) seg(at(k / 24), at((k + 1) / 24), col, 0.22, 1);
+			if (!reduce) {
+				const sp = P(at((t * 0.25 + i * 0.37) % 1));
+				if (sp) {
+					g.fillStyle = hexA('#ffffff', 0.8);
+					g.fillRect(sp[0] - 1, sp[1] - 1, 2, 2);
+				}
+			}
+			const pulse = reduce ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.2 + i);
+			const p = P(B),
+				cp = P(pn.parent.w);
+			if (cp) {
+				g.strokeStyle = hexA(col, 0.18 + 0.12 * pulse);
+				g.lineWidth = 1;
+				g.beginPath();
+				g.arc(cp[0], cp[1], clamp(cp[2] * pn.parent.r * 0.5, 14, 140), 0, TAU);
+				g.stroke();
+			}
+			const on = p && p[0] > 8 && p[0] < w - 8 && p[1] > 8 && p[1] < h - 8;
+			if (on) {
+				for (let r = 0; r < 3; r++) {
+					g.fillStyle = hexA(col, 0.07 + 0.05 * pulse);
+					g.beginPath();
+					g.arc(p[0], p[1], 6 + r * 5 + pulse * 3, 0, TAU);
+					g.fill();
+				}
+				g.strokeStyle = hexA(col, 0.75);
+				g.beginPath();
+				g.arc(p[0], p[1], 10 + pulse * 4, 0, TAU);
+				g.stroke();
+			} else {
+				// off screen: a small arrow on the edge pointing the way
+				const q = p || cp;
+				if (!q) return;
+				const a = Math.atan2(q[1] - h / 2, q[0] - w / 2),
+					ex = clamp(w / 2 + Math.cos(a) * w, 14, w - 14),
+					ey = clamp(h / 2 + Math.sin(a) * h, 14, h - 14);
+				g.fillStyle = hexA(col, 0.55 + 0.35 * pulse);
+				g.beginPath();
+				g.moveTo(ex + Math.cos(a) * 8, ey + Math.sin(a) * 8);
+				g.lineTo(ex + Math.cos(a + 2.5) * 6, ey + Math.sin(a + 2.5) * 6);
+				g.lineTo(ex + Math.cos(a - 2.5) * 6, ey + Math.sin(a - 2.5) * 6);
+				g.closePath();
+				g.fill();
+			}
 		});
 		// clouds, bodies and labels
 		v.nodes.forEach((n) => {
