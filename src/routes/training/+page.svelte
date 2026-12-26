@@ -150,7 +150,10 @@
 
 	// SVG chart constants
 	const CH = 140;  // chart area height
-	const CW = 540;  // chart area width
+	// chart area width: grows with the card on a wide screen, so the bars fill it
+	let volW = 0; // card width, bound below
+	const uiScale = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
+	$: CW = Math.max(540, volW ? Math.floor((volW / (280 * uiScale())) * (CH + PAD_B + 8)) - PAD_L - 8 : 0);
 	const PAD_L = 32;
 	const PAD_B = 36;
 	const BAR_GAP = 4;
@@ -282,7 +285,7 @@
 			<div class="left-col">
 			<section class="card chart-card">
 				<h3>12-week volume</h3>
-				<div class="chart-scroll">
+				<div class="chart-scroll" bind:clientWidth={volW}>
 					<svg
 						viewBox="0 0 {CW + PAD_L + 8} {CH + PAD_B + 8}"
 						width="100%"

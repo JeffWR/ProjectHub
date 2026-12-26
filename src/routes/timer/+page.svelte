@@ -309,7 +309,7 @@
 		border-radius: 24px;
 		width: 100%;
 		max-width: 560px;
-		margin-top: max(24px, calc((100vh - 68px - 460px) / 2 - 20px));
+		margin-top: max(24px, calc((100vh - var(--nav-h) - 460px) / 2 - 20px));
 		height: 460px;
 		display: flex;
 		flex-direction: column;

@@ -304,7 +304,7 @@
    DESKTOP
 ══════════════════════════════════════════ */
 	.desktop-page {
-		height: calc(100vh - 68px);
+		height: calc(100vh - var(--nav-h));
 		/* short laptop screens: the page scrolls instead of squashing the charts */
 		min-height: 700px;
 		width: 100%;

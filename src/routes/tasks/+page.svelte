@@ -938,7 +938,7 @@
 		gap: 16px;
 		width: 100%;
 		max-width: var(--page-max, 1360px);
-		height: calc(100vh - 68px);
+		height: calc(100vh - var(--nav-h));
 		padding: 8px 20px 20px;
 		box-sizing: border-box;
 	}

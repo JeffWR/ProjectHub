@@ -358,7 +358,7 @@
 		margin: 0 auto;
 		padding: 8px 20px 20px;
 		box-sizing: border-box;
-		height: calc(100vh - 68px);
+		height: calc(100vh - var(--nav-h));
 	}
 
 	.settings-layout {
