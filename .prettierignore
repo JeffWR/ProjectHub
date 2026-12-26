@@ -8,5 +8,3 @@ bun.lockb
 # Miscellaneous
 /static/
 src/lib/study/viz/course-animations.js
-src/lib/study/viz/knowledge-graph.js
-src/lib/study/viz/course-graph-data.js

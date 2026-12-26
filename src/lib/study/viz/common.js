@@ -55,10 +55,9 @@ export function resolveColor(el, css, fallback = '#ff8a3a') {
 /**
  * Runs a view on a canvas: sizes it for the screen, calls view.draw every frame, and
  * passes the pointer through (move, click, drag, wheel). On a big monitor the view draws in
- * larger units, so its text and lines grow with the rest of the site; a view that sizes its
- * own text passes scale: false. Returns a stop function.
+ * larger units, so its text and lines grow with the rest of the site. Returns a stop function.
  */
-export function runCanvas(canvas, view, { scale = true } = {}) {
+export function runCanvas(canvas, view) {
 	const g = canvas.getContext('2d');
 	const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	let w = 0,
@@ -71,7 +70,7 @@ export function runCanvas(canvas, view, { scale = true } = {}) {
 	const fit = () => {
 		const r = canvas.getBoundingClientRect(),
 			d = devicePixelRatio || 1;
-		ui = scale ? parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1 : 1;
+		ui = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
 		w = r.width / ui;
 		h = r.height / ui;
 		canvas.width = Math.round(r.width * d);
