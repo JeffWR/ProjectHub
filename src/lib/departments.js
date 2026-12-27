@@ -31,7 +31,7 @@ export const ORG = {
 			lib: 'src/lib/training.js',
 			sql: 'supabase-training.sql',
 			workers: [
-				'strava-sync edge function: pulls activities from Strava (no hand logging)',
+				'strava-sync edge function: pulls activities and routes from Strava (no hand logging)',
 				'coach skill: writes the weekly training_plan'
 			],
 			provides: { recentActivities: 'src/lib/training.js' },

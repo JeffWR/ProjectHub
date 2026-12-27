@@ -9,13 +9,12 @@ async function q(promise) {
 
 /** Load everything the /training page needs in one shot. */
 export async function loadAll() {
-	// 26 weeks: the volume chart shows 12, but fitness (a 42-day average) needs a run-up.
-	const twelveWeeksAgo = new Date();
-	twelveWeeksAgo.setDate(twelveWeeksAgo.getDate() - 182);
-
-	const ws = startOfWeek(new Date());
-	const we = new Date(ws);
-	we.setDate(ws.getDate() + 7);
+	// 26 weeks of workouts (the page compares 13 and can step back 12), and the whole plan:
+	// the page steps through it week by week.
+	const halfYearAgo = new Date();
+	halfYearAgo.setDate(halfYearAgo.getDate() - 182);
+	const yearAgo = new Date();
+	yearAgo.setDate(yearAgo.getDate() - 365);
 
 	const [settings, activities, plan] = await Promise.all([
 		q(supabase.from('training_settings').select('*').maybeSingle()),
@@ -23,16 +22,16 @@ export async function loadAll() {
 			supabase
 				.from('training_activities')
 				.select('*')
-				.gte('start', twelveWeeksAgo.toISOString())
+				.gte('start', halfYearAgo.toISOString())
 				.order('start', { ascending: false })
 		),
 		q(
 			supabase
 				.from('training_plan')
 				.select('*')
-				.gte('date', localDate(ws))
-				.lt('date', localDate(we))
+				.gte('date', localDate(yearAgo))
 				.order('date')
+				.order('created_at')
 		)
 	]);
 
@@ -90,6 +89,24 @@ export async function finishStravaConnect(code, state) {
 	const { data, error } = await supabase.functions.invoke('strava-sync', { method: 'POST', body: { code, state } });
 	if (error) throw new Error(await fnError(error, 'Could not connect Strava.'));
 	return data?.upserted ?? 0;
+}
+
+const tracks = new Map(); // strava_id -> track, so stepping back to a session is instant
+
+/** One session's route for the 3D view: { x, y (metres from the start), a (altitude), v (speed),
+ *  d (distance), h (heart rate or null) }. null when it has no GPS. Throws if Strava or the
+ *  edge function can't answer. */
+export async function loadTrack(stravaId) {
+	if (tracks.has(stravaId)) return tracks.get(stravaId);
+	const { data, error } = await supabase.functions.invoke('strava-sync?action=track', {
+		method: 'POST',
+		body: { strava_id: stravaId }
+	});
+	if (error) throw new Error(await fnError(error, 'Could not load the route.'));
+	// An older deployed function doesn't know this action and just syncs.
+	if (!data || !('track' in data)) throw new Error('The strava-sync function needs an update.');
+	tracks.set(stravaId, data.track);
+	return data.track;
 }
 
 async function fnError(error, fallback) {

@@ -23,6 +23,10 @@
  * JWT in Authorization: Bearer <token>. The function reads the user's strava_tokens
  * row, refreshes if needed, and upserts activities.
  *
+ * ?action=track with { strava_id } returns one of the user's own synced activities as a route
+ * for the 3D view on /training. Points are metres from the start: no latitude or longitude
+ * leaves this function, and nothing is stored.
+ *
  * Sport mapping (Strava type → our enum):
  *   Swim       → swim
  *   Ride, VirtualRide, EBikeRide → bike
@@ -82,6 +86,33 @@ async function verifyState(state: string | null, secret: string): Promise<string
   const [userId, mac] = state.split('.');
   if (!userId || !mac) return null;
   return (await sign(userId, secret)) === mac ? userId : null;
+}
+
+type Streams = Record<string, { data: number[] } | undefined> & { latlng?: { data: [number, number][] } };
+
+/** Strava streams → at most `max` points, in metres from the start. null without GPS. */
+function toTrack(st: Streams, max = 420) {
+  const ll = st.latlng?.data ?? [];
+  if (ll.length < 10) return null;
+  const n = Math.min(max, ll.length);
+  const idx = Array.from({ length: n }, (_, i) => Math.round((i * (ll.length - 1)) / (n - 1)));
+  const [lat0, lng0] = ll[0];
+  const kx = Math.cos((lat0 * Math.PI) / 180) * 111320;
+  const r = Math.ceil(ll.length / n) * 2; // smooth altitude and speed over a few points
+  const smooth = (a: number[] | undefined, digits: number) => idx.map((i) => {
+    if (!a) return 0;
+    const part = a.slice(Math.max(0, i - r), i + r + 1);
+    return +(part.reduce((s, v) => s + (v || 0), 0) / part.length).toFixed(digits);
+  });
+  const hr = st.heartrate?.data;
+  return {
+    x: idx.map((i) => Math.round((ll[i][1] - lng0) * kx)),
+    y: idx.map((i) => Math.round((ll[i][0] - lat0) * 110540)),
+    a: smooth(st.altitude?.data, 1),
+    v: smooth(st.velocity_smooth?.data, 2),
+    d: idx.map((i) => Math.round(st.distance?.data[i] ?? 0)),
+    h: hr ? idx.map((i) => Math.round(hr[i])) : null,
+  };
 }
 
 const CORS = {
@@ -238,6 +269,28 @@ async function handle(req: Request): Promise<Response> {
       expires_at: new Date(tok.expires_at * 1000).toISOString(),
       updated_at: new Date().toISOString(),
     }).eq('user_id', user.id);
+  }
+
+  // ?action=track: one activity's route. Only activities already synced for this user.
+  if (url.searchParams.get('action') === 'track') {
+    const json = (b: unknown, status = 200) =>
+      new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
+    const stravaId = Number(body.strava_id);
+    if (!Number.isSafeInteger(stravaId) || stravaId <= 0) return json({ error: 'strava_id required' }, 400);
+    const { data: own } = await admin
+      .from('training_activities')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('strava_id', stravaId)
+      .maybeSingle();
+    if (!own) return json({ error: 'not_found' }, 404);
+    const r = await fetch(
+      `${STRAVA_API}/activities/${stravaId}/streams?keys=latlng,distance,altitude,velocity_smooth,heartrate&key_by_type=true`,
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+    if (r.status === 404) return json({ track: null }); // recorded without streams
+    if (!r.ok) return json({ error: `Strava answered ${r.status}` }, 502);
+    return json({ track: toTrack(await r.json()) });
   }
 
   // Load user's FTP for TSS estimation.
