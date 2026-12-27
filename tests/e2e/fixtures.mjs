@@ -23,6 +23,21 @@ acts.sort((a, b) => b.start.localeCompare(a.start));
 const sun = new Date(now); sun.setDate(now.getDate() - now.getDay());
 const wd = (i) => { const d = new Date(sun); d.setDate(sun.getDate() + i); return localDay(d); };
 
+// A made-up hilly loop, as the strava-sync function's ?action=track answers it
+export const track = (() => {
+  const t = { x: [], y: [], a: [], v: [], d: [], h: [] };
+  for (let i = 0; i < 200; i++) {
+    const r = (i / 199) * 2 * Math.PI;
+    t.x.push(Math.round(2000 * Math.cos(r) + 500 * Math.cos(3 * r)));
+    t.y.push(Math.round(1400 * Math.sin(r) + 300 * Math.sin(2 * r)));
+    t.a.push(+(60 + 45 * Math.sin(2 * r) + 12 * Math.sin(7 * r)).toFixed(1));
+    t.v.push(+(3.3 - 0.4 * Math.cos(2 * r)).toFixed(2));
+    t.d.push(Math.round((i / 199) * 12400));
+    t.h.push(Math.round(138 + 30 * Math.sin(r / 2) + 8 * Math.sin(2 * r)));
+  }
+  return t;
+})();
+
 export const tables = {
   tasks: [], pomodoro_sessions: [],
   hq_settings: { user_id: U, paused: false, share: 90, ceiling: 95, night_at: '23:30:00', tz: 'America/Los_Angeles' },
@@ -66,9 +81,18 @@ export const tables = {
   hq_meetings: [],
   training_settings: { user_id: U, race_name: 'Ironman (sample race)', race_date: localDay(new Date(now.getTime() + 196 * 86400000)), ftp: 215, threshold_pace: '4:45', css_pace: '1:38', max_hr: 188 },
   training_activities: acts,
+  // last week, this week and the next two: one session a day, plus a race in three weeks
   training_plan: [
-    [1,'swim','CSS 10x100',45,true],[2,'bike','Sweet-spot 3x12',75,true],[3,'run','Tempo 3x10',50,true],[4,'swim','Technique + pull',40,false],[5,'bike','Long ride Z2',150,false],[6,'run','Long run',90,false]
-  ].map(([i, sport, title, mins, done]) => ({ id: id(), user_id: U, date: wd(i), sport, title, target_minutes: mins, target_tss: Math.round(mins * 0.9), notes: '', done })),
+    ...Array.from({ length: 28 }, (_, i) => i - 7 - ((now.getDay() + 6) % 7)).map((k) => {
+      const d = at(12, 0, k);
+      const [sport, title, mins, notes] = [
+        ['run', 'Long run 10 mi', 90, 'Easy pace, fuel every 30 minutes.'], ['swim', 'CSS 10x100', 45, '15 seconds rest.'], ['bike', 'Key: Sweet spot 3x12', 75, '15 minutes warm-up, 5 easy between.'],
+        ['run', 'Key: Tempo run 6 mi', 50, 'Middle 4 mi at threshold.'], ['swim', 'Technique + pull', 40, ''], ['bike', 'Long ride', 150, 'Zone 2.'], ['strength', 'Core + hips', 35, 'No weights overhead.']
+      ][d.getDay()];
+      return { id: id(), user_id: U, date: localDay(d), sport, title, target_minutes: mins, target_tss: Math.round(mins * 0.9), notes, done: k < 0 };
+    }),
+    { id: id(), user_id: U, date: localDay(at(12, 0, 23)), sport: 'run', title: 'Race: Sample Half', target_minutes: 100, target_tss: 120, notes: 'Start controlled.', done: false }
+  ],
   study_courses: [
     { id: 'c1', user_id: U, code: 'CS 161', name: 'Design & Analysis of Algorithms', term: 'Winter 2027', color: '#7b8cde', created_at: iso(daysAgo(5)) },
     { id: 'c2', user_id: U, code: 'STATS 67', name: 'Intro to Probability', term: 'Winter 2027', color: '#f59e0b', created_at: iso(daysAgo(5)) },
