@@ -120,8 +120,31 @@ export const checks = {
 		ok(await page.locator('form.log-form').count() === 0, 'no hand-logging form (activities come from Strava)');
 		ok(await page.locator('form.add-plan-form').count() === 0, 'no hand-entry plan form (the coach agent writes it)');
 		ok(await page.getByRole('button', { name: /Connect Strava|Sync now/ }).count() === 1, 'Strava connect / sync shown');
-		await page.locator('li.plan-row').nth(3).locator('button.done-btn').click(); await settle();
-		ok(w('training_plan', 'PATCH')[0]?.body.done === true, 'tick plan session done');
+		ok(/days to /.test(await page.locator('h1').innerText()), 'race countdown is the headline');
+		ok(/Sample Half in 23d/.test(await page.locator('.season').innerText()), 'next race in the plan shows');
+		ok(await page.locator('.days > li').count() === 7 && await page.locator('.days .bar:not(.plan)').count() > 0, 'the week shows done sessions');
+		ok(await page.locator('.scrub input').count() === 1, 'latest session opens as a flyover');
+		const title = page.locator('.nums h2').first();
+		await page.getByRole('button', { name: 'Later week' }).click();
+		ok(/hours planned/.test(await title.innerText()) && await page.locator('.days .bar.plan').count() >= 6, 'next week shows the plan');
+		await page.locator('.days li').nth(1).locator('button.what').click();
+		ok(/^Tue: Middle|^Tue: 15 min/.test(await page.locator('.tell').innerText()), "tapping a day tells its session's details");
+		await page.locator('.weeks button').nth(3).click();
+		ok(/^Week of/.test(await title.innerText()), 'tapping a bar in the comparison opens that week');
+		await page.locator('.days button.bar:not([disabled])').first().click(); await settle();
+		ok(await page.getByRole('button', { name: 'Latest session' }).count() === 1, 'tapping a session flies it');
+		await page.getByRole('button', { name: 'Latest session' }).click(); await settle();
+		ok(await page.getByRole('button', { name: 'Latest session' }).count() === 0, 'and back to the latest');
+		await page.getByRole('button', { name: 'Race settings' }).click();
+		await page.locator('form.settings input').first().fill('Test Race');
+		await page.getByRole('button', { name: 'Save' }).click(); await settle();
+		ok(w('training_settings', 'POST')[0]?.body.race_name === 'Test Race', 'race settings save');
+	},
+	'training-noroute': async ({ page, go, ok, tables }) => {
+		tables.__noTrack = true; // the deployed function is older, or Strava is down
+		await go('/training');
+		ok(await page.locator('.scrub').count() === 0 && await page.locator('.hud div').count() === 4, 'without a route the averages show');
+		ok(await page.locator('.days > li').count() === 7, 'and the week still renders');
 	},
 	'today': async ({ page, go, ok, w, settle, tables }) => {
 		await go('/today');
