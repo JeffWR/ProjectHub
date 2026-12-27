@@ -1,6 +1,6 @@
 // A fake Supabase for the browser: answers auth and REST calls from fixtures.mjs and
 // records every write, so checks can assert what a page would have saved.
-import { tables as base, user } from './fixtures.mjs';
+import { tables as base, track, user } from './fixtures.mjs';
 
 export const MOCK_URL = 'https://mock.supabase.co';
 export const session = () => ({
@@ -37,6 +37,11 @@ export async function mockSupabase(context) {
 			// a check can answer any function via tables.__rpc[name]
 			if (tables.__rpc && fn in tables.__rpc) return json(tables.__rpc[fn]);
 			return json(fn === 'hq_is_owner' ? true : null);
+		}
+		if (p.startsWith('/functions/v1/')) {
+			// a check can turn the route off with tables.__noTrack
+			if (url.searchParams.get('action') === 'track') return json(tables.__noTrack ? { ok: true, upserted: 0 } : { track });
+			return json({ ok: true, upserted: 0 });
 		}
 		const t = p.split('/')[3];
 		const single = (req.headers()['accept'] || '').includes('vnd.pgrst.object');
