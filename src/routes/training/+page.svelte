@@ -277,7 +277,7 @@
 
 				<div class="side">
 					<section>
-						<h2>{compare.text}</h2>
+						<h2><RichText text={compare.text} /></h2>
 						<p class="sub">Average was {compare.average.toFixed(1)} h. Tap a week to open it.</p>
 						<div class="weeks" role="group" aria-label="Choose a week">
 							{#each compare.weeks as w (w.mon)}

@@ -1,9 +1,9 @@
 <script>
-	import RichText from '$lib/math/RichText.svelte';
 	// A session's route as a 3D flyover, with live distance, pace, heart rate and elevation.
 	// The canvas fills the nearest positioned ancestor, so the page's text sits on the scene.
 	// Without a track (no GPS, or Strava can't answer) it shows the session's averages instead.
 	import { onMount } from 'svelte';
+	import RichText from '$lib/math/RichText.svelte';
 	import { settings } from '$lib/stores/settings';
 	import { MILE, fmtDay, fmtMins, fmtDistance, fmtPace, DAYS } from '$lib/trainingWeek';
 
