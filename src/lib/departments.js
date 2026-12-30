@@ -17,7 +17,7 @@
 // personas, voices and pay) lives in the database and src/lib/company.js; branch slugs
 // there use the same ids as departments here, and /hq/company shows both.
 
-import { Activity, Clapperboard, CalendarDays, ListTodo, Timer, BarChart3, GraduationCap } from 'lucide-svelte';
+import { Activity, Clapperboard, CalendarDays, ListTodo, Timer, BarChart3, GraduationCap, Briefcase } from 'lucide-svelte';
 
 export const ORG = {
 	ceo: { name: 'Jeff', page: '/today' },
@@ -73,6 +73,22 @@ export const ORG = {
 			],
 			provides: { studyPlanToday: 'src/lib/study/core.js (loadToday)' },
 			uses: { calendar: 'cal_items when Calendar is set up, else hq_events (src/lib/study/core.js busyToday)' }
+		},
+		{
+			id: 'career',
+			name: 'Career',
+			manager: 'none yet (the page works on its own)',
+			// Added 2026-12-30: the Summer 2027 internship log. The plan doc's roles fill in
+			// by themselves; a tap moves a role along and the dates follow on their own.
+			status: 'live',
+			pages: [{ href: '/career', label: 'Career', icon: Briefcase }],
+			lib: 'src/lib/career/',
+			sql: 'supabase-career.sql',
+			workers: [
+				'job-search script (/mnt/project-files/job-search/new_postings.py): can later add new Simplify postings as rows with source "simplify" and category "New on Simplify"'
+			],
+			provides: { applicationsToday: 'src/lib/career/plan.js (progress)' },
+			uses: {}
 		}
 	]
 };
