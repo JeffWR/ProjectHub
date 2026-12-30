@@ -1,3 +1,4 @@
+import { morningList } from '../../src/lib/career/plan.js';
 // Click checks for the main action on each page. Each one gets a fresh signed-in page
 // with the fake Supabase; `w(table, method)` lists what the page tried to save.
 export const localDay = () => {
@@ -158,6 +159,57 @@ export const checks = {
 		await row.locator('.plan-check').click();
 		await settle();
 		ok(w('training_plan', 'PATCH')[0]?.body.done === true, 'ticking it marks the plan session done');
+	},
+	'career': async ({ page, go, ok, w, settle, tables }) => {
+		await go('/career');
+		ok(w('career_applications', 'POST').length === 0, 'no seeding when the plan roles are already there');
+		ok(/sent today|applications on/.test(await page.locator('h1').innerText()), 'today vs target is the headline');
+		ok(await page.locator('.group').count() >= 4, 'roles to apply to are grouped like the plan doc');
+		ok(await page.locator('.apps > li').count() === 36, 'the 36 roles still to apply to are listed');
+		ok(await page.getByRole('heading', { name: '1 follow-up due' }).count() === 1, 'the due follow-up shows in the side panel');
+		ok(await page.locator('select, input[type=number], input[type=date]').count() === 0, 'no native dropdowns, spinners or date pickers');
+		const morning = morningList(tables.career_applications, localDay());
+		ok(await page.locator('.cards > li').count() === morning.todo.length, `Morning applications lists today's ${morning.todo.length} roles`);
+		ok(await page.locator('.done-list li').count() === morning.sent.length, 'roles sent today show as done under the cards');
+		if (morning.todo.length) {
+			const first = page.locator('.cards > li').first();
+			ok(await first.locator('.fit').count() === 1 && await first.locator('.say li').count() >= 2, 'each card says why it fits and what to mention');
+			ok(await first.getByRole('link', { name: /Open posting/ }).getAttribute('href') === morning.todo[0].url, 'Open posting goes to the job page');
+			await first.getByRole('button', { name: 'Skip' }).click(); await settle();
+			ok(w('career_applications', 'PATCH').at(-1)?.body.status === 'skipped', 'Skip saves skipped');
+			ok(await page.locator('.done-list li.skip').count() === 1, 'the skipped role shows with an Undo');
+			await page.locator('.done-list li.skip').getByRole('button', { name: 'Undo' }).click(); await settle();
+			ok(w('career_applications', 'PATCH').at(-1)?.body.status === 'to_apply', 'Undo puts it back');
+			await page.locator('.cards > li').first().getByRole('button', { name: 'Applied' }).click(); await settle();
+			ok(w('career_applications', 'PATCH').at(-1)?.body.status === 'applied', 'Applied on a card saves applied');
+		}
+		await page.getByRole('button', { name: 'Mark applied' }).first().click(); await settle();
+		const p1 = w('career_applications', 'PATCH').at(-1);
+		ok(p1?.body.status === 'applied' && p1.body.applied_on === localDay() && /^\d{4}-\d\d-\d\d$/.test(p1.body.follow_up), 'Mark applied saves today and a follow-up date');
+		ok(await page.locator('.apps > li').count() === (morning.todo.length ? 34 : 35), 'the role leaves the To apply list');
+		await page.locator('.seg button', { hasText: /^Applied/ }).first().click(); await settle();
+		ok(await page.locator('.apps > li').count() === (morning.todo.length ? 4 : 3), 'the Applied filter shows the sent roles');
+		ok(await page.locator('.apps > li.due').first().getByRole('button', { name: 'Followed up' }).count() === 1, 'the due one sorts first with a Followed up button');
+		await page.locator('.apps > li.due button.main').click();
+		await page.getByRole('radiogroup', { name: /Status for/ }).getByRole('radio', { name: 'OA' }).click(); await settle();
+		ok(w('career_applications', 'PATCH').some((x) => x.body.status === 'oa'), 'a status chip moves the role along');
+		await page.getByRole('button', { name: /Add a role/ }).click();
+		await page.getByLabel('Company').fill('Acme');
+		await page.getByLabel('Role').fill('SWE Intern');
+		await page.getByLabel('Link to the posting').fill('javascript:alert(1)');
+		await page.getByRole('button', { name: 'Add', exact: true }).click(); await settle();
+		ok(w('career_applications', 'POST').length === 0, 'a non-web link is refused');
+		await page.getByLabel('Link to the posting').fill('jobs.example.com/acme/1');
+		await page.getByRole('button', { name: 'Add', exact: true }).click(); await settle();
+		const add = w('career_applications', 'POST')[0]?.body;
+		ok(add?.company === 'Acme' && add.url === 'https://jobs.example.com/acme/1' && add.source === 'manual', 'a found role is added with a clean link');
+	},
+	'career-seed': async ({ page, go, ok, w, tables }) => {
+		tables.career_applications = [];
+		await go('/career');
+		const seed = w('career_applications', 'POST')[0];
+		ok(Array.isArray(seed?.body) && seed.body.length === 40, 'an empty log gets the plan doc’s 40 roles');
+		ok(/on_conflict=user_id%2Csource_key|on_conflict=user_id,source_key/.test(seed?.query ?? ''), 'seeding can never double a role');
 	},
 	'content': async ({ page, go, ok, w, settle, tables }) => {
 		await go('/content');

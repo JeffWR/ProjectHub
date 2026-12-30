@@ -1,4 +1,5 @@
 import { PERSONAS, personaText } from '../../src/lib/personas.js';
+import { PLAN_ROLES } from '../../src/lib/career/planRoles.js';
 // Sample data for the e2e checks and screenshots. Everything here is made up.
 const U = '00000000-0000-0000-0000-00000000jeff'.replace('jeff', '0001');
 const now = new Date();
@@ -38,8 +39,16 @@ export const track = (() => {
   return t;
 })();
 
+// The plan's 40 roles, a few already moving: sent today, a follow-up due, an interview, a no.
+const career = PLAN_ROLES.map((r, i) => ({ id: `car-${i}`, user_id: U, source: 'plan', position: i, status: 'to_apply', applied_on: null, follow_up: null, referral: '', created_at: iso(daysAgo(2)), ...r }));
+Object.assign(career[0], { status: 'applied', applied_on: localDay(now), follow_up: localDay(daysAgo(-7)) });
+Object.assign(career[1], { status: 'applied', applied_on: localDay(daysAgo(9)), follow_up: localDay(daysAgo(2)) });
+Object.assign(career[2], { status: 'interview', applied_on: localDay(daysAgo(12)), follow_up: localDay(daysAgo(-2)), referral: 'A UCI alum' });
+Object.assign(career[3], { status: 'rejected', applied_on: localDay(daysAgo(20)) });
+
 export const tables = {
   tasks: [], pomodoro_sessions: [],
+  career_applications: career,
   hq_settings: { user_id: U, paused: false, share: 90, ceiling: 95, night_at: '23:30:00', tz: 'America/Los_Angeles' },
   hq_agents: [
     { id: 'a1', user_id: U, name: 'Coach', skill: 'research', area: 'Ironman', description: 'Training plan + weekly review', status: 'active', created_at: iso(daysAgo(4)) },
