@@ -10,7 +10,7 @@
 	import * as career from '$lib/career';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import DateField from '$lib/components/ui/DateField.svelte';
-	import { Shield, ExternalLink, Plus, X, Check, ChevronDown } from 'lucide-svelte';
+	import { Shield, ExternalLink, Plus, X, Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-svelte';
 
 	const { STATUSES, STATUS_LABEL, fmtShort, fmtDay } = career;
 
@@ -124,6 +124,13 @@
 	}
 
 	let openId = null;
+	let openCard = null; // the morning card showing its talking points and visa note
+	let cardRow;
+	function scrollCards(dir) {
+		const card = cardRow?.querySelector('.card');
+		const step = card ? card.getBoundingClientRect().width + 12 : 300;
+		cardRow?.scrollBy({ left: dir * step, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+	}
 	let showLog = false; // the log folds away so the cards are the page
 	async function openRow(a) {
 		showLog = true;
@@ -152,7 +159,6 @@
 		? 'Your first list from the plan. You can start any of them now.'
 		: [
 				!total ? (p.next ? `Nothing is closing soon. Next: ${p.next.n} on ${fmtDay(p.next.day)}.` : 'Nothing is closing soon.') : m.todo.length ? `${m.todo.length} left.` : 'Done for today.',
-				p.week.target ? `This week: ${p.week.done} of ${p.week.target}.` : '',
 				p.pace ? (p.pace.behind ? `${p.pace.behind} behind the plan since ${fmtShort(career.FIRST_DAY)}.` : `On pace since ${fmtShort(career.FIRST_DAY)}.`) : ''
 			]
 				.filter(Boolean)
@@ -179,10 +185,22 @@
 	</div>
 {:else}
 	<div class="career">
+		<!-- One screen: everything for today, with the cards scrolling sideways. More sits below. -->
+		<div class="screen">
 		<header class="lead">
-			<p class="kicker">Summer 2027 internships</p>
-			<h1>{#if headline.big !== ''}<span>{headline.big}</span> {/if}{headline.rest}</h1>
-			<p class="sub-lead">{subline}</p>
+			<div>
+				<p class="kicker">Summer 2027 internships</p>
+				<h1>{#if headline.big !== ''}<span>{headline.big}</span> {/if}{headline.rest}</h1>
+				<p class="sub-lead">{subline}</p>
+			</div>
+			{#if p.week.target}
+				<aside class="week" aria-label="This week">
+					<p>This week</p>
+					<b>{p.week.done} <small>/ {p.week.target} sent</small></b>
+					<div class="track"><i style="width:{Math.min(100, (100 * p.week.done) / p.week.target)}%"></i></div>
+					<p class="left">{p.week.done >= p.week.target ? 'Week done.' : `${p.week.target - p.week.done} to go by Sunday`}</p>
+				</aside>
+			{/if}
 		</header>
 
 		<div class="cols">
@@ -201,11 +219,19 @@
 					</section>
 				{/if}
 				<section class="morning" aria-labelledby="morning-h">
-					<h2 id="morning-h">Morning applications</h2>
+					<div class="morning-head">
+						<h2 id="morning-h">Morning applications</h2>
+						{#if m.todo.length > 1}
+							<div class="scroll-btns">
+								<button class="pill icon" aria-label="Scroll the cards left" on:click={() => scrollCards(-1)}><ChevronLeft size={18} /></button>
+								<button class="pill icon" aria-label="Scroll the cards right" on:click={() => scrollCards(1)}><ChevronRight size={18} /></button>
+							</div>
+						{/if}
+					</div>
 					{#if m.todo.length}
-						<ol class="cards">
+						<ol class="cards" bind:this={cardRow}>
 							{#each m.todo as a, i (a.id)}
-								<li class="card">
+								<li class="card" class:open={openCard === a.id}>
 									<div class="card-head">
 										<span class="num">{i + 1}</span>
 										<div class="title">
@@ -215,14 +241,18 @@
 										{#if a.why === 'closing'}<span class="badge hot">Closes {fmtShort(a.closes_on)}</span>
 										{:else if a.why === 'new'}<span class="badge">New posting</span>{/if}
 									</div>
-									{#if a.fit}<p class="fit"><b>Why it fits you.</b> {a.fit}</p>{/if}
-									{#if a.talking_points?.length}
-										<div class="say">
-											<b>What to mention</b>
-											<ul>{#each a.talking_points as t}<li>{t}</li>{/each}</ul>
-										</div>
+									{#if a.fit}<p class="fit">{a.fit}</p>{/if}
+									{#if a.talking_points?.length || a.cpt_note}
+										<button class="more" aria-expanded={openCard === a.id} on:click={() => (openCard = openCard === a.id ? null : a.id)}>
+											<ChevronDown size={15} /> {openCard === a.id ? 'Less' : 'What to mention'}
+										</button>
+										{#if openCard === a.id}
+											<div class="extra">
+												{#if a.talking_points?.length}<ul class="say">{#each a.talking_points as t}<li>{t}</li>{/each}</ul>{/if}
+												{#if a.cpt_note}<p class="visa"><b>Visa:</b> {a.cpt_note}</p>{/if}
+											</div>
+										{/if}
 									{/if}
-									{#if a.cpt_note}<p class="visa"><b>Visa:</b> {a.cpt_note}</p>{/if}
 									<div class="cta">
 										{#if a.url}<a class="pill" href={a.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} /> Open posting</a>{/if}
 										<button class="pill primary" on:click={() => setStatus(a, 'applied')}><Check size={15} /> Applied</button>
@@ -246,91 +276,92 @@
 					{/if}
 				</section>
 
-				<section class="log">
-					<button class="log-toggle" aria-expanded={showLog} on:click={() => (showLog = !showLog)}>
-						<ChevronDown size={18} />
-						<span>Application log</span>
-						<small>{count.to_apply} to apply · {list.length - count.to_apply} sent, skipped or held</small>
-					</button>
-					{#if showLog}
-					<div class="head">
-						<Segmented label="Show" size="sm" options={filters} value={shownFilter} on:change={(e) => ((filter = e.detail), (openId = null))} />
-						<button class="pill" aria-expanded={adding} on:click={() => (adding = !adding)}>
-							{#if adding}<X size={16} /> Close{:else}<Plus size={16} /> Add a role{/if}
-						</button>
-					</div>
-
-					{#if adding}
-						<form class="add" on:submit|preventDefault={addRole}>
-							<input aria-label="Company" placeholder="Company" bind:value={nf.company} maxlength="120" />
-							<input aria-label="Role" placeholder="Role" bind:value={nf.role} maxlength="200" />
-							<input aria-label="Link to the posting" placeholder="Link to the posting" bind:value={nf.url} />
-							<button class="pill primary" type="submit" disabled={!nf.company.trim()}>Add</button>
-						</form>
-					{/if}
-
-					{#if !rows.length}
-						<p class="empty">
-							{shownFilter === 'to_apply' ? 'Nothing left to apply to. Add a role you found, or check back for new postings.' : `No roles at ${STATUS_LABEL[shownFilter] ?? 'this step'} yet.`}
-						</p>
-					{/if}
-
-					{#each groups as g (g.name)}
-						{#if g.name}<h3 class="group">{g.name} <small>{g.rows.length}</small></h3>{/if}
-						<ul class="apps" class:flat={!g.name}>
-							{#each g.rows as a (a.id)}
-								<li id="app-{a.id}" class:open={openId === a.id} class:due={dueIds.has(a.id)}>
-									<div class="row">
-										<button class="main" aria-expanded={openId === a.id} on:click={() => (openId = openId === a.id ? null : a.id)}>
-											<span class="who"><b>{a.company}</b> {a.role}</span>
-											<span class="meta">{metaLine(a, today)}</span>
-										</button>
-										<div class="acts">
-											{#if a.url}
-												<a class="pill icon" href={a.url} target="_blank" rel="noopener noreferrer" aria-label="Open the {a.company} posting" title="Open the posting"><ExternalLink size={16} /></a>
-											{/if}
-											{#if a.status === 'to_apply'}
-												<button class="pill primary" on:click={() => setStatus(a, 'applied')}>Mark applied</button>
-											{:else if dueIds.has(a.id)}
-												<button class="pill warn" on:click={() => followedUp(a)}>Followed up</button>
-											{:else}
-												<button class="tag s-{a.status}" on:click={() => (openId = openId === a.id ? null : a.id)}>{STATUS_LABEL[a.status]}</button>
-											{/if}
-										</div>
-									</div>
-									{#if openId === a.id}
-										<div class="detail">
-											<div class="field wide">
-												<span>Status</span>
-												<Segmented label="Status for {a.company}" size="sm" options={STATUSES} value={a.status} on:change={(e) => setStatus(a, e.detail)} />
-											</div>
-											<div class="field">
-												<span>Applied on</span>
-												<DateField label="Applied on" size="sm" value={a.applied_on ?? ''} placeholder="Not yet" on:change={(e) => save(a, { applied_on: e.detail || null })} />
-											</div>
-											<div class="field">
-												<span>Follow up</span>
-												<DateField label="Follow up" size="sm" value={a.follow_up ?? ''} placeholder="No date" on:change={(e) => save(a, { follow_up: e.detail || null })} />
-											</div>
-											<label class="field">
-												<span>Referral contact</span>
-												<input value={a.referral ?? ''} placeholder="Who referred you, or who you asked" maxlength="300" on:blur={(e) => saveText(a, 'referral', e.currentTarget.value)} on:keydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-											</label>
-											<label class="field">
-												<span>Sponsorship and CPT</span>
-												<input value={a.cpt_note ?? ''} placeholder="What the posting says about visas" maxlength="500" on:blur={(e) => saveText(a, 'cpt_note', e.currentTarget.value)} on:keydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-											</label>
-										</div>
-									{/if}
-								</li>
-							{/each}
-						</ul>
-					{/each}
-					{/if}
-				</section>
 			</div>
-
 		</div>
+		</div>
+
+			<section class="log">
+				<button class="log-toggle" aria-expanded={showLog} on:click={() => (showLog = !showLog)}>
+					<ChevronDown size={18} />
+					<span>Application log</span>
+					<small>{count.to_apply} to apply · {list.length - count.to_apply} sent, skipped or held</small>
+				</button>
+				{#if showLog}
+				<div class="head">
+					<Segmented label="Show" size="sm" options={filters} value={shownFilter} on:change={(e) => ((filter = e.detail), (openId = null))} />
+					<button class="pill" aria-expanded={adding} on:click={() => (adding = !adding)}>
+						{#if adding}<X size={16} /> Close{:else}<Plus size={16} /> Add a role{/if}
+					</button>
+				</div>
+
+				{#if adding}
+					<form class="add" on:submit|preventDefault={addRole}>
+						<input aria-label="Company" placeholder="Company" bind:value={nf.company} maxlength="120" />
+						<input aria-label="Role" placeholder="Role" bind:value={nf.role} maxlength="200" />
+						<input aria-label="Link to the posting" placeholder="Link to the posting" bind:value={nf.url} />
+						<button class="pill primary" type="submit" disabled={!nf.company.trim()}>Add</button>
+					</form>
+				{/if}
+
+				{#if !rows.length}
+					<p class="empty">
+						{shownFilter === 'to_apply' ? 'Nothing left to apply to. Add a role you found, or check back for new postings.' : `No roles at ${STATUS_LABEL[shownFilter] ?? 'this step'} yet.`}
+					</p>
+				{/if}
+
+				{#each groups as g (g.name)}
+					{#if g.name}<h3 class="group">{g.name} <small>{g.rows.length}</small></h3>{/if}
+					<ul class="apps" class:flat={!g.name}>
+						{#each g.rows as a (a.id)}
+							<li id="app-{a.id}" class:open={openId === a.id} class:due={dueIds.has(a.id)}>
+								<div class="row">
+									<button class="main" aria-expanded={openId === a.id} on:click={() => (openId = openId === a.id ? null : a.id)}>
+										<span class="who"><b>{a.company}</b> {a.role}</span>
+										<span class="meta">{metaLine(a, today)}</span>
+									</button>
+									<div class="acts">
+										{#if a.url}
+											<a class="pill icon" href={a.url} target="_blank" rel="noopener noreferrer" aria-label="Open the {a.company} posting" title="Open the posting"><ExternalLink size={16} /></a>
+										{/if}
+										{#if a.status === 'to_apply'}
+											<button class="pill primary" on:click={() => setStatus(a, 'applied')}>Mark applied</button>
+										{:else if dueIds.has(a.id)}
+											<button class="pill warn" on:click={() => followedUp(a)}>Followed up</button>
+										{:else}
+											<button class="tag s-{a.status}" on:click={() => (openId = openId === a.id ? null : a.id)}>{STATUS_LABEL[a.status]}</button>
+										{/if}
+									</div>
+								</div>
+								{#if openId === a.id}
+									<div class="detail">
+										<div class="field wide">
+											<span>Status</span>
+											<Segmented label="Status for {a.company}" size="sm" options={STATUSES} value={a.status} on:change={(e) => setStatus(a, e.detail)} />
+										</div>
+										<div class="field">
+											<span>Applied on</span>
+											<DateField label="Applied on" size="sm" value={a.applied_on ?? ''} placeholder="Not yet" on:change={(e) => save(a, { applied_on: e.detail || null })} />
+										</div>
+										<div class="field">
+											<span>Follow up</span>
+											<DateField label="Follow up" size="sm" value={a.follow_up ?? ''} placeholder="No date" on:change={(e) => save(a, { follow_up: e.detail || null })} />
+										</div>
+										<label class="field">
+											<span>Referral contact</span>
+											<input value={a.referral ?? ''} placeholder="Who referred you, or who you asked" maxlength="300" on:blur={(e) => saveText(a, 'referral', e.currentTarget.value)} on:keydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+										</label>
+										<label class="field">
+											<span>Sponsorship and CPT</span>
+											<input value={a.cpt_note ?? ''} placeholder="What the posting says about visas" maxlength="500" on:blur={(e) => saveText(a, 'cpt_note', e.currentTarget.value)} on:keydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+										</label>
+									</div>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				{/each}
+				{/if}
+			</section>
 	</div>
 {/if}
 
@@ -346,6 +377,14 @@
 	h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; }
 	button { color: inherit; cursor: pointer; font: inherit; }
 
+	.lead { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+	.week { flex: 0 0 220px; margin-top: 14px; padding: 12px 16px; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--surface); }
+	.week p { font-size: 0.8rem; color: var(--text-secondary); }
+	.week b { display: block; margin-top: 2px; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+	.week small { font-size: 0.85rem; font-weight: 500; letter-spacing: 0; color: var(--text-secondary); }
+	.week .track { height: 6px; margin-top: 6px; border-radius: 3px; overflow: hidden; background: var(--track); }
+	.week .track i { display: block; height: 100%; background: var(--color-primary); }
+	.week .left { margin-top: 6px; }
 	.kicker { padding-top: 8px; font-size: 0.875rem; color: var(--text-secondary); }
 	h1 {
 		max-width: 11em;
@@ -360,6 +399,9 @@
 	.sub-lead { max-width: 36em; margin-top: 12px; line-height: 1.45; color: var(--text-secondary); }
 
 	.cols { margin-top: 22px; }
+	/* the first screen holds today; the log and anything later sit below it */
+	.screen { min-height: calc(100vh - var(--nav-h) - 24px); box-sizing: border-box; padding-bottom: 24px; }
+	.log { margin-top: 8px; }
 
 	.pill {
 		min-width: 44px;
@@ -410,8 +452,21 @@
 	.main-col { min-width: 0; display: flex; flex-direction: column; gap: 28px; }
 
 	/* Morning applications: one card per role, read top to bottom, then tap */
-	.cards { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
-	.card { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--surface); }
+	/* one row: cards share the width and scroll sideways once they don't fit */
+	.morning-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+	.scroll-btns { display: flex; gap: 6px; }
+	.cards {
+		list-style: none;
+		margin: 12px 0 0;
+		padding: 0 0 6px;
+		display: flex;
+		align-items: flex-start;
+		gap: 12px;
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		scrollbar-width: thin;
+	}
+	.card { flex: 1 0 250px; max-width: 360px; scroll-snap-align: start; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--surface); }
 	.card-head { display: flex; align-items: flex-start; gap: 12px; }
 	.num { flex-shrink: 0; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--nav-active-bg); font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); }
 	.title { flex: 1; min-width: 0; }
@@ -419,10 +474,14 @@
 	.title p { margin-top: 2px; font-size: 0.875rem; color: var(--text-secondary); line-height: 1.35; }
 	.badge { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--info); color: var(--info); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
 	.badge.hot { border-color: var(--warning); color: var(--warning); }
-	.fit { font-size: 0.9rem; line-height: 1.5; }
-	.fit b, .say b { font-weight: 650; }
-	.say { font-size: 0.875rem; line-height: 1.45; }
-	.say ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-secondary); }
+	.fit { font-size: 0.875rem; line-height: 1.45; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+	.card.open .fit, .card:hover .fit { -webkit-line-clamp: unset; line-clamp: unset; }
+	.more { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 0; border: 0; background: none; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); }
+	.more:hover { color: var(--text-primary); }
+	.more :global(svg) { transform: rotate(-90deg); transition: transform 0.15s; }
+	.more[aria-expanded='true'] :global(svg) { transform: none; }
+	.extra { display: flex; flex-direction: column; gap: 8px; }
+	.say { margin: 0; padding-left: 18px; font-size: 0.85rem; line-height: 1.45; color: var(--text-secondary); }
 	.say li + li { margin-top: 4px; }
 	.visa { font-size: 0.8rem; line-height: 1.4; color: var(--text-muted); }
 	.visa b { font-weight: 600; color: var(--text-secondary); }
@@ -512,12 +571,16 @@
 		.head { flex-direction: column; align-items: stretch; }
 		.head .pill { align-self: flex-start; }
 		.add { grid-template-columns: minmax(0, 1fr); }
-		.cards { grid-template-columns: minmax(0, 1fr); }
+		.lead { flex-direction: column; gap: 12px; }
+		.week { flex: none; width: 100%; box-sizing: border-box; margin-top: 0; }
+		.card { flex-basis: 82%; }
+		.scroll-btns { display: none; }
 		.row { flex-wrap: wrap; }
 		.acts { margin-left: auto; }
 		.detail { grid-template-columns: minmax(0, 1fr); }
 		.meta { white-space: normal; }
 	}
 	@media (prefers-reduced-motion: reduce) {
+		.log-toggle :global(svg), .more :global(svg) { transition: none; }
 	}
 </style>
