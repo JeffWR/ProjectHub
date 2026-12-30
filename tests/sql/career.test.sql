@@ -16,6 +16,11 @@ insert into career_applications (source, source_key, company, role, url) values
 insert into career_applications (source, source_key, company, role) values
 	('plan', 'plan:rubrik:swe', 'Rubrik', 'Software Engineering Intern')
 	on conflict (user_id, source_key) do nothing;
+-- a newer plan list refreshes an untouched row in place (what the page's sync sends)
+insert into career_applications (source, source_key, company, role, position, category, cpt_note, status) values
+	('plan', 'plan:rubrik:swe', 'Rubrik', 'Software Engineering Intern', 7, 'Held: wants 2028 grads', 'Grad window 2028', 'skipped')
+	on conflict (user_id, source_key) do update set position = excluded.position, category = excluded.category,
+		cpt_note = excluded.cpt_note, status = excluded.status;
 -- roles typed in have no key, so any number of them is fine
 insert into career_applications (company) values ('Startup A'), ('Startup B');
 
@@ -24,6 +29,8 @@ declare n int; t1 timestamptz; t2 timestamptz;
 begin
 	select count(*) into n from career_applications;
 	if n <> 4 then raise exception 'Jeff sees % rows, expected 4', n; end if;
+	select count(*) into n from career_applications where source_key = 'plan:rubrik:swe' and status = 'skipped' and position = 7;
+	if n <> 1 then raise exception 'plan refresh did not update the row'; end if;
 
 	-- marking applied works and touches updated_at
 	select updated_at into t1 from career_applications where company = 'Zoox';

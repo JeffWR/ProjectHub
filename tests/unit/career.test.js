@@ -77,7 +77,11 @@ test('the seed list is the plan doc’s 40 roles, each with its own key and a jo
 	assert.equal(new Set(PLAN_ROLES.map((r) => r.source_key)).size, 40);
 	assert.ok(PLAN_ROLES.every((r) => r.url.startsWith('https://') && r.company && r.role && r.category));
 	assert.ok(PLAN_ROLES.every((r) => r.fit.length > 20 && r.fit.length <= 500 && r.talking_points.length >= 2 && r.talking_points.length <= 6));
-	assert.deepEqual(PLAN_ROLES.slice(0, 5).map((r) => r.company), ['Rubrik', 'Microsoft', 'Amazon', 'Tinder', 'Zoox']);
+	assert.deepEqual(PLAN_ROLES.slice(0, 5).map((r) => r.company), ['Loop', 'Netic', 'Kira Learning', 'Microsoft', 'Amazon']);
+	// June 2029 grad: 16 best bets to apply to, 24 held back (2028 grads, no sponsorship, closed to F-1)
+	assert.equal(PLAN_ROLES.filter((r) => r.status === 'to_apply').length, 16);
+	assert.ok(PLAN_ROLES.filter((r) => r.status === 'skipped').every((r) => r.category.startsWith('Held')));
+	assert.ok(PLAN_ROLES.every((r) => r.cpt_note.length <= 500));
 });
 
 test('morning list: deadlines and new postings first, then plan roles up to the target, no fixed count', () => {
@@ -106,4 +110,48 @@ test('morning list: deadlines and new postings first, then plan roles up to the 
 	assert.deepEqual(m.todo.map((a) => a.company), ['P2', 'P3', 'P4', 'P5']);
 	// before the plan starts, the first day's 5 are ready
 	assert.equal(c.morningList(plan, '2026-12-30').todo.length, 5);
+});
+
+test('the plan list refreshes only rows Jeff has not acted on, and never deletes', () => {
+	const t0 = '2026-12-30T17:54:37Z';
+	const row = (key, o = {}) => ({ id: key, source: 'plan', source_key: key, status: 'to_apply', category: 'Big tech', position: 9, cpt_note: 'old', created_at: t0, updated_at: t0, ...o });
+	const plan = [
+		{ source_key: 'a', company: 'A', category: 'Best bets', cpt_note: 'new', status: 'to_apply' },
+		{ source_key: 'b', company: 'B', category: 'Held: wants 2028 grads', cpt_note: 'new', status: 'skipped' },
+		{ source_key: 'c', company: 'C', category: 'Best bets', cpt_note: 'new', status: 'to_apply' },
+		{ source_key: 'd', company: 'D', category: 'Best bets', cpt_note: 'new', status: 'to_apply' },
+		{ source_key: 'e', company: 'E', category: 'Held: no sponsorship', cpt_note: 'new', status: 'skipped' },
+		{ source_key: 'f', company: 'F', category: 'Best bets', cpt_note: 'new', status: 'to_apply' },
+		{ source_key: 'g', company: 'G', category: 'Best bets', cpt_note: 'new', status: 'to_apply' }
+	];
+	const existing = [
+		row('a'), // untouched: takes the new order and note
+		row('b'), // untouched: now held back
+		row('c', { status: 'applied', applied_on: '2026-12-31' }), // applied: his
+		row('d', { status: 'skipped', updated_at: '2026-12-31T10:00:00Z' }), // he skipped it: his
+		row('e', { status: 'to_apply', category: 'Held: no sponsorship', updated_at: '2026-12-31T10:00:00Z' }), // he un-held it: his
+		row('f', { cpt_note: 'my own note', updated_at: '2026-12-31T10:00:00Z' }), // edited note is kept
+		row('x', { source: 'manual', source_key: null }) // added by hand
+	];
+	const { missing, stale } = c.planChanges(existing, plan);
+	assert.deepEqual(missing.map((r) => r.source_key), ['g']);
+	assert.deepEqual(stale.map((r) => r.source_key), ['a', 'b', 'f']);
+	assert.deepEqual([stale[0].position, stale[0].cpt_note, stale[0].category], [0, 'new', 'Best bets']);
+	assert.equal(stale[1].status, 'skipped');
+	assert.equal(stale[2].cpt_note, 'my own note');
+	// running it again on the refreshed rows changes nothing
+	const after = existing.map((a) => stale.find((s) => s.source_key === a.source_key) ? { ...a, ...stale.find((s) => s.source_key === a.source_key), updated_at: '2026-12-31T11:00:00Z' } : a);
+	assert.deepEqual(c.planChanges([...after, { ...missing[0], id: 'g', created_at: t0, updated_at: t0 }], plan), { missing: [], stale: [] });
+});
+
+test('held roles stay out of Morning applications and out of the skipped-today list', () => {
+	const now = new Date(2027, 0, 5, 9).toISOString();
+	const apps = [
+		app({ company: 'Held', status: 'skipped', category: 'Held: wants 2028 grads', updated_at: now, position: 0, created_at: '2026-12-28T10:00:00Z' }),
+		app({ company: 'Mine', status: 'skipped', category: 'Best bets', updated_at: now, position: 1, created_at: '2026-12-28T10:00:00Z' }),
+		app({ company: 'Open', category: 'Best bets', position: 2, created_at: '2026-12-28T10:00:00Z' })
+	];
+	const m = c.morningList(apps, '2027-01-05');
+	assert.deepEqual(m.todo.map((a) => a.company), ['Open']);
+	assert.deepEqual(m.skipped.map((a) => a.company), ['Mine']);
 });
