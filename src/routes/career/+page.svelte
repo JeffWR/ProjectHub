@@ -124,7 +124,6 @@
 	}
 
 	let openId = null;
-	let openCard = null; // the morning card showing its talking points and visa note
 	let cardRow;
 	function scrollCards(dir) {
 		const card = cardRow?.querySelector('.card');
@@ -199,6 +198,13 @@
 					<b>{p.week.done} <small>/ {p.week.target} sent</small></b>
 					<div class="track"><i style="width:{Math.min(100, (100 * p.week.done) / p.week.target)}%"></i></div>
 					<p class="left">{p.week.done >= p.week.target ? 'Week done.' : `${p.week.target - p.week.done} to go by Sunday`}</p>
+					<dl>
+						<div><dt>Today</dt><dd>{m.sent.length} of {total} sent</dd></div>
+						<div><dt>Since {fmtShort(career.FIRST_DAY)}</dt><dd>{p.pace ? `${p.pace.done} sent${p.pace.behind ? `, ${p.pace.behind} behind` : ', on pace'}` : 'starts Sun'}</dd></div>
+						<div><dt>Waiting to hear</dt><dd>{count.applied + count.oa}</dd></div>
+						<div><dt>Interviews</dt><dd>{count.interview}</dd></div>
+						<div><dt>Follow-ups due</dt><dd class:warn={due.length}>{due.length}</dd></div>
+					</dl>
 				</aside>
 			{/if}
 		</header>
@@ -231,7 +237,7 @@
 					{#if m.todo.length}
 						<ol class="cards" bind:this={cardRow}>
 							{#each m.todo as a, i (a.id)}
-								<li class="card" class:open={openCard === a.id}>
+								<li class="card">
 									<div class="card-head">
 										<span class="num">{i + 1}</span>
 										<div class="title">
@@ -242,17 +248,13 @@
 										{:else if a.why === 'new'}<span class="badge">New posting</span>{/if}
 									</div>
 									{#if a.fit}<p class="fit">{a.fit}</p>{/if}
-									{#if a.talking_points?.length || a.cpt_note}
-										<button class="more" aria-expanded={openCard === a.id} on:click={() => (openCard = openCard === a.id ? null : a.id)}>
-											<ChevronDown size={15} /> {openCard === a.id ? 'Less' : 'What to mention'}
-										</button>
-										{#if openCard === a.id}
-											<div class="extra">
-												{#if a.talking_points?.length}<ul class="say">{#each a.talking_points as t}<li>{t}</li>{/each}</ul>{/if}
-												{#if a.cpt_note}<p class="visa"><b>Visa:</b> {a.cpt_note}</p>{/if}
-											</div>
-										{/if}
+									{#if a.talking_points?.length}
+										<div class="extra">
+											<b class="say-h">What to mention</b>
+											<ul class="say">{#each a.talking_points as t}<li>{t}</li>{/each}</ul>
+										</div>
 									{/if}
+									{#if a.cpt_note}<p class="visa"><b>Visa:</b> {a.cpt_note}</p>{/if}
 									<div class="cta">
 										{#if a.url}<a class="pill" href={a.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} /> Open posting</a>{/if}
 										<button class="pill primary" on:click={() => setStatus(a, 'applied')}><Check size={15} /> Applied</button>
@@ -378,13 +380,18 @@
 	button { color: inherit; cursor: pointer; font: inherit; }
 
 	.lead { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
-	.week { flex: 0 0 220px; margin-top: 14px; padding: 12px 16px; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--surface); }
+	.week { flex: 0 0 290px; margin-top: 14px; padding: 12px 16px; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--surface); }
 	.week p { font-size: 0.8rem; color: var(--text-secondary); }
 	.week b { display: block; margin-top: 2px; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 	.week small { font-size: 0.85rem; font-weight: 500; letter-spacing: 0; color: var(--text-secondary); }
 	.week .track { height: 6px; margin-top: 6px; border-radius: 3px; overflow: hidden; background: var(--track); }
 	.week .track i { display: block; height: 100%; background: var(--color-primary); }
 	.week .left { margin-top: 6px; }
+	.week dl { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+	.week dl div { display: flex; justify-content: space-between; gap: 12px; font-size: 0.82rem; }
+	.week dt { color: var(--text-secondary); }
+	.week dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+	.week dd.warn { color: var(--warning); }
 	.kicker { padding-top: 8px; font-size: 0.875rem; color: var(--text-secondary); }
 	h1 {
 		max-width: 11em;
@@ -466,7 +473,7 @@
 		scroll-snap-type: x mandatory;
 		scrollbar-width: thin;
 	}
-	.card { flex: 1 0 250px; max-width: 360px; scroll-snap-align: start; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--surface); }
+	.card { flex: 0 0 min(360px, 86%); align-self: stretch; scroll-snap-align: start; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--surface); }
 	.card-head { display: flex; align-items: flex-start; gap: 12px; }
 	.num { flex-shrink: 0; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--nav-active-bg); font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); }
 	.title { flex: 1; min-width: 0; }
@@ -474,13 +481,9 @@
 	.title p { margin-top: 2px; font-size: 0.875rem; color: var(--text-secondary); line-height: 1.35; }
 	.badge { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--info); color: var(--info); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
 	.badge.hot { border-color: var(--warning); color: var(--warning); }
-	.fit { font-size: 0.875rem; line-height: 1.45; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-	.card.open .fit, .card:hover .fit { -webkit-line-clamp: unset; line-clamp: unset; }
-	.more { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 0; border: 0; background: none; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); }
-	.more:hover { color: var(--text-primary); }
-	.more :global(svg) { transform: rotate(-90deg); transition: transform 0.15s; }
-	.more[aria-expanded='true'] :global(svg) { transform: none; }
-	.extra { display: flex; flex-direction: column; gap: 8px; }
+	.fit { font-size: 0.9rem; line-height: 1.5; }
+	.extra { display: flex; flex-direction: column; gap: 4px; }
+	.say-h { font-size: 0.8rem; font-weight: 650; }
 	.say { margin: 0; padding-left: 18px; font-size: 0.85rem; line-height: 1.45; color: var(--text-secondary); }
 	.say li + li { margin-top: 4px; }
 	.visa { font-size: 0.8rem; line-height: 1.4; color: var(--text-muted); }
@@ -573,7 +576,6 @@
 		.add { grid-template-columns: minmax(0, 1fr); }
 		.lead { flex-direction: column; gap: 12px; }
 		.week { flex: none; width: 100%; box-sizing: border-box; margin-top: 0; }
-		.card { flex-basis: 82%; }
 		.scroll-btns { display: none; }
 		.row { flex-wrap: wrap; }
 		.acts { margin-left: auto; }
@@ -581,6 +583,6 @@
 		.meta { white-space: normal; }
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.log-toggle :global(svg), .more :global(svg) { transition: none; }
+		.log-toggle :global(svg) { transition: none; }
 	}
 </style>

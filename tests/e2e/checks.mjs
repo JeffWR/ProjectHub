@@ -177,9 +177,8 @@ export const checks = {
 		ok(await page.locator('.done-list li').count() === morning.sent.length, 'roles sent today show as done under the cards');
 		if (morning.todo.length) {
 			const first = page.locator('.cards > li').first();
-			ok(await first.locator('.fit').count() === 1 && await first.locator('.say li').count() === 0, 'each card says why it fits, with the details folded');
-			await first.getByRole('button', { name: 'What to mention' }).click();
-			ok(await first.locator('.say li').count() >= 2, 'What to mention opens the talking points and visa note');
+			ok(await first.locator('.fit').count() === 1 && await first.locator('.say li').count() >= 2 && await first.locator('.visa').count() === 1, 'each card shows why it fits, what to mention and the visa note with no click');
+			ok(await page.locator('.cards button.more').count() === 0, 'no extra clicks to open a card');
 			ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.cards > li')].map((li) => li.getBoundingClientRect().top); return new Set(r.map(Math.round)).size === 1; }), 'the cards sit in one row');
 			ok(await first.getByRole('link', { name: /Open posting/ }).getAttribute('href') === morning.todo[0].url, 'Open posting goes to the job page');
 			await first.getByRole('button', { name: 'Skip' }).click(); await settle();
