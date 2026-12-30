@@ -163,7 +163,10 @@ export const checks = {
 	'career': async ({ page, go, ok, w, settle, tables }) => {
 		await go('/career');
 		ok(w('career_applications', 'POST').length === 0, 'no seeding or refresh when the log already matches the plan');
-		ok(/sent today|applications on/.test(await page.locator('h1').innerText()), 'today vs target is the headline');
+		ok(/sent today|ready for/.test(await page.locator('h1').innerText()), 'today vs target is the headline');
+		ok(await page.locator('aside').count() === 0, 'no side panel: the cards take the page');
+		ok(await page.locator('.apps').count() === 0, 'the log starts folded away');
+		await page.getByRole('button', { name: /Application log/ }).click(); await settle();
 		ok(await page.locator('.group').count() >= 4, 'roles to apply to are grouped like the plan doc');
 		const toApply = tables.career_applications.filter((a) => a.status === 'to_apply').length;
 		ok(await page.locator('.apps > li').count() === toApply, `the ${toApply} roles still to apply to are listed`);
