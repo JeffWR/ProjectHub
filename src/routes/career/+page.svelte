@@ -193,17 +193,20 @@
 				<p class="sub-lead">{subline}</p>
 			</div>
 			{#if p.week.target}
+				<!-- One row of numbers beside the title: it grows to the left, never down. -->
 				<aside class="week" aria-label="This week">
-					<p>This week</p>
-					<b>{p.week.done} <small>/ {p.week.target} sent</small></b>
-					<div class="track"><i style="width:{Math.min(100, (100 * p.week.done) / p.week.target)}%"></i></div>
-					<p class="left">{p.week.done >= p.week.target ? 'Week done.' : `${p.week.target - p.week.done} to go by Sunday`}</p>
 					<dl>
-						<div><dt>Today</dt><dd>{m.sent.length} of {total} sent</dd></div>
-						<div><dt>Since {fmtShort(career.FIRST_DAY)}</dt><dd>{p.pace ? `${p.pace.done} sent${p.pace.behind ? `, ${p.pace.behind} behind` : ', on pace'}` : 'starts Sun'}</dd></div>
-						<div><dt>Waiting to hear</dt><dd>{count.applied + count.oa}</dd></div>
-						<div><dt>Interviews</dt><dd>{count.interview}</dd></div>
-						<div><dt>Follow-ups due</dt><dd class:warn={due.length}>{due.length}</dd></div>
+						<div class="main">
+							<dt>This week</dt>
+							<dd><b>{p.week.done}</b> / {p.week.target} sent</dd>
+							<div class="track"><i style="width:{Math.min(100, (100 * p.week.done) / p.week.target)}%"></i></div>
+							<span>{p.week.done >= p.week.target ? 'Week done' : `${p.week.target - p.week.done} to go by Sunday`}</span>
+						</div>
+						<div><dt>Today</dt><dd><b>{m.sent.length}</b> / {total}</dd><span>sent</span></div>
+						<div><dt>Since {fmtShort(career.FIRST_DAY)}</dt><dd><b>{p.pace ? p.pace.done : 0}</b></dd><span>{p.pace ? (p.pace.behind ? `${p.pace.behind} behind` : 'on pace') : 'starts Sun'}</span></div>
+						<div><dt>Waiting</dt><dd><b>{count.applied + count.oa}</b></dd><span>to hear back</span></div>
+						<div><dt>Interviews</dt><dd><b>{count.interview}</b></dd><span>&nbsp;</span></div>
+						<div class:warn={due.length}><dt>Follow-ups</dt><dd><b>{due.length}</b></dd><span>due</span></div>
 					</dl>
 				</aside>
 			{/if}
@@ -380,18 +383,20 @@
 	button { color: inherit; cursor: pointer; font: inherit; }
 
 	.lead { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
-	.week { flex: 0 0 290px; margin-top: 14px; padding: 12px 16px; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--surface); }
-	.week p { font-size: 0.8rem; color: var(--text-secondary); }
-	.week b { display: block; margin-top: 2px; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-	.week small { font-size: 0.85rem; font-weight: 500; letter-spacing: 0; color: var(--text-secondary); }
-	.week .track { height: 6px; margin-top: 6px; border-radius: 3px; overflow: hidden; background: var(--track); }
+	.lead > div:first-child { flex: 1 1 auto; min-width: 0; }
+	.week { flex: 0 1 auto; align-self: flex-end; min-width: 0; overflow-x: auto; scrollbar-width: thin; padding: 12px 18px; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--surface); }
+	.week dl { margin: 0; display: flex; gap: 0; }
+	.week dl > div { display: flex; flex-direction: column; gap: 2px; padding: 0 16px; border-left: 1px solid var(--border); white-space: nowrap; }
+	.week dl > div:first-child { padding-left: 0; border-left: 0; }
+	.week dl > div:last-child { padding-right: 0; }
+	.week dl > div.main { min-width: 150px; }
+	.week dt { font-size: 0.75rem; color: var(--text-secondary); }
+	.week dd { margin: 0; font-size: 0.85rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+	.week dd b { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.03em; color: var(--text-primary); }
+	.week span { font-size: 0.75rem; color: var(--text-muted); }
+	.week .warn b, .week .warn span { color: var(--warning); }
+	.week .track { height: 5px; margin: 3px 0 1px; border-radius: 3px; overflow: hidden; background: var(--track); }
 	.week .track i { display: block; height: 100%; background: var(--color-primary); }
-	.week .left { margin-top: 6px; }
-	.week dl { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
-	.week dl div { display: flex; justify-content: space-between; gap: 12px; font-size: 0.82rem; }
-	.week dt { color: var(--text-secondary); }
-	.week dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-	.week dd.warn { color: var(--warning); }
 	.kicker { padding-top: 8px; font-size: 0.875rem; color: var(--text-secondary); }
 	h1 {
 		max-width: 11em;
@@ -575,7 +580,7 @@
 		.head .pill { align-self: flex-start; }
 		.add { grid-template-columns: minmax(0, 1fr); }
 		.lead { flex-direction: column; gap: 12px; }
-		.week { flex: none; width: 100%; box-sizing: border-box; margin-top: 0; }
+		.week { flex: none; align-self: stretch; overflow-x: auto; }
 		.scroll-btns { display: none; }
 		.row { flex-wrap: wrap; }
 		.acts { margin-left: auto; }
