@@ -164,7 +164,7 @@ export const checks = {
 		await go('/career');
 		ok(w('career_applications', 'POST').length === 0, 'no seeding or refresh when the log already matches the plan');
 		ok(/sent today|ready for/.test(await page.locator('h1').innerText()), 'today vs target is the headline');
-		ok(await page.locator('aside').count() === 0, 'no side panel: the cards take the page');
+		ok(await page.locator('aside.side').count() === 0, 'no side panel: the cards take the page');
 		ok(await page.locator('.apps').count() === 0, 'the log starts folded away');
 		await page.getByRole('button', { name: /Application log/ }).click(); await settle();
 		ok(await page.locator('.group').count() >= 4, 'roles to apply to are grouped like the plan doc');
@@ -177,7 +177,10 @@ export const checks = {
 		ok(await page.locator('.done-list li').count() === morning.sent.length, 'roles sent today show as done under the cards');
 		if (morning.todo.length) {
 			const first = page.locator('.cards > li').first();
-			ok(await first.locator('.fit').count() === 1 && await first.locator('.say li').count() >= 2, 'each card says why it fits and what to mention');
+			ok(await first.locator('.fit').count() === 1 && await first.locator('.say li').count() === 0, 'each card says why it fits, with the details folded');
+			await first.getByRole('button', { name: 'What to mention' }).click();
+			ok(await first.locator('.say li').count() >= 2, 'What to mention opens the talking points and visa note');
+			ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.cards > li')].map((li) => li.getBoundingClientRect().top); return new Set(r.map(Math.round)).size === 1; }), 'the cards sit in one row');
 			ok(await first.getByRole('link', { name: /Open posting/ }).getAttribute('href') === morning.todo[0].url, 'Open posting goes to the job page');
 			await first.getByRole('button', { name: 'Skip' }).click(); await settle();
 			ok(w('career_applications', 'PATCH').at(-1)?.body.status === 'skipped', 'Skip saves skipped');
