@@ -48,6 +48,7 @@ test('marking applied sets today and a follow-up a week out; going back clears t
 	assert.deepEqual(c.patchForStatus(sent, 'oa', '2027-01-06'), { status: 'oa' });
 	assert.deepEqual(c.patchForStatus(sent, 'rejected', '2027-01-06'), { status: 'rejected', follow_up: null });
 	assert.deepEqual(c.patchForStatus(sent, 'to_apply', '2027-01-06'), { status: 'to_apply', applied_on: null, follow_up: null });
+	assert.deepEqual(c.patchForStatus(a, 'skipped', '2027-01-06'), { status: 'skipped', follow_up: null });
 	// a role that skipped straight to interview still gets a date and a follow-up
 	assert.deepEqual(c.patchForStatus(a, 'interview', '2027-01-06'), { status: 'interview', applied_on: '2027-01-06', follow_up: '2027-01-13' });
 });
@@ -60,7 +61,7 @@ test('follow-ups due: only roles still waiting on the company', () => {
 		app({ company: 'D', status: 'applied', follow_up: '2027-01-20' })
 	];
 	assert.deepEqual(c.followUpsDue(apps, '2027-01-11').map((a) => a.company), ['B', 'A']);
-	assert.deepEqual(c.counts(apps), { to_apply: 0, applied: 2, oa: 0, interview: 1, offer: 0, rejected: 1 });
+	assert.deepEqual(c.counts(apps), { to_apply: 0, applied: 2, oa: 0, interview: 1, offer: 0, rejected: 1, skipped: 0 });
 });
 
 test('only web links get into an href', () => {
@@ -75,5 +76,34 @@ test('the seed list is the plan doc’s 40 roles, each with its own key and a jo
 	assert.equal(PLAN_ROLES.length, 40);
 	assert.equal(new Set(PLAN_ROLES.map((r) => r.source_key)).size, 40);
 	assert.ok(PLAN_ROLES.every((r) => r.url.startsWith('https://') && r.company && r.role && r.category));
+	assert.ok(PLAN_ROLES.every((r) => r.fit.length > 20 && r.fit.length <= 500 && r.talking_points.length >= 2 && r.talking_points.length <= 6));
 	assert.deepEqual(PLAN_ROLES.slice(0, 5).map((r) => r.company), ['Rubrik', 'Microsoft', 'Amazon', 'Tinder', 'Zoox']);
+});
+
+test('morning list: deadlines and new postings first, then plan roles up to the target, no fixed count', () => {
+	const plan = Array.from({ length: 10 }, (_, i) => app({ company: 'P' + i, position: i, created_at: '2026-12-28T10:00:00Z', source: 'plan' }));
+	const closing = app({ company: 'Closing', closes_on: '2027-01-07', created_at: '2026-12-29T10:00:00Z' });
+	const closingLater = app({ company: 'Later', closes_on: '2027-01-14', created_at: '2026-12-29T10:00:00Z' });
+	const closed = app({ company: 'Closed', closes_on: '2027-01-02', created_at: '2026-12-29T10:00:00Z' });
+	const fresh = app({ company: 'Fresh', source: 'simplify', created_at: '2027-01-04T18:00:00Z' });
+	const apps = [...plan, closing, closingLater, closed, fresh];
+	// Tue Jan 5: target 5 = 2 urgent + 3 plan roles
+	let m = c.morningList(apps, '2027-01-05');
+	assert.deepEqual(m.todo.map((a) => a.company), ['Closing', 'Fresh', 'P0', 'P1', 'P2']);
+	assert.deepEqual(m.todo.map((a) => a.why), ['closing', 'new', null, null, null]);
+	// a busy day: 7 urgent roles all show even though the target is 5
+	const busy = Array.from({ length: 7 }, (_, i) => app({ company: 'U' + i, closes_on: '2027-01-08', created_at: '2026-12-28T10:00:00Z' }));
+	m = c.morningList([...plan, ...busy], '2027-01-05');
+	assert.equal(m.todo.length, 7);
+	// a Saturday: no target, only what can't wait
+	m = c.morningList(apps, '2027-01-09');
+	assert.deepEqual(m.todo.map((a) => a.company), ['Later']);
+	// sent today stay listed as done and count toward the target; skipped today show apart
+	const sent = [{ ...plan[0], status: 'applied', applied_on: '2027-01-05' }, { ...plan[1], status: 'skipped', updated_at: new Date(2027, 0, 5, 9).toISOString() }];
+	m = c.morningList([...sent, ...plan.slice(2)], '2027-01-05');
+	assert.deepEqual(m.sent.map((a) => a.company), ['P0']);
+	assert.deepEqual(m.skipped.map((a) => a.company), ['P1']);
+	assert.deepEqual(m.todo.map((a) => a.company), ['P2', 'P3', 'P4', 'P5']);
+	// before the plan starts, the first day's 5 are ready
+	assert.equal(c.morningList(plan, '2026-12-30').todo.length, 5);
 });

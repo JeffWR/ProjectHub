@@ -32,6 +32,13 @@ begin
 	select updated_at into t2 from career_applications where company = 'Zoox';
 	if t2 <= t1 then raise exception 'updated_at not touched'; end if;
 
+	-- skipping is a status of its own, and a card's fit and points save
+	update career_applications set status = 'skipped', fit = 'Fits.', talking_points = array['a', 'b'] where company = 'Startup B';
+	begin
+		update career_applications set talking_points = array['1','2','3','4','5','6','7'] where company = 'Startup B';
+		raise exception 'LEAK: 7 talking points accepted';
+	exception when check_violation then null; end;
+
 	-- refused: unknown status, a non-web link, an empty company
 	begin
 		update career_applications set status = 'ghosted' where company = 'Zoox';

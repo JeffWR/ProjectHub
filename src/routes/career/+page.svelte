@@ -1,14 +1,16 @@
 <script>
-	// Career: the internship log. Today's target against what went out, follow-ups that are
-	// due, and every role with its status. The plan doc's roles fill in by themselves, a tap
-	// moves a role along (dates follow on their own), and only a role found elsewhere is typed.
+	// Career: Morning applications first. Each day the page picks the roles to send (anything
+	// closing within a week, new postings, then plan roles up to the day's target; no fixed
+	// count), with why each fits and what to mention. One tap marks it applied or skips it.
+	// Under it: follow-ups that are due and the full log. The plan doc's roles fill in by
+	// themselves, dates follow on their own, and only a role found elsewhere is typed in.
 	import { onMount, tick } from 'svelte';
 	import { user } from '$lib/stores/auth';
 	import { addToast } from '$lib/stores/toast';
 	import * as career from '$lib/career';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import DateField from '$lib/components/ui/DateField.svelte';
-	import { Shield, ExternalLink, Plus, X } from 'lucide-svelte';
+	import { Shield, ExternalLink, Plus, X, Check } from 'lucide-svelte';
 
 	const { STATUSES, STATUS_LABEL, fmtShort, fmtDay } = career;
 
@@ -47,7 +49,8 @@
 	// ── Saving: show the change at once, put it back if the save fails ───────
 	async function save(a, patch, msg = '') {
 		const before = apps.find((x) => x.id === a.id);
-		apps = apps.map((x) => (x.id === a.id ? { ...x, ...patch } : x));
+		const stamp = new Date().toISOString(); // so a skip shows as today's before the reload
+		apps = apps.map((x) => (x.id === a.id ? { ...x, ...patch, updated_at: stamp } : x));
 		try {
 			await career.updateApplication(a.id, patch);
 			if (msg) addToast(msg, 'success');
@@ -61,7 +64,9 @@
 		const msg =
 			status === 'applied' && a.status === 'to_apply'
 				? `${a.company} marked applied. Follow up ${fmtShort(patch.follow_up)}.`
-				: '';
+				: status === 'skipped' && a.status === 'to_apply'
+					? `Skipped ${a.company}.`
+					: '';
 		save(a, patch, msg);
 	}
 	const followedUp = (a) =>
@@ -94,7 +99,8 @@
 	$: p = career.progress(list, today);
 	$: due = career.followUpsDue(list, today);
 	$: count = career.counts(list);
-	$: upNext = career.sortApps(list.filter((a) => a.status === 'to_apply'), today).slice(0, 3);
+	$: m = career.morningList(list, today);
+	$: total = m.sent.length + m.todo.length;
 
 	let filter = null; // null: To apply while there is any, else Applied
 	$: shownFilter = filter ?? (count.to_apply ? 'to_apply' : 'applied');
@@ -134,22 +140,20 @@
 	}
 	const pct = (done, target) => (target ? Math.min(100, (100 * done) / target) : 0);
 
-	$: headline =
-		p.today.target > 0
-			? { big: p.today.done, rest: `of ${p.today.target} sent today` }
-			: p.next && today < career.FIRST_DAY
-				? { big: p.next.n, rest: `applications on ${fmtDay(p.next.day)}` }
-				: { big: p.today.done, rest: p.today.done === 1 ? 'application sent today' : 'applications sent today' };
-	$: subline =
-		today < career.FIRST_DAY
-			? 'That’s when the plan’s daily target starts. Your list is ready below.'
-			: [
-					p.today.target && p.today.done >= p.today.target ? 'Done for today.' : '',
-					p.today.target ? '' : 'No target today.',
-					p.pace ? (p.pace.behind ? `${p.pace.behind} behind the plan since ${fmtShort(career.FIRST_DAY)}.` : `On pace since ${fmtShort(career.FIRST_DAY)}.`) : ''
-				]
-					.filter(Boolean)
-					.join(' ');
+	$: early = today < career.FIRST_DAY;
+	$: headline = early
+		? { big: m.todo.length, rest: `ready for ${fmtDay(career.FIRST_DAY)}` }
+		: total
+			? { big: m.sent.length, rest: `of ${total} sent today` }
+			: { big: '', rest: 'Nothing to send today' };
+	$: subline = early
+		? 'Your first list from the plan. You can start any of them now.'
+		: [
+				!total ? (p.next ? `Nothing is closing soon. Next: ${p.next.n} on ${fmtDay(p.next.day)}.` : 'Nothing is closing soon.') : m.todo.length ? `${m.todo.length} left.` : 'Done for today.',
+				p.pace ? (p.pace.behind ? `${p.pace.behind} behind the plan since ${fmtShort(career.FIRST_DAY)}.` : `On pace since ${fmtShort(career.FIRST_DAY)}.`) : ''
+			]
+				.filter(Boolean)
+				.join(' ');
 </script>
 
 <svelte:head><title>Career · ProjectHub</title></svelte:head>
@@ -174,102 +178,148 @@
 	<div class="career">
 		<header class="lead">
 			<p class="kicker">Summer 2027 internships</p>
-			<h1><span>{headline.big}</span> {headline.rest}</h1>
+			<h1>{#if headline.big !== ''}<span>{headline.big}</span> {/if}{headline.rest}</h1>
 			<p class="sub-lead">{subline}</p>
 		</header>
 
 		<div class="cols">
-			<section class="log" aria-label="Applications">
-				<div class="head">
-					<Segmented label="Show" size="sm" options={filters} value={shownFilter} on:change={(e) => ((filter = e.detail), (openId = null))} />
-					<button class="pill" aria-expanded={adding} on:click={() => (adding = !adding)}>
-						{#if adding}<X size={16} /> Close{:else}<Plus size={16} /> Add a role{/if}
-					</button>
-				</div>
-
-				{#if adding}
-					<form class="add" on:submit|preventDefault={addRole}>
-						<input aria-label="Company" placeholder="Company" bind:value={nf.company} maxlength="120" />
-						<input aria-label="Role" placeholder="Role" bind:value={nf.role} maxlength="200" />
-						<input aria-label="Link to the posting" placeholder="Link to the posting" bind:value={nf.url} />
-						<button class="pill primary" type="submit" disabled={!nf.company.trim()}>Add</button>
-					</form>
-				{/if}
-
-				{#if !rows.length}
-					<p class="empty">
-						{shownFilter === 'to_apply' ? 'Nothing left to apply to. Add a role you found, or check back for new postings.' : `No roles at ${STATUS_LABEL[shownFilter] ?? 'this step'} yet.`}
-					</p>
-				{/if}
-
-				{#each groups as g (g.name)}
-					{#if g.name}<h3 class="group">{g.name} <small>{g.rows.length}</small></h3>{/if}
-					<ul class="apps" class:flat={!g.name}>
-						{#each g.rows as a (a.id)}
-							<li id="app-{a.id}" class:open={openId === a.id} class:due={dueIds.has(a.id)}>
-								<div class="row">
-									<button class="main" aria-expanded={openId === a.id} on:click={() => (openId = openId === a.id ? null : a.id)}>
-										<span class="who"><b>{a.company}</b> {a.role}</span>
-										<span class="meta">{metaLine(a, today)}</span>
-									</button>
-									<div class="acts">
-										{#if a.url}
-											<a class="pill icon" href={a.url} target="_blank" rel="noopener noreferrer" aria-label="Open the {a.company} posting" title="Open the posting"><ExternalLink size={16} /></a>
-										{/if}
-										{#if a.status === 'to_apply'}
-											<button class="pill primary" on:click={() => setStatus(a, 'applied')}>Mark applied</button>
-										{:else if dueIds.has(a.id)}
-											<button class="pill warn" on:click={() => followedUp(a)}>Followed up</button>
-										{:else}
-											<button class="tag s-{a.status}" on:click={() => (openId = openId === a.id ? null : a.id)}>{STATUS_LABEL[a.status]}</button>
-										{/if}
+			<div class="main-col">
+				<section class="morning" aria-labelledby="morning-h">
+					<h2 id="morning-h">Morning applications</h2>
+					{#if m.todo.length}
+						<ol class="cards">
+							{#each m.todo as a, i (a.id)}
+								<li class="card">
+									<div class="card-head">
+										<span class="num">{i + 1}</span>
+										<div class="title">
+											<h3>{a.company}</h3>
+											<p>{a.role}{a.location ? ` · ${a.location}` : ''}</p>
+										</div>
+										{#if a.why === 'closing'}<span class="badge hot">Closes {fmtShort(a.closes_on)}</span>
+										{:else if a.why === 'new'}<span class="badge">New posting</span>{/if}
 									</div>
-								</div>
-								{#if openId === a.id}
-									<div class="detail">
-										<div class="field wide">
-											<span>Status</span>
-											<Segmented label="Status for {a.company}" size="sm" options={STATUSES} value={a.status} on:change={(e) => setStatus(a, e.detail)} />
+									{#if a.fit}<p class="fit"><b>Why it fits you.</b> {a.fit}</p>{/if}
+									{#if a.talking_points?.length}
+										<div class="say">
+											<b>What to mention</b>
+											<ul>{#each a.talking_points as t}<li>{t}</li>{/each}</ul>
 										</div>
-										<div class="field">
-											<span>Applied on</span>
-											<DateField label="Applied on" size="sm" value={a.applied_on ?? ''} placeholder="Not yet" on:change={(e) => save(a, { applied_on: e.detail || null })} />
-										</div>
-										<div class="field">
-											<span>Follow up</span>
-											<DateField label="Follow up" size="sm" value={a.follow_up ?? ''} placeholder="No date" on:change={(e) => save(a, { follow_up: e.detail || null })} />
-										</div>
-										<label class="field">
-											<span>Referral contact</span>
-											<input value={a.referral ?? ''} placeholder="Who referred you, or who you asked" maxlength="300" on:blur={(e) => saveText(a, 'referral', e.currentTarget.value)} on:keydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-										</label>
-										<label class="field">
-											<span>Sponsorship and CPT</span>
-											<input value={a.cpt_note ?? ''} placeholder="What the posting says about visas" maxlength="500" on:blur={(e) => saveText(a, 'cpt_note', e.currentTarget.value)} on:keydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-										</label>
+									{/if}
+									{#if a.cpt_note}<p class="visa"><b>Visa:</b> {a.cpt_note}</p>{/if}
+									<div class="cta">
+										{#if a.url}<a class="pill" href={a.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} /> Open posting</a>{/if}
+										<button class="pill primary" on:click={() => setStatus(a, 'applied')}><Check size={15} /> Applied</button>
+										<button class="pill ghost" on:click={() => setStatus(a, 'skipped')}>Skip</button>
 									</div>
-								{/if}
-							</li>
-						{/each}
-					</ul>
-				{/each}
-			</section>
+								</li>
+							{/each}
+						</ol>
+					{:else}
+						<p class="empty">{total ? 'All sent. Nice work.' : 'Nothing to send today.'} {p.next ? `Next: ${p.next.n} on ${fmtDay(p.next.day)}.` : ''}</p>
+					{/if}
+					{#if m.sent.length || m.skipped.length}
+						<ul class="done-list">
+							{#each m.sent as a (a.id)}
+								<li><Check size={15} /> <span><b>{a.company}</b> {a.role}</span> <button class="link-btn" on:click={() => setStatus(a, 'to_apply')}>Undo</button></li>
+							{/each}
+							{#each m.skipped as a (a.id)}
+								<li class="skip"><span>Skipped <b>{a.company}</b> {a.role}</span> <button class="link-btn" on:click={() => setStatus(a, 'to_apply')}>Undo</button></li>
+							{/each}
+						</ul>
+					{/if}
+				</section>
+
+				<section class="log" aria-labelledby="log-h">
+					<h2 id="log-h" class="log-h">Application log</h2>
+					<div class="head">
+						<Segmented label="Show" size="sm" options={filters} value={shownFilter} on:change={(e) => ((filter = e.detail), (openId = null))} />
+						<button class="pill" aria-expanded={adding} on:click={() => (adding = !adding)}>
+							{#if adding}<X size={16} /> Close{:else}<Plus size={16} /> Add a role{/if}
+						</button>
+					</div>
+
+					{#if adding}
+						<form class="add" on:submit|preventDefault={addRole}>
+							<input aria-label="Company" placeholder="Company" bind:value={nf.company} maxlength="120" />
+							<input aria-label="Role" placeholder="Role" bind:value={nf.role} maxlength="200" />
+							<input aria-label="Link to the posting" placeholder="Link to the posting" bind:value={nf.url} />
+							<button class="pill primary" type="submit" disabled={!nf.company.trim()}>Add</button>
+						</form>
+					{/if}
+
+					{#if !rows.length}
+						<p class="empty">
+							{shownFilter === 'to_apply' ? 'Nothing left to apply to. Add a role you found, or check back for new postings.' : `No roles at ${STATUS_LABEL[shownFilter] ?? 'this step'} yet.`}
+						</p>
+					{/if}
+
+					{#each groups as g (g.name)}
+						{#if g.name}<h3 class="group">{g.name} <small>{g.rows.length}</small></h3>{/if}
+						<ul class="apps" class:flat={!g.name}>
+							{#each g.rows as a (a.id)}
+								<li id="app-{a.id}" class:open={openId === a.id} class:due={dueIds.has(a.id)}>
+									<div class="row">
+										<button class="main" aria-expanded={openId === a.id} on:click={() => (openId = openId === a.id ? null : a.id)}>
+											<span class="who"><b>{a.company}</b> {a.role}</span>
+											<span class="meta">{metaLine(a, today)}</span>
+										</button>
+										<div class="acts">
+											{#if a.url}
+												<a class="pill icon" href={a.url} target="_blank" rel="noopener noreferrer" aria-label="Open the {a.company} posting" title="Open the posting"><ExternalLink size={16} /></a>
+											{/if}
+											{#if a.status === 'to_apply'}
+												<button class="pill primary" on:click={() => setStatus(a, 'applied')}>Mark applied</button>
+											{:else if dueIds.has(a.id)}
+												<button class="pill warn" on:click={() => followedUp(a)}>Followed up</button>
+											{:else}
+												<button class="tag s-{a.status}" on:click={() => (openId = openId === a.id ? null : a.id)}>{STATUS_LABEL[a.status]}</button>
+											{/if}
+										</div>
+									</div>
+									{#if openId === a.id}
+										<div class="detail">
+											<div class="field wide">
+												<span>Status</span>
+												<Segmented label="Status for {a.company}" size="sm" options={STATUSES} value={a.status} on:change={(e) => setStatus(a, e.detail)} />
+											</div>
+											<div class="field">
+												<span>Applied on</span>
+												<DateField label="Applied on" size="sm" value={a.applied_on ?? ''} placeholder="Not yet" on:change={(e) => save(a, { applied_on: e.detail || null })} />
+											</div>
+											<div class="field">
+												<span>Follow up</span>
+												<DateField label="Follow up" size="sm" value={a.follow_up ?? ''} placeholder="No date" on:change={(e) => save(a, { follow_up: e.detail || null })} />
+											</div>
+											<label class="field">
+												<span>Referral contact</span>
+												<input value={a.referral ?? ''} placeholder="Who referred you, or who you asked" maxlength="300" on:blur={(e) => saveText(a, 'referral', e.currentTarget.value)} on:keydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+											</label>
+											<label class="field">
+												<span>Sponsorship and CPT</span>
+												<input value={a.cpt_note ?? ''} placeholder="What the posting says about visas" maxlength="500" on:blur={(e) => saveText(a, 'cpt_note', e.currentTarget.value)} on:keydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+											</label>
+										</div>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					{/each}
+				</section>
+			</div>
 
 			<aside class="side">
 				<section>
 					<h2>Today</h2>
-					{#if p.today.target}
-						<p class="big">{p.today.done} <small>/ {p.today.target}</small></p>
-						<div class="track"><i style="width:{pct(p.today.done, p.today.target)}%"></i></div>
+					{#if total}
+						<p class="big">{m.sent.length} <small>/ {total} sent</small></p>
+						<div class="track"><i style="width:{pct(m.sent.length, total)}%"></i></div>
 					{:else}
 						<p class="sub">{p.next ? `Next target: ${p.next.n} on ${fmtDay(p.next.day)}.` : 'The plan’s targets are over. Keep going at your own pace.'}</p>
 					{/if}
 					{#if p.week.target}
 						<p class="sub week">This week: {p.week.done} of {p.week.target}</p>
 						<div class="track thin"><i style="width:{pct(p.week.done, p.week.target)}%"></i></div>
-					{/if}
-					{#if upNext.length}
-						<p class="sub next">Up next: {#each upNext as a, i (a.id)}{i ? ', ' : ''}<button class="link-btn" on:click={() => openRow(a)}>{a.company}</button>{/each}</p>
 					{/if}
 				</section>
 
@@ -380,7 +430,35 @@
 	}
 	input:focus { outline: none; border-color: var(--color-primary); }
 
-	.empty { padding: 32px 0; color: var(--text-secondary); }
+	.empty { padding: 24px 0; color: var(--text-secondary); }
+	.main-col { min-width: 0; display: flex; flex-direction: column; gap: 44px; }
+
+	/* Morning applications: one card per role, read top to bottom, then tap */
+	.cards { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+	.card { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--surface); }
+	.card-head { display: flex; align-items: flex-start; gap: 12px; }
+	.num { flex-shrink: 0; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--nav-active-bg); font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); }
+	.title { flex: 1; min-width: 0; }
+	.title h3 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
+	.title p { margin-top: 2px; font-size: 0.875rem; color: var(--text-secondary); line-height: 1.35; }
+	.badge { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--info); color: var(--info); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+	.badge.hot { border-color: var(--warning); color: var(--warning); }
+	.fit { font-size: 0.9rem; line-height: 1.5; }
+	.fit b, .say b { font-weight: 650; }
+	.say { font-size: 0.875rem; line-height: 1.45; }
+	.say ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-secondary); }
+	.say li + li { margin-top: 4px; }
+	.visa { font-size: 0.8rem; line-height: 1.4; color: var(--text-muted); }
+	.visa b { font-weight: 600; color: var(--text-secondary); }
+	.cta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 4px; }
+	.pill.ghost { border-color: transparent; background: none; color: var(--text-secondary); }
+	.pill.ghost:hover { color: var(--text-primary); background: var(--surface-hover); }
+	.done-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 0.875rem; }
+	.done-list li { display: flex; align-items: center; gap: 8px; color: var(--success); }
+	.done-list li span { color: var(--text-primary); }
+	.done-list li.skip span { color: var(--text-muted); }
+	.done-list b { font-weight: 600; }
+	.log-h { margin-bottom: 12px; }
 	.group { margin: 22px 0 4px; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
 	.group small { margin-left: 4px; font-size: inherit; font-weight: 500; color: var(--text-faint); }
 	.apps { list-style: none; margin: 0; padding: 0; }
@@ -457,8 +535,12 @@
 	code { padding: 2px 6px; border-radius: 4px; background: var(--input-bg); }
 
 	@media (max-width: 1000px) {
+		/* one column: today's cards, then the side panel, then the log */
 		.cols { grid-template-columns: minmax(0, 1fr); }
-		.side { position: static; order: -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+		.main-col { display: contents; }
+		.morning { order: 1; }
+		.side { order: 2; position: static; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+		.log { order: 3; }
 	}
 	@media (max-width: 680px) {
 		.career { padding: 0 16px 24px; }
@@ -467,6 +549,7 @@
 		.head { flex-direction: column; align-items: stretch; }
 		.head .pill { align-self: flex-start; }
 		.add { grid-template-columns: minmax(0, 1fr); }
+		.cards { grid-template-columns: minmax(0, 1fr); }
 		.row { flex-wrap: wrap; }
 		.acts { margin-left: auto; }
 		.detail { grid-template-columns: minmax(0, 1fr); }

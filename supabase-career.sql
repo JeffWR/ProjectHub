@@ -1,6 +1,7 @@
 -- ProjectHub Career: internship application log (the career branch of the hub tree).
 -- One row per role: where it is, how far it got, and when to follow up.
--- The /career page fills in the plan doc's 40 roles by itself on first load.
+-- The /career page fills in the plan doc's 40 roles by itself on first load, and its
+-- Morning applications list is built from these rows each day (deadlines and new postings first).
 --
 -- Apply this file once in the Supabase SQL editor. Do NOT apply automatically.
 -- Safe to run twice.
@@ -20,11 +21,14 @@ create table if not exists public.career_applications (
     location    text        not null default '' check (length(location) <= 200),
     category    text        not null default '' check (length(category) <= 80),
     status      text        not null default 'to_apply'
-                            check (status in ('to_apply', 'applied', 'oa', 'interview', 'offer', 'rejected')),
+                            check (status in ('to_apply', 'applied', 'oa', 'interview', 'offer', 'rejected', 'skipped')),
     applied_on  date,
     follow_up   date,
     referral    text        not null default '' check (length(referral) <= 300),  -- who referred or was asked
     cpt_note    text        not null default '' check (length(cpt_note) <= 500),  -- sponsorship / CPT terms
+    fit         text        not null default '' check (length(fit) <= 500),       -- why this role suits Jeff
+    talking_points text[]   not null default '{}' check (cardinality(talking_points) <= 6), -- what to mention
+    closes_on   date,                                   -- deadline, when the posting gives one: puts it first
     created_at  timestamptz not null default now(),
     updated_at  timestamptz not null default now(),
     unique (user_id, source_key)

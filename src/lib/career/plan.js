@@ -7,7 +7,8 @@ export const STATUSES = [
 	{ value: 'oa', label: 'OA' },
 	{ value: 'interview', label: 'Interview' },
 	{ value: 'offer', label: 'Offer' },
-	{ value: 'rejected', label: 'Rejected' }
+	{ value: 'rejected', label: 'Rejected' },
+	{ value: 'skipped', label: 'Skipped' }
 ];
 export const STATUS_LABEL = Object.fromEntries(STATUSES.map((s) => [s.value, s.label]));
 
@@ -125,6 +126,7 @@ export function counts(apps) {
 /** The change to save when a row moves to `status`: dates follow by themselves. */
 export function patchForStatus(app, status, today) {
 	if (status === 'to_apply') return { status, applied_on: null, follow_up: null };
+	if (status === 'skipped') return { status, follow_up: null }; // not applying: no dates to set
 	const patch = { status };
 	const applied = app.applied_on || today;
 	if (!app.applied_on) patch.applied_on = applied;
@@ -158,4 +160,41 @@ export function sortApps(apps, today) {
 			(a.created_at || '').localeCompare(b.created_at || '') ||
 			(a.position ?? 0) - (b.position ?? 0)
 	);
+}
+
+// ── Morning applications ─────────────────────────────────────────────────────
+// No fixed count: the list is every open role closing within a week, every new posting
+// from the last 3 days, and then plan roles up to the day's target. A heavy day comes out
+// long and a quiet one short. Before the plan starts it shows the first day's roles.
+export const CLOSING_DAYS = 7;
+export const NEW_DAYS = 3;
+
+/** Why a role is on today's list ahead of the plan order, or null. */
+export function urgency(a, today) {
+	if (a.closes_on && a.closes_on >= today && a.closes_on <= addDays(today, CLOSING_DAYS)) return 'closing';
+	if (a.source === 'simplify' && a.created_at && localDay(new Date(a.created_at)) >= addDays(today, -NEW_DAYS)) return 'new';
+	return null;
+}
+
+/** How many plan roles the day asks for at least (the plan's target; the first day's before it starts). */
+export function dayFloor(today) {
+	return targetFor(today) || (today < FIRST_DAY ? targetFor(FIRST_DAY) : 0);
+}
+
+/** Today's list: { todo, sent, skipped }. todo rows carry `why` ('closing', 'new' or null). */
+export function morningList(apps, today) {
+	const onDay = (ts) => !!ts && localDay(new Date(ts)) === today;
+	const sent = apps.filter((a) => a.applied_on === today && a.status !== 'to_apply' && a.status !== 'skipped');
+	const skipped = apps.filter((a) => a.status === 'skipped' && onDay(a.updated_at));
+	const open = sortApps(
+		apps.filter((a) => a.status === 'to_apply' && !(a.closes_on && a.closes_on < today)),
+		today
+	);
+	const urgent = open
+		.map((a) => ({ ...a, why: urgency(a, today) }))
+		.filter((a) => a.why)
+		.sort((a, b) => (a.why === b.why ? (a.closes_on || '').localeCompare(b.closes_on || '') : a.why === 'closing' ? -1 : 1));
+	const room = Math.max(0, dayFloor(today) - sent.length - urgent.length);
+	const fill = open.filter((a) => !urgency(a, today)).slice(0, room).map((a) => ({ ...a, why: null }));
+	return { todo: [...urgent, ...fill], sent, skipped };
 }
