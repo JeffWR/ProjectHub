@@ -169,6 +169,9 @@ export function sortApps(apps, today) {
 export const CLOSING_DAYS = 7;
 export const NEW_DAYS = 3;
 
+/** Held back by the plan (wants 2028 grads, no sponsorship, closed to F-1), not skipped by Jeff. */
+export const isHeld = (a) => a.status === 'skipped' && (a.category || '').startsWith('Held');
+
 /** Why a role is on today's list ahead of the plan order, or null. */
 export function urgency(a, today) {
 	if (a.closes_on && a.closes_on >= today && a.closes_on <= addDays(today, CLOSING_DAYS)) return 'closing';
@@ -185,7 +188,7 @@ export function dayFloor(today) {
 export function morningList(apps, today) {
 	const onDay = (ts) => !!ts && localDay(new Date(ts)) === today;
 	const sent = apps.filter((a) => a.applied_on === today && a.status !== 'to_apply' && a.status !== 'skipped');
-	const skipped = apps.filter((a) => a.status === 'skipped' && onDay(a.updated_at));
+	const skipped = apps.filter((a) => a.status === 'skipped' && !isHeld(a) && onDay(a.updated_at));
 	const open = sortApps(
 		apps.filter((a) => a.status === 'to_apply' && !(a.closes_on && a.closes_on < today)),
 		today
@@ -197,4 +200,34 @@ export function morningList(apps, today) {
 	const room = Math.max(0, dayFloor(today) - sent.length - urgent.length);
 	const fill = open.filter((a) => !urgency(a, today)).slice(0, room).map((a) => ({ ...a, why: null }));
 	return { todo: [...urgent, ...fill], sent, skipped };
+}
+
+// ── Keeping the log in step with the plan list ───────────────────────────────
+const SYNCED = ['position', 'status', 'category', 'cpt_note', 'location', 'closes_on', 'fit', 'talking_points', 'role', 'url'];
+const held = (a) => (a.category || '').startsWith('Held');
+
+/** A plan row still as the plan left it: waiting to apply, or held back by the plan and not
+ *  un-held. Anything Jeff applied to, skipped, moved along or gave a referral is his. */
+export function untouched(a) {
+	if (a.source !== 'plan' || a.applied_on || a.follow_up || a.referral) return false;
+	return (a.status === 'to_apply' && !held(a)) || (a.status === 'skipped' && held(a));
+}
+const neverEdited = (a) => !a.updated_at || Math.abs(new Date(a.updated_at) - new Date(a.created_at)) < 1000;
+const differs = (a, r) => SYNCED.some((k) => JSON.stringify(a[k] ?? null) !== JSON.stringify(r[k] ?? null));
+
+/** What to write so the log matches the plan list: { missing (to add), stale (to refresh) }.
+ *  Untouched plan rows take the list's order, notes and held status; a note edited by hand
+ *  is kept. Rows Jeff acted on, and rows not from the plan, are never in either list. */
+export function planChanges(existing, planRoles) {
+	const plan = planRoles.map((r, i) => ({ status: 'to_apply', closes_on: null, ...r, position: i, source: 'plan' }));
+	const byKey = new Map(existing.filter((a) => a.source_key).map((a) => [a.source_key, a]));
+	const missing = plan.filter((r) => !byKey.has(r.source_key));
+	const stale = [];
+	for (const r of plan) {
+		const a = byKey.get(r.source_key);
+		if (!a || !untouched(a)) continue;
+		const next = neverEdited(a) ? r : { ...r, cpt_note: a.cpt_note };
+		if (differs(a, next)) stale.push(next);
+	}
+	return { missing, stale };
 }

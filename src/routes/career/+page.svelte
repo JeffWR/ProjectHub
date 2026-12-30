@@ -25,10 +25,9 @@
 		try {
 			let rows = await career.loadApplications();
 			try {
-				const added = await career.seedPlanRoles(rows);
-				if (added.length) rows = [...rows, ...added];
+				rows = await career.syncPlanRoles(rows);
 			} catch (e) {
-				addToast('Could not add the plan’s roles: ' + e.message, 'error');
+				addToast('Could not update the plan’s roles: ' + e.message, 'error');
 			}
 			apps = rows;
 			loadError = '';
@@ -119,7 +118,8 @@
 			out.get(k).push(a);
 		}
 		const g = [...out].map(([name, rows]) => ({ name, rows }));
-		return [...g.filter((x) => x.name === 'New on Simplify'), ...g.filter((x) => x.name !== 'New on Simplify')];
+		const rank = (x) => (x.name === 'New on Simplify' ? 0 : x.name.startsWith('Held') ? 2 : 1);
+		return g.sort((a, b) => rank(a) - rank(b));
 	}
 
 	let openId = null;

@@ -162,10 +162,11 @@ export const checks = {
 	},
 	'career': async ({ page, go, ok, w, settle, tables }) => {
 		await go('/career');
-		ok(w('career_applications', 'POST').length === 0, 'no seeding when the plan roles are already there');
+		ok(w('career_applications', 'POST').length === 0, 'no seeding or refresh when the log already matches the plan');
 		ok(/sent today|applications on/.test(await page.locator('h1').innerText()), 'today vs target is the headline');
 		ok(await page.locator('.group').count() >= 4, 'roles to apply to are grouped like the plan doc');
-		ok(await page.locator('.apps > li').count() === 36, 'the 36 roles still to apply to are listed');
+		const toApply = tables.career_applications.filter((a) => a.status === 'to_apply').length;
+		ok(await page.locator('.apps > li').count() === toApply, `the ${toApply} roles still to apply to are listed`);
 		ok(await page.getByRole('heading', { name: '1 follow-up due' }).count() === 1, 'the due follow-up shows in the side panel');
 		ok(await page.locator('select, input[type=number], input[type=date]').count() === 0, 'no native dropdowns, spinners or date pickers');
 		const morning = morningList(tables.career_applications, localDay());
@@ -186,7 +187,7 @@ export const checks = {
 		await page.getByRole('button', { name: 'Mark applied' }).first().click(); await settle();
 		const p1 = w('career_applications', 'PATCH').at(-1);
 		ok(p1?.body.status === 'applied' && p1.body.applied_on === localDay() && /^\d{4}-\d\d-\d\d$/.test(p1.body.follow_up), 'Mark applied saves today and a follow-up date');
-		ok(await page.locator('.apps > li').count() === (morning.todo.length ? 34 : 35), 'the role leaves the To apply list');
+		ok(await page.locator('.apps > li').count() === toApply - (morning.todo.length ? 2 : 1), 'the role leaves the To apply list');
 		await page.locator('.seg button', { hasText: /^Applied/ }).first().click(); await settle();
 		ok(await page.locator('.apps > li').count() === (morning.todo.length ? 4 : 3), 'the Applied filter shows the sent roles');
 		ok(await page.locator('.apps > li.due').first().getByRole('button', { name: 'Followed up' }).count() === 1, 'the due one sorts first with a Followed up button');

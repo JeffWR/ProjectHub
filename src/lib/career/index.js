@@ -3,6 +3,7 @@
 // three to hand the tracker to someone else.
 import { supabase } from '$lib/supabase';
 import { PLAN_ROLES } from './planRoles.js';
+import { planChanges } from './plan.js';
 
 export * from './plan.js';
 
@@ -20,21 +21,33 @@ export async function loadApplications() {
 	return rows ?? [];
 }
 
-/** Add the plan doc's roles that aren't in the log yet. Returns the new rows.
- *  The unique (user_id, source_key) key means a second tab or a reload adds nothing twice. */
-export async function seedPlanRoles(existing) {
-	const have = new Set(existing.map((a) => a.source_key).filter(Boolean));
-	const missing = PLAN_ROLES.map((r, i) => ({ ...r, position: i, source: 'plan' })).filter(
-		(r) => !have.has(r.source_key)
-	);
-	if (!missing.length) return [];
-	const rows = await q(
-		supabase
-			.from('career_applications')
-			.upsert(missing, { onConflict: 'user_id,source_key', ignoreDuplicates: true })
-			.select()
-	);
-	return rows ?? [];
+/** Keep the log in step with the plan list (planRoles.js). Returns the rows to show.
+ *  - Roles missing from the log are added. The unique (user_id, source_key) key means a
+ *    second tab or a reload adds nothing twice.
+ *  - Plan rows you haven't acted on (no applied date, follow-up or referral, and not moved or
+ *    skipped by you) take the list's newer order, notes and held status. A row you applied to,
+ *    skipped, un-held or moved along is left exactly as it is, and a note you edited by hand is
+ *    kept. Nothing is ever deleted. */
+export async function syncPlanRoles(existing) {
+	const { missing, stale } = planChanges(existing, PLAN_ROLES);
+	let rows = existing;
+	if (stale.length) {
+		const fresh = await q(
+			supabase.from('career_applications').upsert(stale, { onConflict: 'user_id,source_key' }).select()
+		);
+		const got = new Map((fresh ?? []).map((a) => [a.id, a]));
+		rows = rows.map((a) => got.get(a.id) ?? a);
+	}
+	if (missing.length) {
+		const added = await q(
+			supabase
+				.from('career_applications')
+				.upsert(missing, { onConflict: 'user_id,source_key', ignoreDuplicates: true })
+				.select()
+		);
+		rows = [...rows, ...(added ?? [])];
+	}
+	return rows;
 }
 
 export async function updateApplication(id, patch) {
