@@ -526,7 +526,7 @@
 
 		.bottom-nav a,
 		.bottom-nav-btn {
-			flex: 1 0 60px; /* 9 items: the bar scrolls sideways on narrow phones */
+			flex: 1 0 50px; /* all 7 items fit a 360px phone; more than that scrolls sideways */
 			display: flex;
 			flex-direction: column;
 			align-items: center;

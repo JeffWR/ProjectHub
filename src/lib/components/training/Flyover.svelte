@@ -3,6 +3,7 @@
 	// The canvas fills the nearest positioned ancestor, so the page's text sits on the scene.
 	// Without a track (no GPS, or Strava can't answer) it shows the session's averages instead.
 	import { onMount } from 'svelte';
+	import RichText from '$lib/math/RichText.svelte';
 	import { settings } from '$lib/stores/settings';
 	import { MILE, fmtDay, fmtMins, fmtDistance, fmtPace, DAYS } from '$lib/trainingWeek';
 
@@ -226,7 +227,7 @@
 	<div class="dash">
 		<div class="who">
 			<slot name="back" />
-			<h2>{session.name || 'Session'}</h2>
+			<h2><RichText text={session.name || 'Session'} /></h2>
 			<p>{when}{climbed}{#if note}. {note}{:else if track?.h}<span>. Bright line is above 159 bpm</span>{/if}</p>
 		</div>
 		<div class="live">

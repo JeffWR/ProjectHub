@@ -3,6 +3,7 @@
 	// the week (done bars, the plan under each day) and how it compares with other weeks.
 	// Workouts come from Strava and the plan from the coach: nothing is typed in here.
 	import { onMount } from 'svelte';
+	import RichText from '$lib/math/RichText.svelte';
 	import { user } from '$lib/stores/auth';
 	import { addToast } from '$lib/stores/toast';
 	import * as tr from '$lib/training';
@@ -202,17 +203,17 @@
 			<svelte:component this={shown ? Flyover : null} session={shown} {track} {note}>
 				<div class="lead">
 					<p class="season">
-						{#if season}Week {season.week} of {season.total}{#if season.race}, {season.race.name} in {season.race.days}d{/if}{/if}
+						{#if season}Week {season.week} of {season.total}{#if season.race}, <RichText text={season.race.name} /> in {season.race.days}d{/if}{/if}
 					</p>
 					<h1>
 						{#if daysLeft == null}<button class="set-race" on:click={() => (showSettings = true)}>Set your race</button>
-						{:else if daysLeft > 0}<span>{daysLeft}</span> {daysLeft === 1 ? 'day' : 'days'} to {data.settings.race_name}
+						{:else if daysLeft > 0}<span>{daysLeft}</span> {daysLeft === 1 ? 'day' : 'days'} to <RichText text={data.settings.race_name} />
 						{:else if daysLeft === 0}Race day
-						{:else}{data.settings.race_name}, done{/if}
+						{:else}<RichText text={data.settings.race_name} />, done{/if}
 					</h1>
 					<p class="today">
-						<b>Today: {todayLine.title}{todayLine.done}.</b>
-						{todayLine.notes}<br /><span>Tomorrow: {tomorrowLine.title}.</span>
+						<b>Today: <RichText text={todayLine.title + todayLine.done} />.</b>
+						<RichText text={todayLine.notes} /><br /><span>Tomorrow: <RichText text={tomorrowLine.title} />.</span>
 					</p>
 				</div>
 				<svelte:fragment slot="back">
@@ -228,7 +229,7 @@
 					<div class="head">
 						<div>
 							<h2>{weekTitle}</h2>
-							<p class="sub">{weekNote}</p>
+							<p class="sub"><RichText text={weekNote} /></p>
 						</div>
 						<div class="nav">
 							{#if mon !== thisMon}<button class="pill" on:click={() => showWeek(thisMon)}>This week</button>{/if}
@@ -259,10 +260,10 @@
 								</div>
 								<h3>{d.day === today ? 'Today' : d.name}</h3>
 								{#if canTell(d)}
-									<button class="what" class:on={told === d} on:click={() => (openDay = d.day)}>{#if d.plan.key}<b>Key:</b>{' '}{/if}{text}</button>
+									<button class="what" class:on={told === d} on:click={() => (openDay = d.day)}>{#if d.plan.key}<b>Key:</b>{' '}{/if}<RichText text={text} /></button>
 								{:else}
 									<p class="what" class:off={!d.plan}>
-										{#if d.plan?.key}<b>Key:</b>{' '}{/if}{text}
+										{#if d.plan?.key}<b>Key:</b>{' '}{/if}<RichText text={text} />
 										{#if d.covered}<i>Covered by {tw.DAYS[d.covered.day - mon]}</i>{/if}
 									</p>
 								{/if}
@@ -270,13 +271,13 @@
 						{/each}
 					</ol>
 					{#if told}
-						<p class="tell"><b>{told.day === today ? 'Today' : told.name}:</b> {told.plan.notes}</p>
+						<p class="tell"><b>{told.day === today ? 'Today' : told.name}:</b> <RichText text={told.plan.notes} /></p>
 					{/if}
 				</section>
 
 				<div class="side">
 					<section>
-						<h2>{compare.text}</h2>
+						<h2><RichText text={compare.text} /></h2>
 						<p class="sub">Average was {compare.average.toFixed(1)} h. Tap a week to open it.</p>
 						<div class="weeks" role="group" aria-label="Choose a week">
 							{#each compare.weeks as w (w.mon)}

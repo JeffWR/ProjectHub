@@ -172,7 +172,7 @@ test('markdown: escapes HTML and only links http(s)', () => {
 	assert.ok(!html.includes('href="javascript'));
 	assert.ok(html.includes('href="https://a.b/c"'));
 	assert.match(renderMarkdown('- a\n- b'), /<ul>\n<li>a<\/li>\n<li>b<\/li>\n<\/ul>/);
-	assert.match(renderMarkdown('$$\nx^2\n$$'), /math-block">x\^2</);
+	assert.match(renderMarkdown('$$\nx^2\n$$', (tex) => tex), /math-block">x\^2</);
 	assert.match(renderMarkdown('```\n<b>\n```'), /<pre><code>&lt;b&gt;<\/code><\/pre>/);
 	assert.match(renderMarkdown('| a | b |\n|---|---|\n| 1 | 2 |'), /<td>1<\/td><td>2<\/td>/);
 	assert.match(

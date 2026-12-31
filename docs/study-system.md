@@ -93,6 +93,9 @@ agent.
 
 ## Hub rules
 
+- **Equations are always typeset.** Items and notes hold LaTeX (`$…$`, `$$…$$`); the page
+  renders it through `src/lib/math/`, along with equations typed as plain symbols
+  (`SE = σ/√n`). A new activity type shows its text with `<RichText text={…} />`.
 - **No extra work for Jeff.** Content builds the material, free time comes from the
   calendar, and nothing asks him to type courses or sessions in. Directives and spec edits
   are optional.

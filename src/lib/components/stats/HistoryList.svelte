@@ -1,4 +1,5 @@
 <script>
+    import RichText from '$lib/math/RichText.svelte';
     import { onMount, tick } from 'svelte';
     import { ChevronDown } from 'lucide-svelte';
     export let archiveList = [];
@@ -70,7 +71,7 @@
         {#each (isExpanded ? archiveList : archiveList.slice(0, visibleCount)) as t, i (t.id)}
             <div class="stat-list-row" style="opacity: {mounted ? 1 : 0}; transition: opacity 0.3s ease {i * 0.08}s">
                 <div class="row-main">
-                    <span class="r-title">{t.title}</span>
+                    <span class="r-title"><RichText text={t.title} /></span>
                     <span class="stat-label">{t.dateStr}</span>
                 </div>
                 <span class="stat-badge green">{Math.floor(t.timeSpent||0)}m</span>

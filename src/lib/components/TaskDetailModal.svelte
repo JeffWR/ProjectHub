@@ -1,4 +1,6 @@
 <script>
+	import { hasMath } from '$lib/math/split.js';
+	import RichText from '$lib/math/RichText.svelte';
 	import { createEventDispatcher } from 'svelte';
 	import { fade, scale } from 'svelte/transition';
 	import { X, Trash2, Calendar, Flag, AlignLeft, Clock } from 'lucide-svelte';
@@ -107,6 +109,9 @@
 			<div class="textarea-wrapper">
 				<textarea bind:value={description} placeholder="Add more details..."></textarea>
 			</div>
+			{#if hasMath(description)}
+				<p class="math-preview"><RichText text={description} /></p>
+			{/if}
 		</div>
 
 		<div class="modal-footer">
@@ -286,6 +291,12 @@
 	}
 
 	/* 7. DESCRIPTION (FIXED) */
+	.math-preview {
+		margin: 10px 0 0;
+		white-space: pre-wrap;
+		line-height: 1.6;
+		color: var(--text-primary);
+	}
 	.description-section {
 		display: flex;
 		flex-direction: column;
