@@ -155,7 +155,11 @@ export function capacity(ctx, date = ctx.date) {
 		const { from, to, share } = RULES.awake;
 		const cap = Math.round(((to - from) * 60 - busy) * share);
 		const c = Math.max(0, Math.round(room - cap));
-		signals.push({ kind: 'calendar', text: `${fmtMinutes(busy)} on your calendar`, minutes: 0 - c });
+		signals.push({
+			kind: 'calendar',
+			text: `${fmtMinutes(busy)} on your calendar`,
+			minutes: 0 - c
+		});
 		room -= c;
 	}
 	room = Math.max(0, Math.round(room / 5) * 5);
@@ -454,12 +458,12 @@ const headline = (cap, lessons, n) => {
 
 /**
  * One day, decided. `ctx.contents` maps lesson key -> notes, for honest minutes; a lesson
- * whose notes aren't loaded counts as 25.
+ * whose notes aren't loaded counts as 25. `maxLessons` lets a design ask for more or fewer.
  */
-export function composeDay(ctx) {
+export function composeDay(ctx, { maxLessons = RULES.lessons.max } = {}) {
 	const { date } = ctx;
 	const cap = capacity(ctx);
-	const queue = nextLessons(ctx, RULES.lessons.max).map((l) => ({
+	const queue = nextLessons(ctx, maxLessons).map((l) => ({
 		...l,
 		ref: `study:${l.key}`,
 		minutes: ctx.contents?.[l.key] ? lessonMinutes(ctx.contents[l.key]) : 25

@@ -270,7 +270,11 @@ function capacity(ctx, date = ctx.date) {
     const { from, to, share: share2 } = RULES.awake;
     const cap = Math.round(((to - from) * 60 - busy) * share2);
     const c = Math.max(0, Math.round(room - cap));
-    signals.push({ kind: "calendar", text: `${fmtMinutes(busy)} on your calendar`, minutes: 0 - c });
+    signals.push({
+      kind: "calendar",
+      text: `${fmtMinutes(busy)} on your calendar`,
+      minutes: 0 - c
+    });
     room -= c;
   }
   room = Math.max(0, Math.round(room / 5) * 5);
@@ -496,10 +500,10 @@ var headline = (cap, lessons, n) => {
     return `A steady day: the floor, ${what}. ${cut ? cut.text + "." : ""}`.trim();
   return `Room for a full day: the floor, ${what}.`;
 };
-function composeDay(ctx) {
+function composeDay(ctx, { maxLessons = RULES.lessons.max } = {}) {
   const { date } = ctx;
   const cap = capacity(ctx);
-  const queue = nextLessons(ctx, RULES.lessons.max).map((l) => ({
+  const queue = nextLessons(ctx, maxLessons).map((l) => ({
     ...l,
     ref: `study:${l.key}`,
     minutes: ctx.contents?.[l.key] ? lessonMinutes(ctx.contents[l.key]) : 25
