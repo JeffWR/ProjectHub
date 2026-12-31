@@ -119,6 +119,7 @@ export function createShield(userId) {
 				ctx.training = ctx.training.map((t) => (t.id === id ? { ...t, done: on } : t));
 			}
 		await mark(ref, 'done', on);
+		window.dispatchEvent(new Event('shieldchange')); // the rest of Today reads the same rows
 	}
 	async function pick(ref, on) {
 		const { day, live } = get(state);

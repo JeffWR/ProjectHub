@@ -172,6 +172,7 @@
 	});
 </script>
 
+<svelte:window on:shieldchange={refresh} />
 <svelte:head><title>Today · ProjectHub</title></svelte:head>
 
 {#if !$user}
