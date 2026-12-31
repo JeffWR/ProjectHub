@@ -1,3 +1,4 @@
+import { morningList } from '../../src/lib/career/plan.js';
 // Click checks for the main action on each page. Each one gets a fresh signed-in page
 // with the fake Supabase; `w(table, method)` lists what the page tried to save.
 export const localDay = () => {
@@ -158,6 +159,112 @@ export const checks = {
 		await row.locator('.plan-check').click();
 		await settle();
 		ok(w('training_plan', 'PATCH')[0]?.body.done === true, 'ticking it marks the plan session done');
+	},
+	'calendar': async ({ page, go, ok, w, settle, tables }) => {
+		tables.training_plan = [{ id: 'tp1', date: localDay(), sport: 'bike', title: 'Sample ride', target_minutes: 75, done: false }];
+		await go('/calendar');
+		ok(await page.locator('.week .col').count() === 7 && await page.locator('.week .col.today').count() === 1, 'opens on this week, seven days');
+		ok(/bike · 1h 15m/.test(await page.locator('.col.today').innerText()), 'the Training plan session shows on its day');
+		await page.getByRole('button', { name: 'Mark Sample ride done' }).click(); await settle();
+		ok(w('training_plan', 'PATCH')[0]?.body.done === true, 'ticking a session saves it');
+		const before = await page.locator('h1').innerText();
+		await page.getByRole('button', { name: 'Next week' }).click(); await settle();
+		ok(await page.locator('h1').innerText() !== before && await page.locator('.col.today').count() === 0, 'next week moves on');
+		await page.getByRole('button', { name: 'Today', exact: true }).click(); await settle();
+		ok(await page.locator('h1').innerText() === before, 'Today comes back');
+		const contest = tables.year_items[0];
+		ok(await page.locator('.stat').first().innerText().then((t) => /3 days/.test(t) && /Sample exam/.test(t)), 'the countdown names the next landmark, not a student contest');
+
+		await page.getByRole('radio', { name: 'Year' }).click();
+		const y = Number(contest.day.slice(0, 4));
+		ok(await page.locator('h1').innerText() === String(y), 'Year opens on the year of the next landmark');
+		ok(await page.locator('.d').count() === (new Date(y, 1, 29).getMonth() === 1 ? 366 : 365), 'every day of the year is on the page');
+		const cell = page.locator(`.d[data-day="${contest.day}"]`);
+		ok(await cell.locator('.dots i').count() === 1 && await cell.locator('.star').count() === 1, 'a day shows its plan dot and win star');
+		ok(await cell.locator('.nt').count() === 1, 'a student contest is only a small mark in the year');
+		await cell.focus();
+		await page.keyboard.press('ArrowRight');
+		ok(await page.evaluate(() => document.activeElement?.dataset.day) !== contest.day, 'arrow keys move between days');
+		await cell.click();
+		ok(await page.locator(`.week [data-day="${contest.day}"]`).count() === 1, 'a day in the year opens in its week');
+		ok(await page.locator('.panel .it').count() === 4 && await page.locator('.panel').getByRole('heading', { name: 'Notes' }).count() === 1, 'the day panel lists the landmark, note, plan and win');
+		ok(await page.locator(`.col:has([data-day="${contest.day}"]) .note`).innerText() === 'Sample student contest', 'the week shows it as a small note');
+		await page.locator('.panel').getByRole('button', { name: 'Mark Sample review done' }).click(); await settle();
+		ok(w('year_items', 'PATCH')[0]?.body.done === true, 'ticking a plan saves it');
+		await page.getByRole('radio', { name: 'Win' }).click();
+		await page.getByLabel('Title').fill('First place');
+		await page.getByRole('button', { name: 'Log this win' }).click(); await settle();
+		const add = w('year_items', 'POST')[0]?.body;
+		ok(add?.kind === 'win' && add.day === contest.day && add.title === 'First place', 'a win is saved on the open day');
+		await page.getByRole('button', { name: 'Delete Sample review' }).click(); await settle();
+		ok(w('year_items', 'DELETE').length === 1 && await page.getByText('Removed "Sample review"').count() === 1, 'delete removes it and offers Undo');
+		await page.getByRole('button', { name: 'Undo' }).click(); await settle();
+		ok(w('year_items', 'POST').at(-1)?.body.id === 'y3', 'Undo puts the same item back');
+		await page.keyboard.press('Escape');
+		ok(await page.locator('.panel').count() === 0, 'Escape closes the day');
+	},
+	'calendar-nosetup': async ({ page, go, ok, tables }) => {
+		delete tables.year_items;
+		await go('/calendar');
+		ok(await page.getByText('supabase-year.sql').count() === 1, 'a missing table says what to run');
+		ok(await page.locator('.week .col').count() === 7, 'the week still shows');
+	},
+	'career': async ({ page, go, ok, w, settle, tables }) => {
+		await go('/career');
+		ok(w('career_applications', 'POST').length === 0, 'no seeding or refresh when the log already matches the plan');
+		ok(/sent today|ready for/.test(await page.locator('h1').innerText()), 'today vs target is the headline');
+		ok(await page.locator('aside.side').count() === 0, 'no side panel: the cards take the page');
+		ok(await page.locator('.apps').count() === 0, 'the log starts folded away');
+		await page.getByRole('button', { name: /Application log/ }).click(); await settle();
+		ok(await page.locator('.group').count() >= 4, 'roles to apply to are grouped like the plan doc');
+		const toApply = tables.career_applications.filter((a) => a.status === 'to_apply').length;
+		ok(await page.locator('.apps > li').count() === toApply, `the ${toApply} roles still to apply to are listed`);
+		ok(await page.getByRole('heading', { name: '1 follow-up due' }).count() === 1, 'the due follow-up shows in the side panel');
+		ok(await page.locator('select, input[type=number], input[type=date]').count() === 0, 'no native dropdowns, spinners or date pickers');
+		const morning = morningList(tables.career_applications, localDay());
+		ok(await page.locator('.cards > li').count() === morning.todo.length, `Morning applications lists today's ${morning.todo.length} roles`);
+		ok(await page.locator('.done-list li').count() === morning.sent.length, 'roles sent today show as done under the cards');
+		if (morning.todo.length) {
+			const first = page.locator('.cards > li').first();
+			ok(await first.locator('.fit').count() === 1 && await first.locator('.say li').count() >= 2 && await first.locator('.visa').count() === 1, 'each card shows why it fits, what to mention and the visa note with no click');
+			ok(await page.locator('.cards button.more').count() === 0, 'no extra clicks to open a card');
+			ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.cards > li')].map((li) => li.getBoundingClientRect().top); return new Set(r.map(Math.round)).size === 1; }), 'the cards sit in one row');
+			ok(await first.getByRole('link', { name: /Open posting/ }).getAttribute('href') === morning.todo[0].url, 'Open posting goes to the job page');
+			await first.getByRole('button', { name: 'Skip' }).click(); await settle();
+			ok(w('career_applications', 'PATCH').at(-1)?.body.status === 'skipped', 'Skip saves skipped');
+			ok(await page.locator('.done-list li.skip').count() === 1, 'the skipped role shows with an Undo');
+			await page.locator('.done-list li.skip').getByRole('button', { name: 'Undo' }).click(); await settle();
+			ok(w('career_applications', 'PATCH').at(-1)?.body.status === 'to_apply', 'Undo puts it back');
+			await page.locator('.cards > li').first().getByRole('button', { name: 'Applied' }).click(); await settle();
+			ok(w('career_applications', 'PATCH').at(-1)?.body.status === 'applied', 'Applied on a card saves applied');
+		}
+		await page.getByRole('button', { name: 'Mark applied' }).first().click(); await settle();
+		const p1 = w('career_applications', 'PATCH').at(-1);
+		ok(p1?.body.status === 'applied' && p1.body.applied_on === localDay() && /^\d{4}-\d\d-\d\d$/.test(p1.body.follow_up), 'Mark applied saves today and a follow-up date');
+		ok(await page.locator('.apps > li').count() === toApply - (morning.todo.length ? 2 : 1), 'the role leaves the To apply list');
+		await page.locator('.seg button', { hasText: /^Applied/ }).first().click(); await settle();
+		ok(await page.locator('.apps > li').count() === (morning.todo.length ? 4 : 3), 'the Applied filter shows the sent roles');
+		ok(await page.locator('.apps > li.due').first().getByRole('button', { name: 'Followed up' }).count() === 1, 'the due one sorts first with a Followed up button');
+		await page.locator('.apps > li.due button.main').click();
+		await page.getByRole('radiogroup', { name: /Status for/ }).getByRole('radio', { name: 'OA' }).click(); await settle();
+		ok(w('career_applications', 'PATCH').some((x) => x.body.status === 'oa'), 'a status chip moves the role along');
+		await page.getByRole('button', { name: /Add a role/ }).click();
+		await page.getByLabel('Company').fill('Acme');
+		await page.getByLabel('Role').fill('SWE Intern');
+		await page.getByLabel('Link to the posting').fill('javascript:alert(1)');
+		await page.getByRole('button', { name: 'Add', exact: true }).click(); await settle();
+		ok(w('career_applications', 'POST').length === 0, 'a non-web link is refused');
+		await page.getByLabel('Link to the posting').fill('jobs.example.com/acme/1');
+		await page.getByRole('button', { name: 'Add', exact: true }).click(); await settle();
+		const add = w('career_applications', 'POST')[0]?.body;
+		ok(add?.company === 'Acme' && add.url === 'https://jobs.example.com/acme/1' && add.source === 'manual', 'a found role is added with a clean link');
+	},
+	'career-seed': async ({ page, go, ok, w, tables }) => {
+		tables.career_applications = [];
+		await go('/career');
+		const seed = w('career_applications', 'POST')[0];
+		ok(Array.isArray(seed?.body) && seed.body.length === 40, 'an empty log gets the plan doc’s 40 roles');
+		ok(/on_conflict=user_id%2Csource_key|on_conflict=user_id,source_key/.test(seed?.query ?? ''), 'seeding can never double a role');
 	},
 	'content': async ({ page, go, ok, w, settle, tables }) => {
 		await go('/content');
