@@ -96,7 +96,10 @@
 	{#if on('check') && lesson.check.length}
 		<section>
 			<h4>Check yourself</h4>
-			{#if lesson.check.some((p) => !p.a)}<p class="hint">Your notes have no written answers for some of these. Say it out loud, then check the explanation.</p>{/if}
+			{#if lesson.check.some((p) => !p.a)}<p class="hint">
+					Your notes have no written answers for some of these. Say it out loud, then check the
+					explanation.
+				</p>{/if}
 			{#each lesson.check as p, i (i)}<QA q={p.q} a={p.a} n={i + 1} />{/each}
 		</section>
 	{/if}

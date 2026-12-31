@@ -60,3 +60,19 @@ Shield offers it on the first day it fits. `not_before` keeps it off until a dat
 
 `npm run test:unit` (engine, lessons, the bundle), `tests/sql/run-shield.sh` (tables, access,
 the cron job on a local Postgres), `npm run e2e -- --only today`.
+
+## This design: the level week
+
+**Philosophy: a day is too small a unit.** The week has long rides, classes and exams that a single
+morning can't see. Shield plans seven days at once and fills each to about the same share of what
+it can hold, so no day is a crunch and none is empty.
+
+- `src/lib/shield/week.js`: 21 lessons a week. Each goes to the day with the most room to spare, at
+  least one and at most four a day; past the first, a day stops at 85% full.
+- The plan is made again every morning. A bad night moves lessons off today, and the rest of the
+  week picks them up. Nothing is ever "behind": what wasn't done is first in line.
+- Held work gets a booked day, not just a reason. Work too big for any day is split into parts of 30
+  to 90 minutes; a finished part (`part:<minutes>:<ref>`) comes off what is left.
+- Later days open too, so a lesson can be read and finished early.
+- The pace line plays the weeks forward and says when each course is finished against its next exam
+  on the calendar.

@@ -52,7 +52,12 @@ export function createShield(userId) {
 					if (error) throw new Error(error.message);
 				}
 			}
-			const need = [...day.lessons, ...day.recall, day.floor.find((f) => f.from)?.from]
+			const need = [
+				...(day.week ?? []).flatMap((d) => d.lessons),
+				...day.lessons,
+				...day.recall,
+				day.floor.find((f) => f.from)?.from
+			]
 				.filter(Boolean)
 				.map((l) => l.key)
 				.filter((k) => !ctx.contents[k]);

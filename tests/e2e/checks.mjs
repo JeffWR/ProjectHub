@@ -162,6 +162,37 @@ export const checks = {
 		await settle();
 		ok(w('training_plan', 'PATCH')[0]?.body.done === true, 'ticking it marks the plan session done');
 	},
+	'today-week': async ({ page, go, ok, w, settle, tables }) => {
+		tables.hq_events = [];
+		tables.training_activities = [];
+		await go('/today');
+		const wk = page.locator('.week');
+		const day = (i) => wk.locator('.day').nth(i);
+		ok(await wk.locator('.day').count() === 7 && /^Today/.test(await day(0).innerText()), 'seven days, today first');
+		const plan = w('shield_days', 'POST')[0]?.body.plan;
+		ok(plan?.week.length === 7 && plan.week.every((d) => d.lessons.length <= 4), 'the whole week is saved with the day');
+		ok(await wk.locator('article .katex').count() >= 2, "today's lesson is open, equations typeset");
+		ok(/in parts: .* today/.test(await wk.locator('.held').innerText()), 'work too big for one day is split over the week');
+		const part = wk.locator('.row', { hasText: 'a part of 3 h 20 min' });
+		await part.getByRole('button', { name: 'Pick', exact: true }).click(); await settle();
+		ok(w('shield_marks', 'POST').some((x) => /^part:\d+:ask:ask2$/.test(x.body.ref) && x.body.mark === 'picked'), "today's part can be picked");
+		const title = await wk.locator('article .big').innerText();
+		const next = plan.week.findIndex((d, i) => i && d.lessons.length);
+		await day(next).click();
+		ok(await wk.locator('article .big').innerText() !== title && await wk.locator('article h4').count() >= 2, "a later day's lesson can be read now");
+		await wk.getByRole('button', { name: 'Done early' }).click(); await settle();
+		ok(w('shield_marks', 'POST').some((x) => x.body.ref === plan.week[next].lessons[0].ref && x.body.mark === 'done'), 'and finished early');
+		ok(/lessons? over|lessons over/.test(await wk.locator('h2').innerText()) && await wk.locator('header .why').count() >= 1, 'the pace of each course is at the top');
+	},
+	'today-nosetup': async ({ page, go, ok, w, settle, tables }) => {
+		for (const t of ['shield_days', 'shield_marks', 'shield_asks', 'wellness_daily']) delete tables[t];
+		await go('/today');
+		ok(await page.locator('.week .day').count() === 7, 'works before the SQL is run');
+		await page.getByRole('button', { name: /^Mark done: 20 min of skills/ }).click(); await settle();
+		ok(w('shield_marks').length === 0, 'nothing is written to a missing table');
+		await go('/today');
+		ok(await page.getByRole('button', { name: /^Mark not done: 20 min of skills/ }).count() === 1, 'the tick survives a reload in this tab');
+	},
 	'calendar': async ({ page, go, ok, w, settle, tables }) => {
 		tables.training_plan = [{ id: 'tp1', date: localDay(), sport: 'bike', title: 'Sample ride', target_minutes: 75, done: false }];
 		await go('/calendar');
