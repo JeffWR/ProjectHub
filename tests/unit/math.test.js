@@ -114,7 +114,7 @@ test('canvas labels get readable text instead of LaTeX source', () => {
 // The rule itself. A new page that prints data text as a bare {…} fails here.
 test('data text on a page goes through RichText', () => {
 	const bare =
-		/>[^<>{}]*\{(?!#|\/|:|@)[^{}]*\.(title|body|text|prompt|explanation|description|summary|notes?|answer|message|example)\s*(\|\|[^{}]*|\?\?[^{}]*)?\}/;
+		/>[^<>{}]*\{(?!#|\/|:|@)[^{}]*(?<!\be)\.(title|detail|fit|role|cpt_note|body|text|prompt|explanation|description|summary|notes?|answer|message|example)\s*(\|\|[^{}]*|\?\?[^{}]*)?\}/;
 	// not data: fixed labels written in this repo
 	const fixed = /currentStatus\.text|now\.form\.text|s\.text/;
 	const files = readdirSync('src', { recursive: true }).filter((f) => f.endsWith('.svelte'));
