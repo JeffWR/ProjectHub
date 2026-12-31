@@ -5,11 +5,13 @@
 // can be ticked off) and a win (a record or result; shows a star).
 // Days are plain 'YYYY-MM-DD' strings in local time, so no time zone can shift them.
 
+// `notes: true` marks an area whose events are other people's (a student's contest): its
+// landmarks show as a small note, never colour a day and never count down.
 export const AREAS = [
 	{ id: 'acad', name: 'Academics', color: '#4c8dff' },
 	{ id: 'tri', name: 'Races', color: '#ff7a1a' },
 	{ id: 'boat', name: 'Dragon boat', color: '#19b8a6' },
-	{ id: 'usaco', name: 'USACO', color: '#9b7bff' },
+	{ id: 'usaco', name: 'USACO', color: '#9b7bff', notes: true },
 	{ id: 'work', name: 'Work', color: '#2fb36b' },
 	{ id: 'hub', name: 'Project Hub', color: '#14b8d4' },
 	{ id: 'content', name: 'Content', color: '#ec5fa8' },
@@ -54,26 +56,30 @@ export function yearDays(year) {
 	return out;
 }
 
-const EMPTY = { landmark: [], plan: [], win: [] };
+const isNote = (it) => it.kind === 'landmark' && !!areaOf(it.area).notes;
+
+const EMPTY = { landmark: [], note: [], plan: [], win: [] };
 export const onDay = (map, day) => map.get(day) ?? EMPTY;
 
-/** day -> { landmark, plan, win }. An item with an end date is on each of its days. */
+/** day -> { landmark, note, plan, win }. An item with an end date is on each of its days.
+ *  A day's races come before its other landmarks, so a race gives the day its colour. */
 export function byDay(items) {
 	const map = new Map();
 	for (const it of items) {
 		const end = it.end_day && it.end_day > it.day ? it.end_day : it.day;
 		for (let d = it.day, n = 0; d <= end && n < 366; d = addDays(d, 1), n++) {
-			if (!map.has(d)) map.set(d, { landmark: [], plan: [], win: [] });
-			map.get(d)[it.kind]?.push(it);
+			if (!map.has(d)) map.set(d, { landmark: [], note: [], plan: [], win: [] });
+			map.get(d)[isNote(it) ? 'note' : it.kind]?.push(it);
 		}
 	}
+	for (const d of map.values()) d.landmark.sort((a, b) => (b.area === 'tri') - (a.area === 'tri'));
 	return map;
 }
 
 /** Landmarks still running or ahead, soonest first. */
 export const upcoming = (items, today) =>
 	items
-		.filter((i) => i.kind === 'landmark' && (i.end_day || i.day) >= today)
+		.filter((i) => i.kind === 'landmark' && !isNote(i) && (i.end_day || i.day) >= today)
 		.sort((a, b) => a.day.localeCompare(b.day));
 
 /** The year to open on: the next landmark's, so late December opens on the year ahead. */
