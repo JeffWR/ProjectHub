@@ -171,7 +171,7 @@
 							</h2>
 							{#if sub(nextItem)}<p class="why"><RichText text={sub(nextItem)} /></p>{/if}
 						</div>
-						{#if nextItem.href && nextItem.go}<a class="pill main go" href={nextItem.href}
+						{#if nextItem.href && nextItem.go}<a class="pill primary go" href={nextItem.href}
 								>{nextItem.go} <ArrowRight size={15} /></a
 							>{/if}
 					</div>
@@ -319,14 +319,17 @@
 							title="{fmtMinutes(d.load)} planned of {fmtMinutes(d.room)} free"
 							on:click={() => (openDay = openDay === d.date ? null : d.date)}
 						>
-							<span class="nm"><b>{i ? weekday(d.date, 'short') : 'Today'}</b></span>
-							<span class="meter"
-								><i style="width: {Math.min(100, (d.load / Math.max(1, d.room)) * 100)}%"></i></span
-							>
-							<span class="ct"
-								>{d.lessons.length} lesson{d.lessons.length === 1
-									? ''
-									: 's'}{#if d.flags.length}<Flag size={12} />{/if}</span
+							<span class="top"
+								><span class="nm"><b>{i ? weekday(d.date, 'short') : 'Today'}</b></span>
+								<span class="meter"
+									><i style="width: {Math.min(100, (d.load / Math.max(1, d.room)) * 100)}%"
+									></i></span
+								>
+								<span class="ct"
+									>{d.lessons.length} lesson{d.lessons.length === 1
+										? ''
+										: 's'}{#if d.flags.length}<Flag size={12} />{/if}</span
+								></span
 							>
 							<small class="dsub"
 								>{monthDay(d.date)}{#if daySay(d)}{' · '}<RichText text={daySay(d)} />{/if}</small
@@ -470,6 +473,7 @@
 	}
 	.go {
 		flex: none;
+		white-space: nowrap;
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
@@ -556,6 +560,7 @@
 	}
 	.block.floor .box {
 		border-left-color: #c9ced8;
+		background: color-mix(in srgb, var(--border-strong) 40%, transparent);
 	}
 	.block.sel .box {
 		box-shadow: inset 0 0 0 1px var(--color-primary);
@@ -631,10 +636,10 @@
 
 	/* the week, one row a day */
 	.wd {
-		display: grid;
-		grid-template-columns: 52px minmax(0, 1fr) auto;
-		align-items: center;
-		gap: 2px 12px;
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
 		width: 100%;
 		padding: 8px 10px;
 		border: 0;
@@ -645,6 +650,11 @@
 		color: var(--text-primary);
 		cursor: pointer;
 	}
+	.top {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
 	.wd:hover {
 		background: color-mix(in srgb, var(--nav-active-bg) 50%, transparent);
 	}
@@ -652,9 +662,12 @@
 		background: var(--nav-active-bg);
 	}
 	.nm {
+		flex: 0 0 52px;
 		font-size: 0.88rem;
 	}
 	.meter {
+		flex: 1;
+		min-width: 0;
 		height: 8px;
 		border-radius: 999px;
 		background: color-mix(in srgb, var(--border-strong) 45%, transparent);
@@ -678,7 +691,7 @@
 		color: var(--color-primary);
 	}
 	.dsub {
-		grid-column: 2 / 4;
+		padding-left: 64px;
 		font-size: 0.74rem;
 		color: var(--text-muted);
 		overflow: hidden;
@@ -736,11 +749,12 @@
 		color: var(--nav-active-text);
 		cursor: pointer;
 	}
-	.main {
+	.primary {
 		background: var(--color-primary);
 		color: var(--on-primary);
 	}
 	.pick {
+		flex: none;
 		padding: 7px 15px;
 		font-size: 0.8rem;
 		background: none;
@@ -778,6 +792,7 @@
 			flex-wrap: wrap;
 		}
 		.go {
+			box-sizing: border-box;
 			width: 100%;
 			justify-content: center;
 		}
