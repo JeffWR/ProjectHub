@@ -60,3 +60,24 @@ Shield offers it on the first day it fits. `not_before` keeps it off until a dat
 
 `npm run test:unit` (engine, lessons, the bundle), `tests/sql/run-shield.sh` (tables, access,
 the cron job on a local Postgres), `npm run e2e -- --only today`.
+
+## This design: into your calendar
+
+**Philosophy: work without a time isn't planned.** Shield doesn't only choose the day, it places it:
+each lesson, the application, skills, training and picks gets a slot in the gaps the calendar
+leaves, and the same slots go to the phone, where the day is already looked at.
+
+- `src/lib/shield/slots.js` places blocks between 8 AM and 10 PM, 10 minutes apart, with lunch left
+  free. A training session already on the calendar is used as it is. What has no room says so.
+- **Move later** finds the next gap for one block. When blocks slip by, **Fit what's left into the
+  rest of today** places them again; finished ones stay where they were.
+- **The phone:** _Put it on your phone_ makes a private link to `shield-feed`, a calendar any app can
+  subscribe to. Each lesson's notes hold the whole lesson, problems, traps and solutions
+  (`src/lib/shield/ics.js`). It holds the last week and today.
+- Calendars can't typeset equations, so there they are written in symbols (`σ/√n`).
+- Apple Calendar refreshes about once an hour at best, Google Calendar up to once a day, so the
+  site is always ahead of the phone.
+- The link is the login: only its SHA-256 is stored, and making a new link turns the old one off.
+- Today's old Schedule card is gone because this replaces it.
+
+Setup, on top of the above: `supabase functions deploy shield-feed --no-verify-jwt`.

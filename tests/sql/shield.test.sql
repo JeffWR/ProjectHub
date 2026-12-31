@@ -23,9 +23,15 @@ begin
 		raise exception 'bad link was accepted';
 	exception when check_violation then null; end;
 
+	insert into public.shield_feeds (token_hash) values (repeat('a', 64));
+	begin
+		update public.shield_feeds set token_hash = 'the key itself';
+		raise exception 'a plain key was accepted';
+	exception when check_violation then null; end;
+
 	-- another member sees and changes nothing of it
 	perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
-	select (select count(*) from public.shield_days) + (select count(*) from public.shield_marks) + (select count(*) from public.shield_asks) into n;
+	select (select count(*) from public.shield_days) + (select count(*) from public.shield_marks) + (select count(*) from public.shield_asks) + (select count(*) from public.shield_feeds) into n;
 	if n <> 0 then raise exception 'LEAK: another member read % rows', n; end if;
 	delete from public.shield_marks;
 	begin

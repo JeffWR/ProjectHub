@@ -62,38 +62,8 @@
 	);
 	$: agentsById = Object.fromEntries((hqData?.agents ?? []).map((a) => [a.id, a]));
 
-	// ── timeline ──────────────────────────────────────────────────────────────
-	// The schedule shows only the part of the day that has something in it (plus now),
-	// stretched to the card's height, so there are no empty early-morning hours.
-	const MIN_HOURS = 8;
 	let now = new Date();
-	let tlAvail = 600; // card body height, bound below
-	const hourOf = (t) => new Date(t).getHours() + new Date(t).getMinutes() / 60;
 	$: evs = data?.events ?? [];
-	$: nowH = now.getHours() + now.getMinutes() / 60;
-	$: TL_START = (() => {
-		const first = evs.length ? Math.min(...evs.map((e) => hourOf(e.start))) : nowH;
-		return Math.max(0, Math.floor(Math.min(first, nowH)) - (Math.min(first, nowH) % 1 < 0.25 ? 1 : 0));
-	})();
-	$: TL_END = (() => {
-		const last = evs.length ? Math.max(...evs.map((e) => hourOf(e.end))) : nowH + 1;
-		let end = Math.min(24, Math.ceil(Math.max(last, nowH + 1)));
-		return Math.max(end, Math.min(24, TL_START + MIN_HOURS));
-	})();
-	$: TL_MINS = (TL_END - TL_START) * 60;
-	$: TL_PX_PER_MIN = Math.max(0.7, (tlAvail - 12) / TL_MINS);
-	$: TL_HEIGHT = TL_MINS * TL_PX_PER_MIN;
-	$: evTop = (ev) => Math.max(0, (hourOf(ev.start) - TL_START) * 60 * TL_PX_PER_MIN);
-	$: evH = (ev) => Math.max(22, ((new Date(ev.end) - new Date(ev.start)) / 60000) * TL_PX_PER_MIN);
-	$: nowY = nowH < TL_START || nowH > TL_END ? -1 : (nowH - TL_START) * 60 * TL_PX_PER_MIN;
-
-	let tlScroll;
-	let scrolledToNow = false;
-	// If the day doesn't fit, open the schedule at "an hour ago".
-	$: if (tlScroll && data && !scrolledToNow) {
-		scrolledToNow = true;
-		tlScroll.scrollTop = Math.max(0, (nowY >= 0 ? nowY : 0) - 60 * TL_PX_PER_MIN);
-	}
 	onMount(() => {
 		const t = setInterval(() => (now = new Date()), 60000);
 		return () => clearInterval(t);
@@ -113,21 +83,6 @@
 	$: planTotal = (data?.plan ?? []).length;
 	$: unread = (hqData?.reports ?? []).filter((r) => !r.read);
 	$: recentReports = (hqData?.reports ?? []).slice(0, 4);
-
-	const KIND_COLOR = {
-		training: 'rgba(110,231,160,0.35)',
-		class: 'rgba(120,170,255,0.35)',
-		work: 'rgba(255,210,80,0.35)',
-		study: 'rgba(200,140,255,0.35)',
-		personal: 'rgba(255,140,80,0.35)'
-	};
-	const KIND_BORDER = {
-		training: 'rgba(110,231,160,0.7)',
-		class: 'rgba(120,170,255,0.7)',
-		work: 'rgba(255,210,80,0.7)',
-		study: 'rgba(200,140,255,0.7)',
-		personal: 'rgba(255,140,80,0.7)'
-	};
 
 	const fmtTime = (ts) =>
 		new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -267,53 +222,7 @@
 				</section>
 			</div>
 
-			<!-- ── COLUMN 2: schedule timeline ── -->
-			<div class="col timeline-col">
-				<section class="card timeline-card">
-					<div class="timeline-header">
-						<h3><Clock size={16} /> Schedule</h3>
-						<span class="muted small" title="Agents copy your calendar here">from your calendar</span>
-					</div>
-
-					<div class="tl-scroll" bind:this={tlScroll} bind:clientHeight={tlAvail}>
-						<div class="tl-body" style="height: {TL_HEIGHT}px">
-							<!-- Hour labels + grid lines -->
-							{#each Array(TL_END - TL_START) as _, i}
-								{@const y = i * 60 * TL_PX_PER_MIN}
-								<div class="tl-hour" style="top: {y}px">
-									<span class="tl-hour-label"
-										>{String(TL_START + i).padStart(2, '0')}:00</span
-									>
-									<div class="tl-grid-line"></div>
-								</div>
-							{/each}
-
-							<!-- Now line -->
-							{#if nowY >= 0}
-								<div class="now-line" style="top: {nowY}px">
-									<div class="now-dot"></div>
-								</div>
-							{/if}
-
-							<!-- Events -->
-							{#each data.events as ev (ev.id)}
-								<div
-									class="tl-event"
-									style="top: {evTop(ev)}px; height: {evH(ev)}px;
-                       background: {KIND_COLOR[ev.kind]};
-                       border-left-color: {KIND_BORDER[ev.kind]}"
-								>
-									<span class="ev-title"><RichText text={ev.title} /></span>
-									<span class="ev-time muted">{fmtTime(ev.start)} – {fmtTime(ev.end)}</span>
-
-								</div>
-							{/each}
-						</div>
-					</div>
-				</section>
-			</div>
-
-			<!-- ── COLUMN 3: capture + agents + reports ── -->
+			<!-- ── COLUMN 2: capture + agents + reports ── -->
 			<div class="col">
 				<!-- Quick capture -->
 				<section class="card capture-card">
@@ -503,7 +412,7 @@
 		flex: 1;
 		min-height: 0;
 		display: grid;
-		grid-template-columns: 1fr 1.3fr 1fr;
+		grid-template-columns: 1fr 1fr;
 		gap: 14px;
 	}
 
@@ -514,10 +423,6 @@
 		min-height: 0;
 	}
 
-	/* timeline column needs overflow visible on the col itself so card handles it */
-	.timeline-col {
-		overflow: visible;
-	}
 
 	.card {
 		background: var(--surface);
@@ -528,12 +433,6 @@
 		flex-shrink: 0;
 	}
 
-	.timeline-card {
-		flex: 1;
-		min-height: 480px;
-		display: flex;
-		flex-direction: column;
-	}
 
 	h3 {
 		display: flex;
@@ -607,103 +506,10 @@
 		font-size: 0.88rem;
 	}
 
-	/* ── timeline ── */
-	.timeline-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: 10px;
-		flex-shrink: 0;
-	}
-	.timeline-header h3 {
-		margin: 0;
-	}
 
-	.tl-scroll {
-		flex: 1;
-		overflow-y: auto;
-		position: relative;
-	}
-	.tl-body {
-		position: relative;
-		width: 100%;
-	}
 
-	.tl-hour {
-		position: absolute;
-		left: 0;
-		right: 0;
-		display: flex;
-		align-items: center;
-		gap: 6px;
-	}
-	.tl-hour-label {
-		font-size: 0.65rem;
-		color: var(--text-faint);
-		width: 36px;
-		flex-shrink: 0;
-		text-align: right;
-	}
-	.tl-grid-line {
-		flex: 1;
-		height: 1px;
-		background: var(--border);
-	}
 
-	.now-line {
-		position: absolute;
-		left: 42px;
-		right: 0;
-		height: 2px;
-		background: rgba(255, 80, 80, 0.7);
-		display: flex;
-		align-items: center;
-		z-index: 5;
-		pointer-events: none;
-	}
-	.now-dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: rgba(255, 80, 80, 0.9);
-		margin-left: -4px;
-	}
 
-	.tl-event {
-		position: absolute;
-		left: 44px;
-		right: 4px;
-		border-radius: 8px;
-		border-left: 3px solid;
-		padding: 4px 8px;
-		display: flex;
-		flex-direction: column;
-		gap: 1px;
-		overflow: hidden;
-		z-index: 2;
-	}
-	.tl-event:hover .ev-actions {
-		opacity: 1;
-	}
-	.ev-title {
-		font-size: 0.78rem;
-		font-weight: 600;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.ev-time {
-		font-size: 0.68rem;
-	}
-	.ev-actions {
-		position: absolute;
-		top: 3px;
-		right: 4px;
-		display: flex;
-		gap: 2px;
-		opacity: 0;
-		transition: opacity 0.15s;
-	}
 
 	/* ── agents ── */
 	.item {
@@ -872,18 +678,11 @@
 		.grid {
 			grid-template-columns: 1fr 1fr;
 		}
-		.timeline-col {
-			grid-row: 1 / 3;
-		}
 	}
 	@media (max-width: 1000px) and (min-width: 769px) {
 		.today {
 			height: auto;
 			min-height: 0;
-		}
-		.timeline-col {
-			height: calc(100vh - 140px);
-			min-height: 560px;
 		}
 	}
 	@media (max-width: 1000px) {
@@ -909,12 +708,6 @@
 		}
 		.col {
 			overflow-y: visible;
-		}
-		.timeline-col {
-			grid-row: auto;
-		}
-		.timeline-card {
-			height: 500px;
 		}
 	}
 </style>

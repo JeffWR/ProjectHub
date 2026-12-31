@@ -3,21 +3,11 @@
 	// skills problems, or the session.
 	import RichText from '$lib/math/RichText.svelte';
 	import QA from './QA.svelte';
-	import { toLesson } from '$lib/shield/lesson.js';
+	import { drillFrom } from '$lib/shield/lesson.js';
 	export let item;
 	/** notes by lesson key, from the store's ctx */
 	export let contents = {};
-	$: drill = item.from
-		? (() => {
-				const l = toLesson({
-					node_key: item.from.key,
-					title: item.from.title,
-					content: contents[item.from.key] ?? {}
-				});
-				// the last ones: today's lesson already shows the first
-				return [...l.problems, ...l.extra].slice(-2);
-			})()
-		: [];
+	$: drill = drillFrom(item.from, contents);
 </script>
 
 {#if item.ref === 'apply' && item.app}

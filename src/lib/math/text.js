@@ -51,7 +51,7 @@ const small = (map, sign) => (_, a, b) => {
 		? [...s].map((c) => map[c]).join('')
 		: `${sign}${s.length > 1 ? `(${s})` : s}`;
 };
-const wrap = (s) => (/^[^\s+\-−=]*$/.test(s) ? s : `(${s})`);
+const wrap = (s) => (/^[^\s+\-−=/]*$/.test(s) ? s : `(${s})`);
 
 export function texToText(tex) {
 	let s = tex
@@ -73,7 +73,11 @@ export function texToText(tex) {
 			)
 			.replace(/\^(?:\{([^{}]*)\}|([^\s{}\\]))/g, small(UP, '^'))
 			.replace(/_(?:\{([^{}]*)\}|([^\s{}\\]))/g, small(DOWN, '_'))
-			.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, (_, a, b) => `${wrap(a)}/${wrap(b)}`)
+			.replace(
+				/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}(?=(\w?))/g,
+				(_, a, b, next) => `${wrap(a)}/${wrap(b)}${next ? ' ' : ''}`
+			)
+			.replace(/\s*\\xrightarrow\{([^{}]*)\}\s*/g, (_, a) => ` →${{ P: 'ᴾ', p: 'ᵖ', d: 'ᵈ', D: 'ᴰ' }[a.trim()] ?? `(${a})`} `)
 			.replace(/\\sqrt\{([^{}]*)\}/g, (_, a) => `√${wrap(a)}`)
 			.replace(/\\(text|mathrm|mathbf|mathbb|mathcal|operatorname)\{([^{}]*)\}/g, '$2');
 		if (s === was) break;

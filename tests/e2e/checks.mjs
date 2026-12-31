@@ -149,7 +149,7 @@ export const checks = {
 	},
 	'today': async ({ page, go, ok, w, settle, tables }) => {
 		await go('/today');
-		ok(await page.locator('.tl-event').count() >= 1, 'calendar blocks show on the schedule');
+		ok(await page.locator('.cal .event').count() >= 1, 'calendar blocks show on the schedule');
 		ok(await page.getByRole('button', { name: /Add block/ }).count() === 0, 'no hand-entry of blocks (calendar fills it)');
 	},
 	'today-plan': async ({ page, go, ok, w, settle, tables }) => {
@@ -161,6 +161,47 @@ export const checks = {
 		await tick.click();
 		await settle();
 		ok(w('training_plan', 'PATCH')[0]?.body.done === true, 'ticking it marks the plan session done');
+	},
+	'today-calendar': async ({ page, go, ok, w, settle, tables }) => {
+		const at = (h) => new Date(new Date().setHours(h, 0, 0, 0)).toISOString();
+		tables.hq_events = [{ id: 'e1', title: 'Sample class', kind: 'class', start: at(9), end: at(11) }];
+		tables.training_activities = [];
+		tables.shield_feeds = [];
+		await page.clock.setFixedTime(new Date(`${localDay()}T08:00:00`));
+		await go('/today');
+		const cal = page.locator('.cal');
+		const times = async () => (await cal.locator('.block time').allInnerTexts()).join();
+		const n = await cal.locator('.block').count();
+		ok(n >= 6 && await cal.locator('.event').count() === 1, 'every part of the day has a time around the class');
+		ok(await cal.locator('article .katex').count() >= 2 && await cal.locator('.block.sel').count() === 1, 'the block for now is open beside it, equations typeset');
+		const saved = w('shield_days', 'POST')[0]?.body.plan;
+		ok(saved?.slots.every((s) => s.end <= at(9) || s.start >= at(11)), 'nothing is placed over the class');
+		const before = await times();
+		await cal.getByRole('button', { name: 'Move later' }).click(); await settle();
+		ok(await times() !== before && w('shield_days', 'PATCH').length === 1, 'move later finds the next gap and saves');
+		await cal.locator('.block .t', { hasText: 'Your picks' }).click();
+		await cal.locator('article .pick').first().click(); await settle();
+		ok(w('shield_marks', 'POST').some((x) => x.body.mark === 'picked'), 'the picks block holds the picks');
+		await page.clock.setFixedTime(new Date(`${localDay()}T17:00:00`));
+		tables.shield_days = [{ date: saved.date, plan: w('shield_days', 'PATCH')[0].body.plan }];
+		await go('/today');
+		await cal.getByRole('button', { name: /Fit what's left/ }).click(); await settle();
+		ok(await cal.locator('.late').count() === 0 && await cal.locator('.block').count() + await cal.locator('.rail > .row').count() === n, 'a slipped day is fitted into the evening, nothing lost');
+		await cal.getByRole('button', { name: 'Put it on your phone' }).click();
+		await cal.getByRole('button', { name: 'Make my private link' }).click(); await settle();
+		const link = await cal.locator('.feed code').innerText();
+		const row = w('shield_feeds', 'POST')[0]?.body;
+		ok(/shield-feed\?key=[\w-]{43}$/.test(link) && /^[0-9a-f]{64}$/.test(row?.token_hash) && !JSON.stringify(row).includes(link.split('key=')[1]), 'the phone link is made here and only its hash is saved');
+	},
+	'today-nosetup': async ({ page, go, ok, w, settle, tables }) => {
+		for (const t of ['shield_days', 'shield_marks', 'shield_asks', 'wellness_daily']) delete tables[t];
+		await page.clock.setFixedTime(new Date(`${localDay()}T08:00:00`));
+		await go('/today');
+		ok(await page.locator('.cal .block').count() >= 5, 'works before the SQL is run');
+		await page.getByRole('button', { name: /^Mark done: 20 min of skills/ }).click(); await settle();
+		ok(w('shield_marks').length === 0, 'nothing is written to a missing table');
+		await go('/today');
+		ok(await page.getByRole('button', { name: /^Mark not done: 20 min of skills/ }).count() === 1, 'the tick survives a reload in this tab');
 	},
 	'calendar': async ({ page, go, ok, w, settle, tables }) => {
 		tables.training_plan = [{ id: 'tp1', date: localDay(), sport: 'bike', title: 'Sample ride', target_minutes: 75, done: false }];

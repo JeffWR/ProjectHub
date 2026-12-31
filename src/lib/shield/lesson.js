@@ -99,3 +99,10 @@ export function lessonSteps(l) {
 		{ id: 'check', title: 'Check yourself', on: l.check.length > 0 }
 	].filter((s) => s.on);
 }
+
+/** Two problems to redo without notes: the last ones, since the day's lesson shows the first. */
+export function drillFrom(from, contents) {
+	if (!from) return [];
+	const l = toLesson({ node_key: from.key, title: from.title, content: contents[from.key] ?? {} });
+	return [...l.problems, ...l.extra].slice(-2);
+}

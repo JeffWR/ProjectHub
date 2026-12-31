@@ -8,6 +8,7 @@ import { setPlanDone } from '$lib/today';
 import { loadContext, loadContents, decide } from './context.js';
 import { liveStatus, shouldRecompose, canPick, zoned } from './engine.js';
 import { design } from './design.js';
+import { sha256 } from './sha.js';
 
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const tabKey = (uid) => `ph_shield_${uid}`;
@@ -132,9 +133,44 @@ export function createShield(userId) {
 	/** Only Jeff drops something, and it can be undone. */
 	const drop = (ref, on = true) => mark(ref, 'dropped', on);
 
-	return { subscribe: state.subscribe, load, setDone, pick, drop, mark };
+	/** Save a changed day (moved blocks). */
+	async function savePlan(plan) {
+		const { ctx, day: before } = get(state);
+		show(ctx, plan);
+		if (!ctx.setUp) return;
+		const { error } = await supabase.from('shield_days').update({ plan }).eq('date', plan.date);
+		if (error) {
+			show(ctx, before);
+			throw new Error(error.message);
+		}
+	}
+
+	return { subscribe: state.subscribe, load, setDone, pick, drop, mark, savePlan };
 }
 
 export { zoned };
 export * from './engine.js';
 export { toLesson, lessonSteps } from './lesson.js';
+
+/** A new private calendar link. The key is made here and only its hash is saved. */
+export async function newFeedLink() {
+	const key = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+		.replace(/\+/g, '-')
+		.replace(/\//g, '_')
+		.replace(/=+$/, '');
+	const { error } = await supabase
+		.from('shield_feeds')
+		.upsert(
+			{ token_hash: await sha256(key), created_at: new Date().toISOString(), last_read_at: null },
+			{ onConflict: 'user_id' }
+		);
+	if (error) throw new Error(error.message);
+	return `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/shield-feed?key=${key}`;
+}
+export async function feedStatus() {
+	const { data, error } = await supabase
+		.from('shield_feeds')
+		.select('created_at,last_read_at')
+		.maybeSingle();
+	return error ? null : data;
+}

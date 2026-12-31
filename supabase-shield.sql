@@ -1,4 +1,4 @@
--- ProjectHub Shield: the daily load guard's three small tables.
+-- ProjectHub Shield: the daily load guard's small tables.
 --   shield_days   the day Shield decided, one row per day (made at 7:10 AM, then left alone)
 --   shield_marks  taps: done, picked, dropped. Everything else is read from the tools.
 --   shield_asks   work an agent wants to add to the day. Shield places it or holds it with a
@@ -43,11 +43,20 @@ create table if not exists public.shield_asks (
 );
 create index if not exists shield_asks_open on public.shield_asks (user_id) where open;
 
+-- The phone calendar's private link. Only a hash of the link's key is kept, so the link
+-- can't be read back out; making a new one turns the old one off.
+create table if not exists public.shield_feeds (
+	user_id      uuid        primary key default auth.uid() references auth.users on delete cascade,
+	token_hash   text        not null unique check (token_hash ~ '^[0-9a-f]{64}$'),
+	created_at   timestamptz not null default now(),
+	last_read_at timestamptz
+);
+
 -- ── PRIVATE: same gate as every hq_* and study_* table ───────────────────────
 do $$
 declare t text;
 begin
-	foreach t in array array['shield_days', 'shield_marks', 'shield_asks']
+	foreach t in array array['shield_days', 'shield_marks', 'shield_asks', 'shield_feeds']
 	loop
 		execute format('alter table public.%I enable row level security', t);
 		execute format('revoke all on public.%I from anon', t);
