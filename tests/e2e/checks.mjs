@@ -162,6 +162,44 @@ export const checks = {
 		await settle();
 		ok(w('training_plan', 'PATCH')[0]?.body.done === true, 'ticking it marks the plan session done');
 	},
+	'today-budget': async ({ page, go, ok, w, settle, tables }) => {
+		tables.hq_events = [];
+		tables.training_activities = [];
+		tables.training_plan = [];
+		const now = new Date().toISOString();
+		tables.shield_asks.push({ id: 'ask3', title: 'Sample long ask', minutes: 105, priority: 2, source: 'Content', why: '', url: null, not_before: null, open: true, created_at: now });
+		await go('/today');
+		const b = page.locator('.budget');
+		const head = () => b.locator('h2').innerText();
+		const mins = async () => (await b.locator('.seg small').allInnerTexts()).map(Number).reduce((a, x) => a + x, 0);
+		const free = async () => Number((await b.locator('.seg.free small').innerText().catch(() => '0')) || 0);
+		ok(await b.locator('.seg.lesson').count() === 3 && await b.locator('.seg.floor').count() === 1, 'the bar shows the floor and three lessons');
+		const f0 = await free();
+		ok(await b.locator('article .katex').count() >= 2, 'the lesson is underneath, equations typeset');
+		const row = (t) => b.locator('.row', { hasText: t });
+		await row('Review the sample report').getByRole('button', { name: 'Add', exact: true }).click(); await settle();
+		ok(f0 - (await free()) === 20 && w('shield_marks', 'POST').some((x) => x.body.ref === 'ask:ask1' && x.body.mark === 'picked'), 'adding a 20 min ask spends 20 min and saves');
+		await row('Sample long ask').getByRole('button', { name: /^Swap for/ }).click(); await settle();
+		ok(await b.locator('.seg.lesson').count() === 2 && await b.locator('.seg.ask').count() === 2 && !/over/.test(await head()), 'swapping puts a lesson back to pay for a bigger ask');
+		ok(await b.getByText('Put back. It is first in line tomorrow.').count() === 1, 'the lesson says where it went');
+		await b.getByRole('radio', { name: 'Lighter' }).click(); await settle();
+		ok(/over/.test(await head()), 'a lighter day says how much is over');
+		await b.getByRole('radio', { name: "Shield's call" }).click(); await settle();
+		ok(!/over/.test(await head()) && w('shield_marks', 'DELETE').length === 1, 'and back');
+		ok(/too big|split it/i.test(await b.innerText()) || /Fits/.test(await b.innerText()), 'what does not fit says why');
+		ok(await mins() > 0 && await b.locator('.gauge').getAttribute('aria-label') !== null, 'the bar is readable without colour');
+		await b.getByRole('button', { name: 'Done with this lesson' }).click(); await settle();
+		ok(w('shield_marks', 'POST').some((x) => x.body.mark === 'done' && x.body.ref.startsWith('study:')), 'finishing a lesson saves it');
+	},
+	'today-nosetup': async ({ page, go, ok, w, settle, tables }) => {
+		for (const t of ['shield_days', 'shield_marks', 'shield_asks', 'wellness_daily']) delete tables[t];
+		await go('/today');
+		ok(await page.locator('.seg.lesson').count() >= 1, 'works before the SQL is run');
+		await page.getByRole('button', { name: /^Mark done: 20 min of skills/ }).click(); await settle();
+		ok(w('shield_marks').length === 0, 'nothing is written to a missing table');
+		await go('/today');
+		ok(await page.getByRole('button', { name: /^Mark not done: 20 min of skills/ }).count() === 1, 'the tick survives a reload in this tab');
+	},
 	'calendar': async ({ page, go, ok, w, settle, tables }) => {
 		tables.training_plan = [{ id: 'tp1', date: localDay(), sport: 'bike', title: 'Sample ride', target_minutes: 75, done: false }];
 		await go('/calendar');

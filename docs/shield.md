@@ -60,3 +60,15 @@ Shield offers it on the first day it fits. `not_before` keeps it off until a dat
 
 `npm run test:unit` (engine, lessons, the bundle), `tests/sql/run-shield.sh` (tables, access,
 the cron job on a local Postgres), `npm run e2e -- --only today`.
+
+## This design: the day budget
+
+**Philosophy: you should see the price of saying yes.** The day is one bar of minutes. Sleep,
+training and the calendar take their share first, the floor is paid next, and what is left is
+Jeff's to spend.
+
+- Every ask shows its cost. One that doesn't fit says how short the day is and offers a swap:
+  put a lesson back to pay for it. The last lesson can't be put back.
+- The size of the day can be changed with one tap (lighter, Shield's call, fuller) for today only.
+- "Pick N" becomes "spend what's left", so N follows from the minutes instead of a fixed number.
+- Trades are ordinary marks (`back:…`, `size:…`), worked out in `src/lib/shield/budget.js`.
