@@ -57,3 +57,14 @@ test('a training session reads as sport and length', () => {
 	assert.equal(y.sessionLine({ sport: 'rest', title: 'Rest day', target_minutes: null }), 'rest');
 	assert.equal(y.sessionLine({ sport: 'other', title: 'Flex day', target_minutes: 0 }), '');
 });
+
+test("a race leads its day; students' contests are notes and never count down", () => {
+	const contest = it({ title: 'contest', area: 'usaco', day: '2027-01-29', end_day: '2027-02-01' });
+	const exam = it({ title: 'exam', area: 'acad', day: '2027-01-31' });
+	const race = it({ title: 'race', area: 'tri', day: '2027-01-31' });
+	const d = y.onDay(y.byDay([contest, exam, race]), '2027-01-31');
+	assert.deepEqual(d.landmark.map((i) => i.title), ['race', 'exam']);
+	assert.deepEqual(d.note.map((i) => i.title), ['contest']);
+	assert.deepEqual(y.upcoming([contest, race], '2027-01-01').map((i) => i.title), ['race']);
+	assert.equal(y.onDay(y.byDay([it({ kind: 'plan', area: 'usaco', day: '2027-01-05' })]), '2027-01-05').plan.length, 1);
+});

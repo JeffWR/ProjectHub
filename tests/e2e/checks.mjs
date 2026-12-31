@@ -173,7 +173,7 @@ export const checks = {
 		await page.getByRole('button', { name: 'Today', exact: true }).click(); await settle();
 		ok(await page.locator('h1').innerText() === before, 'Today comes back');
 		const contest = tables.year_items[0];
-		ok(await page.locator('.stat').first().innerText().then((t) => /3 days/.test(t) && /Sample contest/.test(t)), 'the countdown names the next landmark');
+		ok(await page.locator('.stat').first().innerText().then((t) => /3 days/.test(t) && /Sample exam/.test(t)), 'the countdown names the next landmark, not a student contest');
 
 		await page.getByRole('radio', { name: 'Year' }).click();
 		const y = Number(contest.day.slice(0, 4));
@@ -181,12 +181,14 @@ export const checks = {
 		ok(await page.locator('.d').count() === (new Date(y, 1, 29).getMonth() === 1 ? 366 : 365), 'every day of the year is on the page');
 		const cell = page.locator(`.d[data-day="${contest.day}"]`);
 		ok(await cell.locator('.dots i').count() === 1 && await cell.locator('.star').count() === 1, 'a day shows its plan dot and win star');
+		ok(await cell.locator('.nt').count() === 1, 'a student contest is only a small mark in the year');
 		await cell.focus();
 		await page.keyboard.press('ArrowRight');
 		ok(await page.evaluate(() => document.activeElement?.dataset.day) !== contest.day, 'arrow keys move between days');
 		await cell.click();
 		ok(await page.locator(`.week [data-day="${contest.day}"]`).count() === 1, 'a day in the year opens in its week');
-		ok(await page.locator('.panel .it').count() === 3, 'the day panel lists the landmark, plan and win');
+		ok(await page.locator('.panel .it').count() === 4 && await page.locator('.panel').getByRole('heading', { name: 'Notes' }).count() === 1, 'the day panel lists the landmark, note, plan and win');
+		ok(await page.locator(`.col:has([data-day="${contest.day}"]) .note`).innerText() === 'Sample student contest', 'the week shows it as a small note');
 		await page.locator('.panel').getByRole('button', { name: 'Mark Sample review done' }).click(); await settle();
 		ok(w('year_items', 'PATCH')[0]?.body.done === true, 'ticking a plan saves it');
 		await page.getByRole('radio', { name: 'Win' }).click();

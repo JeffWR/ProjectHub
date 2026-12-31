@@ -43,6 +43,7 @@
 	];
 	const SECTIONS = [
 		{ kind: 'landmark', name: 'Landmarks', none: 'No landmark.' },
+		{ kind: 'note', name: 'Notes' }, // only shown when there is one
 		{ kind: 'plan', name: 'Plan', none: 'Nothing planned.' },
 		{ kind: 'win', name: 'Wins', none: 'No wins logged.' }
 	];
@@ -72,7 +73,7 @@
 
 	function look(day, map, filter) {
 		const d = yr.onDay(map, day);
-		const all = [...d.landmark, ...d.plan, ...d.win];
+		const all = [...d.landmark, ...d.note, ...d.plan, ...d.win];
 		return {
 			d,
 			color: d.landmark.length ? yr.areaOf(d.landmark[0].area).color : null,
@@ -265,6 +266,7 @@
 							on:click={() => openDay(c.day)}
 						>
 							{#if v.d.win.length}<span class="star">★</span>{/if}
+							{#if v.d.note.length}<span class="nt" style="--n:{yr.areaOf(v.d.note[0].area).color}"></span>{/if}
 							{#if v.d.plan.length}
 								<span class="dots">{#each v.d.plan.slice(0, 4) as p (p.id)}<i class:done={p.done} style="--c:{yr.areaOf(p.area).color}"></i>{/each}</span>
 							{/if}
@@ -274,6 +276,7 @@
 				<div class="key">
 					<span><i class="k-lm"></i>Landmark</span>
 					<span><i class="k-dot"></i>Plan</span>
+					<span><i class="k-nt"></i>Note</span>
 					<span><span class="k-star">★</span>Win</span>
 					<span><i class="k-today"></i>Today</span>
 				</div>
@@ -305,7 +308,7 @@
 						{/each}
 					</section>
 				{/if}
-				{#each SECTIONS as s (s.kind)}
+				{#each SECTIONS.filter((s) => s.none || open[s.kind].length) as s (s.kind)}
 					<section>
 						<h3>{s.name}</h3>
 						{#each open[s.kind] as it (it.id)}
@@ -566,6 +569,15 @@
 		font-size: 0.7rem;
 		line-height: 1.3;
 	}
+	.nt {
+		position: absolute;
+		top: 5px;
+		right: 4px;
+		width: 8px;
+		height: 2px;
+		border-radius: 1px;
+		background: var(--n);
+	}
 	.dots {
 		position: absolute;
 		left: 3px;
@@ -612,6 +624,12 @@
 		width: 6px;
 		height: 6px;
 		border-radius: 50%;
+		background: var(--text-secondary);
+	}
+	.key .k-nt {
+		width: 8px;
+		height: 2px;
+		border-radius: 1px;
 		background: var(--text-secondary);
 	}
 	.k-today {

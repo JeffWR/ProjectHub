@@ -17,8 +17,8 @@
 		const d = yr.onDay(map, day);
 		const show = (list) => list.filter((i) => !filter || i.area === filter);
 		const t = !filter || filter === 'tri' ? training.filter((x) => x.date === day) : [];
-		const c = { day, landmark: show(d.landmark), training: t, plan: show(d.plan), win: show(d.win) };
-		return { ...c, empty: !(c.landmark.length + t.length + c.plan.length + c.win.length) };
+		const c = { day, landmark: show(d.landmark), note: show(d.note), training: t, plan: show(d.plan), win: show(d.win) };
+		return { ...c, empty: !(c.landmark.length + c.note.length + t.length + c.plan.length + c.win.length) };
 	});
 </script>
 
@@ -48,6 +48,7 @@
 				{#each c.win as i (i.id)}
 					<div class="i" style="--c:{yr.areaOf(i.area).color}"><span class="star">★</span><div><span class="t">{i.title}</span>{#if i.detail}<small>{i.detail}</small>{/if}</div></div>
 				{/each}
+				{#each c.note as i (i.id)}<p class="note" style="--c:{yr.areaOf(i.area).color}">{i.title}</p>{/each}
 				{#if c.empty}<p class="none">Nothing planned</p>{/if}
 			</div>
 			<button class="add" aria-label="Add to {yr.fmtDay(c.day, { weekday: 'long' })}" on:click={() => dispatch('open', c.day)}><Plus size={14} /> Add</button>
@@ -155,6 +156,13 @@
 		flex: none;
 		text-align: center;
 		color: var(--c);
+	}
+	.note {
+		margin: 0;
+		padding: 2px 6px 2px 8px;
+		border-left: 2px solid var(--c);
+		font-size: 0.76rem;
+		color: var(--text-secondary);
 	}
 	.none {
 		margin: 0;

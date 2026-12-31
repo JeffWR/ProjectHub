@@ -49,7 +49,8 @@ Object.assign(career[3], { status: 'rejected', applied_on: localDay(daysAgo(20))
 export const tables = {
   tasks: [], pomodoro_sessions: [],
   year_items: [
-    { id: 'y1', kind: 'landmark', day: localDay(daysAgo(-3)), end_day: localDay(daysAgo(-6)), area: 'usaco', title: 'Sample contest', detail: '', note: '', done: false },
+    { id: 'y1', kind: 'landmark', day: localDay(daysAgo(-3)), end_day: localDay(daysAgo(-6)), area: 'acad', title: 'Sample exam', detail: '', note: '', done: false },
+    { id: 'y0', kind: 'landmark', day: localDay(daysAgo(-1)), end_day: localDay(daysAgo(-3)), area: 'usaco', title: 'Sample student contest', detail: '', note: '', done: false },
     { id: 'y2', kind: 'landmark', day: localDay(daysAgo(-40)), end_day: null, area: 'tri', title: 'Sample half marathon', detail: '7am', note: '', done: false },
     { id: 'y3', kind: 'plan', day: localDay(daysAgo(-3)), end_day: null, area: 'acad', title: 'Sample review', detail: '', note: '', done: false },
     { id: 'y4', kind: 'win', day: localDay(daysAgo(-3)), end_day: null, area: 'tri', title: 'Sample 5K', detail: '21:40', note: '', done: false }
