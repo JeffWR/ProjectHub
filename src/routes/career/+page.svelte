@@ -4,6 +4,7 @@
 	// count), with why each fits and what to mention. One tap marks it applied or skips it.
 	// Under it: follow-ups that are due and the full log. The plan doc's roles fill in by
 	// themselves, dates follow on their own, and only a role found elsewhere is typed in.
+	import RichText from '$lib/math/RichText.svelte';
 	import { onMount, tick } from 'svelte';
 	import { user } from '$lib/stores/auth';
 	import { addToast } from '$lib/stores/toast';
@@ -220,7 +221,7 @@
 						<ul>
 							{#each due.slice(0, 6) as a (a.id)}
 								<li>
-									<button class="link-btn plain" on:click={() => openRow(a)}><b>{a.company}</b> <span>applied {a.applied_on ? fmtShort(a.applied_on) : ''}</span></button>
+									<button class="link-btn plain" on:click={() => openRow(a)}><b><RichText text={a.company} /></b> <span>applied {a.applied_on ? fmtShort(a.applied_on) : ''}</span></button>
 									<button class="pill sm" on:click={() => followedUp(a)}>Followed up</button>
 								</li>
 							{/each}
@@ -244,20 +245,20 @@
 									<div class="card-head">
 										<span class="num">{i + 1}</span>
 										<div class="title">
-											<h3>{a.company}</h3>
-											<p>{a.role}{a.location ? ` · ${a.location}` : ''}</p>
+											<h3><RichText text={a.company} /></h3>
+											<p><RichText text={a.role} />{a.location ? ` · ${a.location}` : ''}</p>
 										</div>
 										{#if a.why === 'closing'}<span class="badge hot">Closes {fmtShort(a.closes_on)}</span>
 										{:else if a.why === 'new'}<span class="badge">New posting</span>{/if}
 									</div>
-									{#if a.fit}<p class="fit">{a.fit}</p>{/if}
+									{#if a.fit}<p class="fit"><RichText text={a.fit} /></p>{/if}
 									{#if a.talking_points?.length}
 										<div class="extra">
 											<b class="say-h">What to mention</b>
-											<ul class="say">{#each a.talking_points as t}<li>{t}</li>{/each}</ul>
+											<ul class="say">{#each a.talking_points as t}<li><RichText text={t} /></li>{/each}</ul>
 										</div>
 									{/if}
-									{#if a.cpt_note}<p class="visa"><b>Visa:</b> {a.cpt_note}</p>{/if}
+									{#if a.cpt_note}<p class="visa"><b>Visa:</b> <RichText text={a.cpt_note} /></p>{/if}
 									<div class="cta">
 										{#if a.url}<a class="pill" href={a.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} /> Open posting</a>{/if}
 										<button class="pill primary" on:click={() => setStatus(a, 'applied')}><Check size={15} /> Applied</button>
@@ -272,10 +273,10 @@
 					{#if m.sent.length || m.skipped.length}
 						<ul class="done-list">
 							{#each m.sent as a (a.id)}
-								<li><Check size={15} /> <span><b>{a.company}</b> {a.role}</span> <button class="link-btn" on:click={() => setStatus(a, 'to_apply')}>Undo</button></li>
+								<li><Check size={15} /> <span><b><RichText text={a.company} /></b> <RichText text={a.role} /></span> <button class="link-btn" on:click={() => setStatus(a, 'to_apply')}>Undo</button></li>
 							{/each}
 							{#each m.skipped as a (a.id)}
-								<li class="skip"><span>Skipped <b>{a.company}</b> {a.role}</span> <button class="link-btn" on:click={() => setStatus(a, 'to_apply')}>Undo</button></li>
+								<li class="skip"><span>Skipped <b><RichText text={a.company} /></b> <RichText text={a.role} /></span> <button class="link-btn" on:click={() => setStatus(a, 'to_apply')}>Undo</button></li>
 							{/each}
 						</ul>
 					{/if}
@@ -321,8 +322,8 @@
 							<li id="app-{a.id}" class:open={openId === a.id} class:due={dueIds.has(a.id)}>
 								<div class="row">
 									<button class="main" aria-expanded={openId === a.id} on:click={() => (openId = openId === a.id ? null : a.id)}>
-										<span class="who"><b>{a.company}</b> {a.role}</span>
-										<span class="meta">{metaLine(a, today)}</span>
+										<span class="who"><b><RichText text={a.company} /></b> <RichText text={a.role} /></span>
+										<span class="meta"><RichText text={metaLine(a, today)} /></span>
 									</button>
 									<div class="acts">
 										{#if a.url}
