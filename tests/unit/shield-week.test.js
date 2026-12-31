@@ -74,3 +74,11 @@ test('nothing left to teach is a quiet week, not an error', () => {
 	const d = W.levelWeek(ctx({ nodes: [] }));
 	assert.deepEqual([d.lessons.length, d.pace.length, d.week.length], [0, 0, 7]);
 });
+
+test("Today's design: the week is levelled and today's part has a time for everything", async () => {
+	const { design } = await import('../../src/lib/shield/design.js');
+	const d = design.finish(null, { ...ctx(), hour: 7 });
+	assert.equal(d.week.length, 7);
+	const refs = new Set([...d.slots.map((s) => s.ref), ...d.noSlot]);
+	for (const x of [...d.floor, ...d.lessons]) assert.ok(refs.has(x.ref), `${x.ref} has a time or is listed`);
+});

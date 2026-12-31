@@ -149,7 +149,7 @@ export const checks = {
 	},
 	'today': async ({ page, go, ok, w, settle, tables }) => {
 		await go('/today');
-		ok(await page.locator('.tl-event').count() >= 1, 'calendar blocks show on the schedule');
+		ok(await page.locator('.today-plan .event').count() >= 1, 'calendar events show on the schedule');
 		ok(await page.getByRole('button', { name: /Add block/ }).count() === 0, 'no hand-entry of blocks (calendar fills it)');
 	},
 	'today-plan': async ({ page, go, ok, w, settle, tables }) => {
@@ -166,32 +166,34 @@ export const checks = {
 		tables.hq_events = [];
 		tables.training_activities = [];
 		await go('/today');
-		const wk = page.locator('.week');
-		const day = (i) => wk.locator('.day').nth(i);
-		ok(await wk.locator('.day').count() === 7 && /^Today/.test(await day(0).innerText()), 'seven days, today first');
+		const tp = page.locator('.today-plan');
 		const plan = w('shield_days', 'POST')[0]?.body.plan;
-		ok(plan?.week.length === 7 && plan.week.every((d) => d.lessons.length <= 4), 'the whole week is saved with the day');
-		ok(await wk.locator('article .katex').count() >= 2, "today's lesson is open, equations typeset");
-		ok(/in parts: .* today/.test(await wk.locator('.held').innerText()), 'work too big for one day is split over the week');
-		const part = wk.locator('.row', { hasText: 'a part of 3 h 20 min' });
+		ok(plan?.week.length === 7 && plan.week.every((d) => d.lessons.length <= 4) && Array.isArray(plan.slots), 'the week and the times are saved with the day');
+		ok(await tp.locator('.next h2').count() === 1 && /^(Now|Next)/.test(await tp.locator('.next .when').innerText()), 'one next thing at the top');
+		const go_ = await tp.locator('.next a.go').getAttribute('href');
+		ok(!go_ || /^\/(study\?node=|career|training|tasks|calendar)/.test(go_) || /^https?:/.test(go_), 'it opens where the work is done');
+		ok(await tp.locator('article').count() === 0, 'no whole lessons on Today');
+		ok(await tp.locator('.sched li.block').count() + await tp.locator('.sched .row').count() >= plan.floor.length + plan.lessons.length, 'every part of today has a time, or is listed as having none');
+		ok(await tp.locator('.sched a[href^="/study?node="]').count() >= 1 || await tp.locator('.next a[href^="/study?node="]').count() >= 1, 'lessons link to the Learning page');
+		ok(/planned of/.test(await tp.locator('.budget').getAttribute('aria-label')) && (await tp.locator('.budget').innerText()).trim() === '', 'the day budget is one line with no text');
+		ok(await tp.locator('.wd').count() === 7 && /^Today/.test(await tp.locator('.wd').first().innerText()), 'seven days beside it, today first, one row each');
+		ok(/in parts: .* today/.test(await tp.locator('.held').innerText()), 'work too big for one day is split over the week');
+		const part = tp.locator('.row', { hasText: 'a part of 3 h 20 min' }).first();
 		await part.getByRole('button', { name: 'Pick', exact: true }).click(); await settle();
 		ok(w('shield_marks', 'POST').some((x) => /^part:\d+:ask:ask2$/.test(x.body.ref) && x.body.mark === 'picked'), "today's part can be picked");
-		const title = await wk.locator('article .big').innerText();
 		const next = plan.week.findIndex((d, i) => i && d.lessons.length);
-		await day(next).click();
-		ok(await wk.locator('article .big').innerText() !== title && await wk.locator('article h4').count() >= 2, "a later day's lesson can be read now");
-		await wk.getByRole('button', { name: 'Done early' }).click(); await settle();
-		ok(w('shield_marks', 'POST').some((x) => x.body.ref === plan.week[next].lessons[0].ref && x.body.mark === 'done'), 'and finished early');
-		ok(/lessons? over|lessons over/.test(await wk.locator('h2').innerText()) && await wk.locator('header .why').count() >= 1, 'the pace of each course is at the top');
+		await tp.locator('.wd').nth(next).click(); await settle();
+		ok(await tp.locator('.dl a[href^="/study?node="]').count() === plan.week[next].lessons.length, "a later day's lessons open from its row");
+		ok(await tp.locator('.side .pace').count() >= 1, 'the pace of each course shows under the week');
 	},
 	'today-nosetup': async ({ page, go, ok, w, settle, tables }) => {
 		for (const t of ['shield_days', 'shield_marks', 'shield_asks', 'wellness_daily']) delete tables[t];
 		await go('/today');
-		ok(await page.locator('.week .day').count() === 7, 'works before the SQL is run');
-		await page.getByRole('button', { name: /^Mark done: 20 min of skills/ }).click(); await settle();
+		ok(await page.locator('.today-plan .wd').count() === 7, 'works before the SQL is run');
+		await page.getByRole('button', { name: /^Mark done: 20 min of skills/ }).first().click(); await settle();
 		ok(w('shield_marks').length === 0, 'nothing is written to a missing table');
 		await go('/today');
-		ok(await page.getByRole('button', { name: /^Mark not done: 20 min of skills/ }).count() === 1, 'the tick survives a reload in this tab');
+		ok(await page.getByRole('button', { name: /^Mark not done: 20 min of skills/ }).count() >= 1, 'the tick survives a reload in this tab');
 	},
 	'calendar': async ({ page, go, ok, w, settle, tables }) => {
 		tables.training_plan = [{ id: 'tp1', date: localDay(), sport: 'bike', title: 'Sample ride', target_minutes: 75, done: false }];

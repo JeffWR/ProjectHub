@@ -105,6 +105,8 @@ export async function loadContext(sb, o = {}) {
 	return {
 		date,
 		timeZone,
+		// the time now, so nothing is placed in the past
+		hour: zoned(o.now ?? new Date(), timeZone).hour,
 		sleep: sleep ?? [],
 		training: training ?? [],
 		activities: (acts ?? []).map((a) => ({

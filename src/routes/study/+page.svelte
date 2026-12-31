@@ -4,6 +4,7 @@
 	// practice. Notes come from the vault through scripts/vault-to-tree.mjs; the agents'
 	// control room is at /study/system.
 	import { user } from '$lib/stores/auth';
+	import { page } from '$app/stores';
 	import { buildTree, pathTo, ROOT } from '$lib/study/tree/layout.js';
 	import { loadTree, loadContent, loadAllNotes } from '$lib/study/tree/load.js';
 	import StudyMap from '$lib/components/study/StudyMap.svelte';
@@ -88,6 +89,13 @@
 			if (selected === key) loadError = e.message;
 		}
 		loading = false;
+	}
+	// Today links a lesson here as /study?node=<key>: open that topic once the tree is in
+	let linked = false;
+	$: if (tree && !linked) {
+		linked = true;
+		const key = $page.url.searchParams.get('node');
+		if (key) select(key);
 	}
 	// ── animations: one plays over whichever view is open ──
 	let lib = null;

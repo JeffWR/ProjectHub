@@ -61,18 +61,24 @@ Shield offers it on the first day it fits. `not_before` keeps it off until a dat
 `npm run test:unit` (engine, lessons, the bundle), `tests/sql/run-shield.sh` (tables, access,
 the cron job on a local Postgres), `npm run e2e -- --only today`.
 
-## This design: the level week
+## This design: Today
 
-**Philosophy: a day is too small a unit.** The week has long rides, classes and exams that a single
-morning can't see. Shield plans seven days at once and fills each to about the same share of what
-it can hold, so no day is a crunch and none is empty.
+Built from the five delivery designs (PRs 56 to 60): the level week underneath, with the best part
+of three others on top.
 
-- `src/lib/shield/week.js`: 21 lessons a week. Each goes to the day with the most room to spare, at
-  least one and at most four a day; past the first, a day stops at 85% full.
-- The plan is made again every morning. A bad night moves lessons off today, and the rest of the
-  week picks them up. Nothing is ever "behind": what wasn't done is first in line.
-- Held work gets a booked day, not just a reason. Work too big for any day is split into parts of 30
-  to 90 minutes; a finished part (`part:<minutes>:<ref>`) comes off what is left.
-- Later days open too, so a lesson can be read and finished early.
-- The pace line plays the weeks forward and says when each course is finished against its next exam
-  on the calendar.
+- **Next up** (from option 2): one large card with the thing to do now, or next. A lesson opens on
+  the Learning page (`/study?node=<key>`), not on Today; applying opens Career, training opens
+  Training.
+- **Every part of the day has a time** (from option 4, `src/lib/shield/slots.js`): lessons, the
+  floor and the picks are placed in the gaps between calendar events when the day is decided.
+  `livePlan` keeps it current on every look and saves nothing: picked tasks take the time kept for
+  picks, and a block whose time passed unfinished moves to the next free time.
+- **The day budget** (from option 3) is one thin line under the card: planned against what the day
+  can hold, green for done. The numbers show on hover.
+- **The week** (option 5, `src/lib/shield/week.js`) sits beside the day, one row a day with a single
+  bar for how full it is. A row opens that day's lessons and booked work.
+
+The level week itself: 21 lessons a week, each to the day with the most room to spare, at least one
+and at most four a day; past the first, a day stops at 85% full. Held work gets a booked day, and
+work too big for any day is split into parts of 30 to 90 minutes. The pace line says when each
+course is finished against its next exam.
