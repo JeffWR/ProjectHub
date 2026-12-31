@@ -155,12 +155,53 @@ export const checks = {
 	'today-plan': async ({ page, go, ok, w, settle, tables }) => {
 		tables.training_activities = []; // nothing from Strava yet, so it waits for a tap
 		await go('/today');
+		await page.getByRole('button', { name: 'See the whole day' }).click();
 		const run = tables.training_plan.find((t) => t.date === localDay());
 		const tick = page.getByRole('button', { name: `Mark done: ${run.title.replace(/^Key: /, '')}` }).first();
 		ok(await tick.count() === 1, "today's Training-plan session shows on Today");
 		await tick.click();
 		await settle();
 		ok(w('training_plan', 'PATCH')[0]?.body.done === true, 'ticking it marks the plan session done');
+	},
+	'today-one': async ({ page, go, ok, w, settle, tables }) => {
+		tables.hq_events = [];
+		tables.training_activities = [];
+		tables.career_applications.forEach((a) => (a.applied_on = null));
+		await page.clock.setFixedTime(new Date(`${localDay()}T09:00:00`));
+		await go('/today');
+		const one = page.locator('.one');
+		const title = () => one.locator('h2').innerText();
+		const next = () => one.locator('.acts .main');
+		ok(await one.locator('h2').count() === 1 && await one.getByText('Held for later').count() === 0, 'one thing on screen, the rest folded away');
+		const lesson = await title();
+		ok(await one.locator('.steps button').count() === 5, 'a lesson comes in five steps');
+		ok(await one.locator('.body .katex').count() >= 1, 'equations are typeset');
+		for (let i = 0; i < 4; i++) await next().click();
+		ok(/Done, next/.test(await next().innerText()) && await one.getByText('Check yourself').count() >= 1, 'the last step ends the lesson');
+		await next().click(); await settle();
+		ok(w('shield_marks', 'POST')[0]?.body.ref.startsWith('study:') && await title() !== lesson, 'done saves it and brings the next thing');
+		const apply = await title();
+		ok(/^Apply to/.test(apply) && await one.getByText('What to mention').count() === 1, 'the application comes with what to mention');
+		await one.getByRole('button', { name: 'Not now' }).click(); await settle();
+		ok(await title() !== apply && w('career_applications', 'PATCH').length === 0, 'not now moves on and saves nothing');
+		for (let i = 0; i < 40 && !/^Pick/.test(await title()); i++) await next().click(), await page.waitForTimeout(150);
+		await one.locator('.opt').first().click(); await settle();
+		ok(w('shield_marks', 'POST').some((x) => x.body.mark === 'picked'), 'a pick saves');
+		for (let i = 0; i < 40 && !/That's the day/.test(await title()); i++) await next().click(), await page.waitForTimeout(150);
+		ok(/That's the day/.test(await title()), 'the line runs out and says so');
+		ok(w('career_applications', 'PATCH').some((x) => x.body.status === 'applied'), 'the application sent to the back came round again');
+		await one.getByRole('button', { name: 'See the whole day' }).click();
+		ok(await one.locator('.row.done').count() >= 5 && /Needs 3 h 20 min/.test(await one.locator('.held').innerText()), 'the whole day and what is held are one tap away');
+	},
+	'today-nosetup': async ({ page, go, ok, w, settle, tables }) => {
+		for (const t of ['shield_days', 'shield_marks', 'shield_asks', 'wellness_daily']) delete tables[t];
+		await go('/today');
+		const see = () => page.getByRole('button', { name: 'See the whole day' }).click();
+		await see();
+		await page.getByRole('button', { name: /^Mark done: 20 min of skills/ }).click(); await settle();
+		ok(w('shield_marks').length === 0, 'nothing is written to a missing table');
+		await go('/today'); await see();
+		ok(await page.getByRole('button', { name: /^Mark not done: 20 min of skills/ }).count() === 1, 'the tick survives a reload in this tab');
 	},
 	'calendar': async ({ page, go, ok, w, settle, tables }) => {
 		tables.training_plan = [{ id: 'tp1', date: localDay(), sport: 'bike', title: 'Sample ride', target_minutes: 75, done: false }];

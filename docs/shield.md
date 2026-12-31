@@ -60,3 +60,15 @@ Shield offers it on the first day it fits. `not_before` keeps it off until a dat
 
 `npm run test:unit` (engine, lessons, the bundle), `tests/sql/run-shield.sh` (tables, access,
 the cron job on a local Postgres), `npm run e2e -- --only today`.
+
+## This design: one thing at a time
+
+**Philosophy: attention runs out before time does.** A list asks "which one?" every time you
+look at it. This design answers that once: Today shows the single next thing with everything it
+needs, and nothing else.
+
+- A lesson comes as steps (why, learn, work, traps, check), one on screen at a time.
+- Mornings open with a lesson. From 5 PM, training and the application move to the front,
+  because they are the easiest to lose. The order lives in `src/lib/shield/next.js`.
+- "Not now" sends a thing to the back of today's line, with no penalty and nothing saved.
+- "See the whole day" shows the list, the reasons and what is held, closed by default.
