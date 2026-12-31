@@ -84,3 +84,20 @@ export function countdown(it, today) {
 	const n = daysBetween(today, it.day);
 	return n < 0 ? 'Now' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `${n} days`;
 }
+
+/** The seven days of the week `day` is in, Monday first. */
+export function weekDays(day) {
+	const monday = addDays(day, -((parseDay(day).getDay() + 6) % 7));
+	return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+}
+/** "Jan 4 to 10, 2027", "Dec 28 to Jan 3, 2027". */
+export function weekLabel(days) {
+	const [a, b] = [days[0], days[days.length - 1]];
+	return `${fmtDay(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? Number(b.slice(8)) : fmtDay(b)}, ${b.slice(0, 4)}`;
+}
+/** The line under a training session: "bike · 1h 15m". */
+export function sessionLine(t) {
+	const m = t.target_minutes || 0;
+	const time = m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : m ? `${m} min` : '';
+	return [t.title && t.sport !== 'other' ? t.sport : '', time].filter(Boolean).join(' · ');
+}

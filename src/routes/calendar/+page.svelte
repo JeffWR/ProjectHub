@@ -1,10 +1,12 @@
 <script>
-	// Calendar: the whole year on one screen. Click a day to plan it, mark a landmark or log a win.
-	// Wide screens show a row per month; phones turn the grid so months are columns.
+	// Calendar: a week at a time, or the whole year on one screen. Click a day to plan it, mark a
+	// landmark or log a win; a day in the year opens in its week. In the year view, wide screens
+	// show a row per month and phones turn the grid so months are columns.
 	import { tick } from 'svelte';
 	import { ChevronLeft, ChevronRight, X, Check, Shield } from 'lucide-svelte';
 	import { user } from '$lib/stores/auth';
 	import { addToast } from '$lib/stores/toast';
+	import WeekView from '$lib/components/WeekView.svelte';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import * as yr from '$lib/year';
 
@@ -14,6 +16,9 @@
 	let loadError = '';
 	let year = Number(today.slice(0, 4));
 	let filter = null; // an area id
+	let view = 'week';
+	let anchor = today; // any day of the week shown
+	let training = [];
 	let sel = null; // the open day
 	let cursor = today; // the one day Tab lands on; arrows move it
 	let gridEl;
@@ -27,6 +32,10 @@
 	let saving = false;
 	let removed = null;
 
+	const VIEWS = [
+		{ value: 'week', label: 'Week' },
+		{ value: 'year', label: 'Year' }
+	];
 	const KINDS = [
 		{ value: 'plan', label: 'Plan' },
 		{ value: 'landmark', label: 'Landmark' },
@@ -42,7 +51,6 @@
 		state = 'loading';
 		try {
 			items = await yr.loadItems();
-			year = yr.openingYear(items, today);
 			state = 'ready';
 		} catch (e) {
 			loadError = e.message;
@@ -57,6 +65,9 @@
 	$: ahead = yr.upcoming(items, today);
 	$: next = ahead[0];
 	$: race = ahead.find((i) => i.area === 'tri' && i !== next);
+	$: week = yr.weekDays(anchor);
+	$: if (state === 'ready' || state === 'nosetup') loadTraining(week[0]);
+	$: dayTraining = training.filter((t) => t.date === sel);
 	$: open = sel ? yr.onDay(map, sel) : null;
 
 	function look(day, map, filter) {
@@ -70,8 +81,46 @@
 		};
 	}
 
+	let trainingFrom = '';
+	async function loadTraining(from) {
+		if (from === trainingFrom) return;
+		trainingFrom = from;
+		const rows = await yr.loadTraining(from, yr.addDays(from, 6));
+		if (from === trainingFrom) training = rows; // a slower, older week never replaces a newer one
+	}
+	async function toggleTraining(t) {
+		try {
+			await yr.setTrainingDone(t.id, !t.done);
+			training = training.map((x) => (x.id === t.id ? { ...x, done: !t.done } : x));
+		} catch (e) {
+			addToast(`Couldn't save: ${e.message}`, 'error');
+		}
+	}
+	function move(n) {
+		if (view === 'year') year += n;
+		else anchor = yr.addDays(anchor, 7 * n);
+		sel = null;
+	}
+	function goToday() {
+		anchor = cursor = today;
+		year = Number(today.slice(0, 4));
+		sel = null;
+	}
+	function setView(v) {
+		sel = null;
+		if (v === 'year') {
+			// from this week, late December opens on the year ahead
+			year = week.includes(today) ? yr.openingYear(items, today) : Number(anchor.slice(0, 4));
+			cursor = anchor;
+		}
+		view = v;
+	}
+	$: atToday = view === 'week' ? week.includes(today) : year === Number(today.slice(0, 4));
+
 	async function openDay(day, focusPanel = true) {
 		year = Number(day.slice(0, 4));
+		view = 'week';
+		anchor = day;
 		if (sel !== day) removed = null;
 		sel = cursor = day;
 		await tick();
@@ -80,10 +129,11 @@
 	async function closeDay() {
 		sel = null;
 		await tick();
-		gridEl?.querySelector(`[data-day="${cursor}"]`)?.focus();
+		document.querySelector(`.page [data-day="${cursor}"]`)?.focus();
 	}
 	async function gridKey(e) {
 		// arrows follow what's on screen: on phones the months run across
+		cursor = e.target.dataset.day ?? cursor;
 		const turned = matchMedia('(max-width: 768px)').matches;
 		const day = (n) => yr.addDays(cursor, n);
 		const month = (n) => yr.addMonths(cursor, n);
@@ -160,9 +210,10 @@
 	<div class="page">
 		<header>
 			<div class="yr">
-				<button class="ib" aria-label="Previous year" on:click={() => (year -= 1)}><ChevronLeft size={18} /></button>
-				<h1>{year}</h1>
-				<button class="ib" aria-label="Next year" on:click={() => (year += 1)}><ChevronRight size={18} /></button>
+				<button class="ib" aria-label="Previous {view}" on:click={() => move(-1)}><ChevronLeft size={18} /></button>
+				<h1 class:wk={view === 'week'}>{view === 'week' ? yr.weekLabel(week) : year}</h1>
+				<button class="ib" aria-label="Next {view}" on:click={() => move(1)}><ChevronRight size={18} /></button>
+				{#if !atToday}<button class="tdy" on:click={goToday}>Today</button>{/if}
 			</div>
 			<div class="stats">
 				{#each [next, race].filter(Boolean) as it (it.id)}
@@ -179,48 +230,55 @@
 			<p class="notice">Couldn't load your calendar: {loadError} <button class="link" on:click={load}>Try again</button></p>
 		{/if}
 
-		<div class="chips" role="group" aria-label="Show one area">
-			{#each yr.AREAS as a (a.id)}
-				<button class="chip" style="--c:{a.color}" class:off={filter && filter !== a.id} aria-pressed={filter === a.id} on:click={() => (filter = filter === a.id ? null : a.id)}><i></i>{a.name}</button>
-			{/each}
-		</div>
-
-		<section class="board" aria-busy={state === 'loading'}>
-			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-			<div class="grid" role="group" aria-label="Days of {year}" bind:this={gridEl} on:keydown={gridKey}>
-				{#each yr.MONTHS as m, i}<span class="mn" style="--m:{i + 2}">{m}</span>{/each}
-				{#each Array(31) as _, i}<span class="dn" style="--d:{i + 2}">{i + 1}</span>{/each}
-				{#each days as c (c.day)}
-					{@const v = look(c.day, map, filter)}
-					<button
-						class="d"
-						class:we={c.weekend}
-						class:lm={v.color}
-						class:sel={c.day === sel}
-						class:today={c.day === today}
-						class:past={c.day < today}
-						class:dim={v.dim}
-						style="--m:{c.month + 2};--d:{c.date + 1};{v.color ? `--c:${v.color}` : ''}"
-						data-day={c.day}
-						title={v.tip}
-						aria-label={v.tip.replaceAll('\n', ', ')}
-						tabindex={c.day === cursor ? 0 : -1}
-						on:click={() => openDay(c.day)}
-					>
-						{#if v.d.win.length}<span class="star">★</span>{/if}
-						{#if v.d.plan.length}
-							<span class="dots">{#each v.d.plan.slice(0, 4) as p (p.id)}<i class:done={p.done} style="--c:{yr.areaOf(p.area).color}"></i>{/each}</span>
-						{/if}
-					</button>
+		<div class="bar">
+			<Segmented value={view} options={VIEWS} label="Calendar view" on:change={(e) => setView(e.detail)} />
+			<div class="chips" role="group" aria-label="Show one area">
+				{#each yr.AREAS as a (a.id)}
+					<button class="chip" style="--c:{a.color}" class:off={filter && filter !== a.id} aria-pressed={filter === a.id} on:click={() => (filter = filter === a.id ? null : a.id)}><i></i>{a.name}</button>
 				{/each}
 			</div>
-			<div class="key">
-				<span><i class="k-lm"></i>Landmark</span>
-				<span><i class="k-dot"></i>Plan</span>
-				<span><span class="k-star">★</span>Win</span>
-				<span><i class="k-today"></i>Today</span>
-			</div>
-		</section>
+		</div>
+
+		{#if view === 'week'}
+			<WeekView days={week} {map} {training} {today} {sel} {filter} on:open={(e) => openDay(e.detail)} on:toggle={(e) => toggle(e.detail)} on:train={(e) => toggleTraining(e.detail)} />
+		{:else}
+			<section class="board" aria-busy={state === 'loading'}>
+				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+				<div class="grid" role="group" aria-label="Days of {year}" bind:this={gridEl} on:keydown={gridKey}>
+					{#each yr.MONTHS as m, i}<span class="mn" style="--m:{i + 2}">{m}</span>{/each}
+					{#each Array(31) as _, i}<span class="dn" style="--d:{i + 2}">{i + 1}</span>{/each}
+					{#each days as c (c.day)}
+						{@const v = look(c.day, map, filter)}
+						<button
+							class="d"
+							class:we={c.weekend}
+							class:lm={v.color}
+							class:sel={c.day === sel}
+							class:today={c.day === today}
+							class:past={c.day < today}
+							class:dim={v.dim}
+							style="--m:{c.month + 2};--d:{c.date + 1};{v.color ? `--c:${v.color}` : ''}"
+							data-day={c.day}
+							title={v.tip}
+							aria-label={v.tip.replaceAll('\n', ', ')}
+							tabindex={c.day === cursor ? 0 : -1}
+							on:click={() => openDay(c.day)}
+						>
+							{#if v.d.win.length}<span class="star">★</span>{/if}
+							{#if v.d.plan.length}
+								<span class="dots">{#each v.d.plan.slice(0, 4) as p (p.id)}<i class:done={p.done} style="--c:{yr.areaOf(p.area).color}"></i>{/each}</span>
+							{/if}
+						</button>
+					{/each}
+				</div>
+				<div class="key">
+					<span><i class="k-lm"></i>Landmark</span>
+					<span><i class="k-dot"></i>Plan</span>
+					<span><span class="k-star">★</span>Win</span>
+					<span><i class="k-today"></i>Today</span>
+				</div>
+			</section>
+		{/if}
 	</div>
 
 	{#if sel}
@@ -236,6 +294,17 @@
 				<button class="ib" aria-label="Close" on:click={closeDay}><X size={18} /></button>
 			</div>
 			<div class="body">
+				{#if dayTraining.length}
+					<section>
+						<h3>Training</h3>
+						{#each dayTraining as t (t.id)}
+							<div class="it" class:done={t.done} style="--c:{yr.areaOf('tri').color}">
+								<button class="ck" aria-label="Mark {t.title || t.sport} {t.done ? 'not done' : 'done'}" on:click={() => toggleTraining(t)}>{#if t.done}<Check size={14} />{/if}</button>
+								<div class="tx"><span>{t.title || t.sport}</span><small>{[yr.sessionLine(t), 'from your Training plan'].filter(Boolean).join(' · ')}</small></div>
+							</div>
+						{/each}
+					</section>
+				{/if}
 				{#each SECTIONS as s (s.kind)}
 					<section>
 						<h3>{s.name}</h3>
@@ -306,6 +375,24 @@
 		line-height: 1;
 		letter-spacing: -0.03em;
 		font-variant-numeric: tabular-nums;
+	}
+	h1.wk {
+		font-size: 1.7rem;
+	}
+	.tdy {
+		min-height: 36px;
+		padding: 0 14px;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: var(--surface);
+		font-size: 0.85rem;
+	}
+	.bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px 16px;
+		margin-bottom: 12px;
 	}
 	h2 {
 		margin: 0;
@@ -383,9 +470,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
-	}
-	.page > .chips {
-		margin-bottom: 12px;
 	}
 	.chip {
 		display: inline-flex;
@@ -680,12 +764,16 @@
 			height: 26px;
 			border-radius: 4px;
 		}
-		.page > .chips {
+		.bar .chips {
+			width: 100%;
 			flex-wrap: nowrap;
 			overflow-x: auto;
 			scrollbar-width: none;
 		}
-		.page > .chips .chip {
+		h1.wk {
+			font-size: 1.3rem;
+		}
+		.bar .chips .chip {
 			flex: none;
 		}
 	}
