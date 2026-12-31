@@ -8,6 +8,7 @@
 	import * as hq from '$lib/hq';
 	import * as td from '$lib/today';
 	import LearningCard from '$lib/components/study/LearningCard.svelte';
+	import Delivery from '$lib/components/shield/Delivery.svelte';
 	import {
 		Sun,
 		Dumbbell,
@@ -228,63 +229,14 @@
 			</div>
 		</header>
 
-		<div class="grid">
-			<!-- ── COLUMN 1: brief + training + focus ── -->
-			<div class="col">
-				<!-- Morning brief -->
-				<section class="card">
-					<h3><Sun size={16} /> Morning Brief</h3>
-					{#if data.brief}
-						<p class="brief-time muted small">{fmtTime(data.brief.created_at)}</p>
-						<pre class="brief-body"><RichText text={data.brief.body} /></pre>
-					{:else}
-						<p class="muted small">No daily brief yet — agents post one after overnight runs.</p>
-					{/if}
-				</section>
+		<!-- The day Shield decided, with today's lessons (Shield node: src/lib/shield) -->
+		{#key $user.id}<Delivery userId={$user.id} />{/key}
 
+		<div class="grid">
+			<!-- ── COLUMN 1: learning blocks + focus ── -->
+			<div class="col">
 				<!-- Learning blocks (Academics department: src/lib/study) -->
 				<LearningCard />
-
-				<!-- Training -->
-				<section class="card">
-					<h3><Dumbbell size={16} /> Training Today</h3>
-					{#each data.plan ?? [] as p (p.id)}
-						<div class="plan-row" class:done={p.done}>
-							<button
-								class="plan-check"
-								title={p.done ? 'Mark not done' : 'Mark done'}
-								on:click={async () => {
-									try {
-										await td.setPlanDone(p.id, !p.done);
-										p.done = !p.done;
-										data = data;
-									} catch (e) {
-										addToast(e.message, 'error');
-									}
-								}}>{p.done ? '✓' : ''}</button
-							>
-							<div class="plan-body">
-								<strong><RichText text={p.title || p.sport} /></strong>
-								<span class="muted small">{p.sport} · {p.target_minutes} min · from your plan</span>
-							</div>
-						</div>
-					{/each}
-					{#if trainingEvents.length}
-						{#each trainingEvents as ev}
-							<div class="training-ev" style="border-left-color: {KIND_BORDER.training}">
-								<strong><RichText text={ev.title} /></strong>
-								<span class="muted small">{fmtTime(ev.start)} – {fmtTime(ev.end)}</span>
-								{#if ev.source}<span class="muted small">{ev.source}</span>{/if}
-							</div>
-						{/each}
-					{:else}
-						{#if !(data.plan ?? []).length}
-							<p class="muted small">
-								Nothing planned today. Add sessions on <a href="/training">Training</a> or a block in the timeline.
-							</p>
-						{/if}
-					{/if}
-				</section>
 
 				<!-- Focus tasks -->
 				<section class="card grow">
@@ -433,6 +385,15 @@
 					{/if}
 				</section>
 
+				{#if data.brief}
+					<!-- Morning brief -->
+					<section class="card">
+						<h3><Sun size={16} /> Morning Brief</h3>
+							<p class="brief-time muted small">{fmtTime(data.brief.created_at)}</p>
+							<pre class="brief-body"><RichText text={data.brief.body} /></pre>
+					</section>
+				{/if}
+
 				<!-- Latest reports -->
 				<section class="card grow">
 					<h3><ScrollText size={16} /> Latest reports</h3>
@@ -455,8 +416,6 @@
 
 <style>
 	.today {
-		height: 100%;
-		min-height: 640px;
 		width: 100%;
 		max-width: var(--page-max, 1360px);
 		margin: 0 auto;
@@ -464,8 +423,7 @@
 		flex-direction: column;
 		padding: 0 32px 24px;
 		box-sizing: border-box;
-		gap: 12px;
-		overflow: hidden;
+		gap: 14px;
 	}
 
 	.daybar {
@@ -553,7 +511,6 @@
 		flex-direction: column;
 		gap: 14px;
 		min-height: 0;
-		overflow-y: auto;
 	}
 
 	/* timeline column needs overflow visible on the col itself so card handles it */
@@ -572,7 +529,7 @@
 
 	.timeline-card {
 		flex: 1;
-		min-height: 0;
+		min-height: 640px;
 		display: flex;
 		flex-direction: column;
 	}
@@ -607,17 +564,6 @@
 		overflow-y: auto;
 	}
 
-	/* ── training ── */
-	.training-ev {
-		border-left: 3px solid;
-		padding: 6px 10px;
-		border-radius: 0 10px 10px 0;
-		background: rgba(110, 231, 160, 0.1);
-		margin-bottom: 6px;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
 
 	/* ── focus tasks ── */
 	.rules-list {
@@ -969,35 +915,5 @@
 		.timeline-card {
 			height: 500px;
 		}
-	}
-	.plan-row {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		padding: 8px 10px;
-		margin-bottom: 8px;
-		border-radius: 10px;
-		background: var(--input-bg);
-		border: 1px solid var(--border);
-	}
-	.plan-row.done .plan-body {
-		opacity: 0.55;
-	}
-	.plan-check {
-		width: 22px;
-		height: 22px;
-		flex: 0 0 22px;
-		border-radius: 50%;
-		border: 2px solid var(--border-strong);
-		background: none;
-		color: var(--text-primary);
-		font-size: 12px;
-		line-height: 1;
-		cursor: pointer;
-		padding: 0;
-	}
-	.plan-body {
-		display: flex;
-		flex-direction: column;
 	}
 </style>

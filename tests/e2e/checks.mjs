@@ -152,11 +152,12 @@ export const checks = {
 		ok(await page.locator('.tl-event').count() >= 1, 'calendar blocks show on the schedule');
 		ok(await page.getByRole('button', { name: /Add block/ }).count() === 0, 'no hand-entry of blocks (calendar fills it)');
 	},
-	'today-plan': async ({ page, go, ok, w, settle }) => {
+	'today-plan': async ({ page, go, ok, w, settle, tables }) => {
 		await go('/today');
-		const row = page.locator('.plan-row').first();
-		ok(await row.count() === 1, "today's Training-plan session shows on Today");
-		await row.locator('.plan-check').click();
+		const run = tables.training_plan.find((t) => t.date === localDay());
+		const tick = page.getByRole('button', { name: `Mark done: ${run.title.replace(/^Key: /, '')}` }).first();
+		ok(await tick.count() === 1, "today's Training-plan session shows on Today");
+		await tick.click();
 		await settle();
 		ok(w('training_plan', 'PATCH')[0]?.body.done === true, 'ticking it marks the plan session done');
 	},
