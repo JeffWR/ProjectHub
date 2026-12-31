@@ -18,10 +18,6 @@
 				{open ? 'Hide solution' : 'Show solution'}
 			</button>
 			{#if open}<div class="md ans">{@html renderMarkdown(a, $typeset)}</div>{/if}
-		{:else}
-			<p class="none">
-				No written answer in your notes. Say it out loud, then check the explanation.
-			</p>
 		{/if}
 	</div>
 </div>
@@ -32,6 +28,7 @@
 		gap: 12px;
 		padding: 14px 0;
 		border-top: 1px solid var(--border);
+		break-inside: avoid;
 	}
 	.qa:first-of-type {
 		border-top: 0;
@@ -72,10 +69,5 @@
 		padding: 12px 14px;
 		border-radius: 12px;
 		background: var(--input-bg);
-	}
-	.none {
-		margin: 6px 0 0;
-		font-size: 0.8rem;
-		color: var(--text-muted);
 	}
 </style>

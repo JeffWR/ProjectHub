@@ -529,7 +529,7 @@
 
 	.timeline-card {
 		flex: 1;
-		min-height: 640px;
+		min-height: 480px;
 		display: flex;
 		flex-direction: column;
 	}

@@ -96,6 +96,7 @@
 	{#if on('check') && lesson.check.length}
 		<section>
 			<h4>Check yourself</h4>
+			{#if lesson.check.some((p) => !p.a)}<p class="hint">Your notes have no written answers for some of these. Say it out loud, then check the explanation.</p>{/if}
 			{#each lesson.check as p, i (i)}<QA q={p.q} a={p.a} n={i + 1} />{/each}
 		</section>
 	{/if}
@@ -109,6 +110,7 @@
 		font-size: 0.95rem;
 		line-height: 1.6;
 		color: var(--text-secondary);
+		overflow-wrap: anywhere;
 	}
 	section {
 		min-width: 0;
@@ -177,6 +179,14 @@
 	}
 	.res :global(svg) {
 		flex-shrink: 0;
+		color: var(--text-muted);
+	}
+	.read .md {
+		min-width: 0;
+	}
+	.hint {
+		margin: 0;
+		font-size: 0.82rem;
 		color: var(--text-muted);
 	}
 	.more {
