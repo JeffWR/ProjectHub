@@ -22,7 +22,7 @@ process.env.TZ = tz; // fixtures and checks use the same zone as the browser
 const { mockSupabase, MOCK_URL } = await import('./mock.mjs');
 const { checks } = await import('./checks.mjs');
 const shots = !process.argv.includes('--no-shots');
-const PORT = 5199;
+const PORT = Number(process.env.E2E_PORT || 5199);
 const PAGES = ['/today', '/calendar', '/tasks', '/timer', '/stats', '/training', '/career', '/content', '/hq', '/hq/company', '/hq/company/ironman', '/hq/meeting'];
 
 // 1. dev server with the fake Supabase

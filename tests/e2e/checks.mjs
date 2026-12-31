@@ -279,7 +279,8 @@ export const checks = {
 		await page.getByTitle('Draft script').first().click(); await settle();
 		ok(w('hq_orders', 'POST').length === 1, 'Script sends an HQ order');
 	},
-	'study-animations': async ({ page, go, ok, settle }) => {
+	'study-animations': async ({ page, go, ok, settle, tables }) => {
+		delete tables.study_tree_nodes; // the committed outline draws the map
 		await go('/study');
 		await page.locator('g.node[aria-label="Max Flow"] .hit').click(); await settle();
 		ok(await page.locator('.anims button').count() === 2, 'the notes panel lists both Max Flow animations');

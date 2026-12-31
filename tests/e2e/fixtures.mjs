@@ -46,6 +46,23 @@ Object.assign(career[1], { status: 'applied', applied_on: localDay(daysAgo(9)), 
 Object.assign(career[2], { status: 'interview', applied_on: localDay(daysAgo(12)), follow_up: localDay(daysAgo(-2)), referral: 'A UCI alum' });
 Object.assign(career[3], { status: 'rejected', applied_on: localDay(daysAgo(20)) });
 
+// A small made-up course tree in the shape of the imported notes.
+const note = (what) => ({
+  solves: `${what} in one line: the average of $n$ samples has standard error $\\sigma/\\sqrt{n}$.`,
+  video: { url: 'https://www.youtube.com/watch?v=sample', title: `${what}, explained`, channel: 'Sample Channel', timestamp: null, note: null },
+  visual: null, reading: 'Sample textbook, chapter 1', lecture: null, intro: null,
+  sections: [{ heading: 'The idea', md: `${what} starts from a sample.\n\n$$\\bar{x} = \\frac{1}{n}\\sum_{i=1}^n x_i$$\n\n- First, collect.\n- Then, average.` }],
+  problems: `**Problem 1 [SAMPLE].** Find the mean of 2, 4 and 6 (${what}).\n\n**Solution.** It is $\\frac{12}{3} = 4$.\n\n---\n\n**Problem 2.** What happens to the error when $n$ is four times larger?\n\n**A:** It halves.`,
+  check: '**Q1.** Why average?\n**A:** It cancels noise.',
+  traps: '- **Units:** keep them.'
+});
+const node = (course, key, parent, kind, title, position, notes) => ({ id: id(), user_id: U, course, node_key: key, parent_key: parent, kind, title, position, content: notes ? note(title) : {}, solves: notes ? note(title).solves : null });
+const studyNodes = ['Alpha 101', 'Beta 202'].flatMap((c) => {
+  const k = c.toLowerCase().replace(' ', '-');
+  return [node(c, k, null, 'course', c, 0), node(c, `${k}/basics`, k, 'topic', 'Basics', 0),
+    ...['Averages', 'Spread', 'Sampling', 'Estimates', 'Intervals', 'Tests'].map((t, i) => node(c, `${k}/basics/${t.toLowerCase()}`, `${k}/basics`, 'subtopic', t, i, true))];
+});
+
 export const tables = {
   tasks: [], pomodoro_sessions: [],
   year_items: [
@@ -123,6 +140,14 @@ export const tables = {
   content_items: [
     ['Day 1: building my AI company HQ','youtube','scripted',2],['Swim CSS test explained in 60s','instagram','idea',null],['Long ride vlog: 150 km Zone 2','youtube','filmed',4],['What my overnight agent built','x','edited',1],['Brick workout POV','tiktok','idea',null],['Ironman training week 1 recap','instagram','posted',-2],['How I plan study around training','tiktok','scripted',5]
   ].map(([title, channel, status, d]) => ({ id: id(), user_id: U, title, channel, status, due: d == null ? null : iso(at(18, 0, d)), script_md: status !== 'idea' ? 'Hook: …' : null, shot_list_md: null, posted_url: status === 'posted' ? '#' : null, notes: '', created_at: iso(daysAgo(3)), updated_at: iso(daysAgo(1)) })),
+  // Shield: last night's sleep and two weeks before it, three made-up lessons, two asks
+  wellness_daily: Array.from({ length: 14 }, (_, i) => ({ date: localDay(daysAgo(i)), sleep_hours: 7.4, sleep_score: 80, resting_hr: 48, hrv: 70 })),
+  shield_days: [], shield_marks: [],
+  shield_asks: [
+    { id: 'ask1', user_id: U, title: 'Review the sample report', minutes: 20, priority: 1, source: 'Coach', why: 'new block starts Monday', url: null, not_before: null, open: true, created_at: iso(daysAgo(1)) },
+    { id: 'ask2', user_id: U, title: 'Edit the sample video', minutes: 200, priority: 2, source: 'Content', why: 'filmed Sunday', url: null, not_before: null, open: true, created_at: iso(daysAgo(2)) }
+  ],
+  study_tree_nodes: studyNodes,
   hq_events: [
     [6,30,7,45,'Swim: CSS set','training','Plan'],[9,0,10,20,'CS 161 lecture','class','Calendar'],[10,30,12,0,'Study: DP problems','study',''],[12,30,13,30,'Lunch with friends','personal',''],[15,0,16,30,'Film build-in-public video','work',''],[17,0,18,0,'Easy run 8 km','training','Plan']
   ].map(([h1,m1,h2,m2,title,kind,source]) => ({ id: id(), user_id: U, title, start: iso(at(h1,m1)), end: iso(at(h2,m2)), kind, source, created_at: iso(daysAgo(1)) }))

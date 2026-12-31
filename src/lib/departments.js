@@ -89,6 +89,31 @@ export const ORG = {
 			],
 			provides: { applicationsToday: 'src/lib/career/plan.js (progress)' },
 			uses: {}
+		},
+		{
+			// Shield sits between every department and Jeff's day: departments ask, it decides
+			// what fits today and holds the rest with a reason. It has no tab; it shows on Today.
+			id: 'shield',
+			name: 'Shield',
+			manager: 'Shield, the daily load guard (src/lib/shield/engine.js)',
+			status: 'live',
+			pages: [],
+			widgets: ['src/lib/components/shield/ (on Today)'],
+			lib: 'src/lib/shield/',
+			sql: 'supabase-shield.sql',
+			workers: [
+				'capacity reader: sleep, recovery, training, calendar and races into minutes of room',
+				'lesson courier: picks the next lessons and brings the whole lesson, not a link',
+				'gatekeeper: offers what fits, holds the rest with a reason and a day',
+				'shield-daily edge function: has the day ready at 7:10 AM'
+			],
+			provides: { today: 'shield_days.plan (one decided day)', addAsk: 'a row in shield_asks' },
+			uses: {
+				sleep: 'wellness_daily (supabase-wellness.sql)',
+				training: 'ironman',
+				lessons: 'academics (study_tree_nodes)',
+				applications: 'career'
+			}
 		}
 	]
 };
