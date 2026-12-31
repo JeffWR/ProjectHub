@@ -153,6 +153,7 @@ export const checks = {
 		ok(await page.getByRole('button', { name: /Add block/ }).count() === 0, 'no hand-entry of blocks (calendar fills it)');
 	},
 	'today-plan': async ({ page, go, ok, w, settle, tables }) => {
+		tables.training_activities = []; // nothing from Strava yet, so it waits for a tap
 		await go('/today');
 		const run = tables.training_plan.find((t) => t.date === localDay());
 		const tick = page.getByRole('button', { name: `Mark done: ${run.title.replace(/^Key: /, '')}` }).first();

@@ -117,7 +117,7 @@ export function capacity(ctx, date = ctx.date) {
 				text: low
 					? `HRV ${Math.round(last.hrv)}, usually ${Math.round(hrv)}`
 					: `Resting HR ${last.resting_hr}, usually ${rhr}`,
-				minutes: -c
+				minutes: 0 - c
 			});
 			room -= c;
 		}
@@ -144,7 +144,7 @@ export function capacity(ctx, date = ctx.date) {
 			signals.push({
 				kind: 'training',
 				text: `${fmtMinutes(over + RULES.floor.train)} of training`,
-				minutes: -over
+				minutes: 0 - over
 			});
 			room -= over;
 		}
@@ -576,6 +576,10 @@ export function liveStatus(day, ctx) {
 		allDone: all.every((r) => done.has(r))
 	};
 }
+
+/** Done because a tool said so, so a tap here can't undo it. */
+export const isLocked = (live, ref) =>
+	['from Strava', 'from Tasks', 'from Calendar'].includes(live?.auto?.[ref]);
 
 /** A saved day is final, except when it was made before last night's sleep arrived and nothing on it has been touched. */
 export function shouldRecompose(day, ctx) {

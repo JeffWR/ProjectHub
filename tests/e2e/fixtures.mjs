@@ -60,7 +60,7 @@ const node = (course, key, parent, kind, title, position, notes) => ({ id: id(),
 const studyNodes = ['Alpha 101', 'Beta 202'].flatMap((c) => {
   const k = c.toLowerCase().replace(' ', '-');
   return [node(c, k, null, 'course', c, 0), node(c, `${k}/basics`, k, 'topic', 'Basics', 0),
-    ...['Averages', 'Spread', 'Sampling', 'Estimates', 'Intervals', 'Tests'].map((t, i) => node(c, `${k}/basics/${t.toLowerCase()}`, `${k}/basics`, 'subtopic', t, i, true))];
+    ...(c === 'Alpha 101' ? ['Averages', 'Spread', 'Sampling', 'Estimates', 'Intervals', 'Tests'] : ['Lists', 'Stacks', 'Queues', 'Trees', 'Graphs', 'Paths']).map((t, i) => node(c, `${k}/basics/${t.toLowerCase()}`, `${k}/basics`, 'subtopic', t, i, true))];
 });
 
 export const tables = {

@@ -236,7 +236,7 @@ function capacity(ctx, date = ctx.date) {
       signals.push({
         kind: "recovery",
         text: low ? `HRV ${Math.round(last.hrv)}, usually ${Math.round(hrv)}` : `Resting HR ${last.resting_hr}, usually ${rhr}`,
-        minutes: -c
+        minutes: 0 - c
       });
       room -= c;
     }
@@ -260,7 +260,7 @@ function capacity(ctx, date = ctx.date) {
       signals.push({
         kind: "training",
         text: `${fmtMinutes(over + RULES.floor.train)} of training`,
-        minutes: -over
+        minutes: 0 - over
       });
       room -= over;
     }

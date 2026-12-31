@@ -4,6 +4,8 @@
 	import { createEventDispatcher } from 'svelte';
 	export let on = false;
 	export let label = '';
+	/** a tool says it is done: nothing to tap */
+	export let locked = false;
 	const dispatch = createEventDispatcher();
 </script>
 
@@ -12,6 +14,7 @@
 	class="tick"
 	class:on
 	aria-pressed={on}
+	disabled={locked}
 	aria-label="{on ? 'Mark not done' : 'Mark done'}: {label}"
 	on:click|stopPropagation={() => dispatch('toggle', !on)}
 >
@@ -41,6 +44,9 @@
 	}
 	.tick:hover {
 		border-color: var(--success);
+	}
+	.tick:disabled {
+		cursor: default;
 	}
 	.on {
 		background: var(--success);
