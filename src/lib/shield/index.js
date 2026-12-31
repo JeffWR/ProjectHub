@@ -132,7 +132,7 @@ export function createShield(userId) {
 	/** Only Jeff drops something, and it can be undone. */
 	const drop = (ref, on = true) => mark(ref, 'dropped', on);
 
-	return { subscribe: state.subscribe, load, setDone, pick, drop };
+	return { subscribe: state.subscribe, load, setDone, pick, drop, mark };
 }
 
 export { zoned };

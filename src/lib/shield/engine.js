@@ -554,7 +554,7 @@ export function liveStatus(day, ctx) {
 	if (planned.length && planned.every((t) => t.done)) auto.train = 'from Training';
 	else if ((ctx.activities ?? []).some((a) => a.date === day.date && a.minutes >= 20))
 		auto.train = 'from Strava';
-	for (const o of day.picks.options) {
+	for (const o of [...day.picks.options, ...day.held]) {
 		const [kind, id] = o.ref.split(':');
 		if (
 			kind === 'task' &&
