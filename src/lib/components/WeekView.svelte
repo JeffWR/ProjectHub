@@ -4,6 +4,7 @@
 	import { createEventDispatcher } from 'svelte';
 	import { Check, Plus } from 'lucide-svelte';
 	import * as yr from '$lib/year/core.js';
+	import RichText from '$lib/math/RichText.svelte';
 
 	export let days = []; // seven 'YYYY-MM-DD'
 	export let map = new Map(); // yr.byDay(items)
@@ -31,24 +32,24 @@
 			</button>
 			<div class="items">
 				{#each c.landmark as i (i.id)}
-					<div class="i lm" style="--c:{yr.areaOf(i.area).color}"><strong>{i.title}</strong>{#if i.detail}<small>{i.detail}</small>{/if}</div>
+					<div class="i lm" style="--c:{yr.areaOf(i.area).color}"><strong><RichText text={i.title} /></strong>{#if i.detail}<small><RichText text={i.detail} /></small>{/if}</div>
 				{/each}
 				{#each c.training as t (t.id)}
 					<div class="i" class:done={t.done} style="--c:{yr.areaOf('tri').color}">
 						<button class="ck" aria-label="Mark {t.title || t.sport} {t.done ? 'not done' : 'done'}" on:click={() => dispatch('train', t)}>{#if t.done}<Check size={13} />{/if}</button>
-						<div><span class="t">{t.title || t.sport}</span>{#if yr.sessionLine(t)}<small>{yr.sessionLine(t)}</small>{/if}</div>
+						<div><span class="t"><RichText text={t.title || t.sport} /></span>{#if yr.sessionLine(t)}<small><RichText text={yr.sessionLine(t)} /></small>{/if}</div>
 					</div>
 				{/each}
 				{#each c.plan as i (i.id)}
 					<div class="i" class:done={i.done} style="--c:{yr.areaOf(i.area).color}">
 						<button class="ck" aria-label="Mark {i.title} {i.done ? 'not done' : 'done'}" on:click={() => dispatch('toggle', i)}>{#if i.done}<Check size={13} />{/if}</button>
-						<div><span class="t">{i.title}</span>{#if i.detail}<small>{i.detail}</small>{/if}</div>
+						<div><span class="t"><RichText text={i.title} /></span>{#if i.detail}<small><RichText text={i.detail} /></small>{/if}</div>
 					</div>
 				{/each}
 				{#each c.win as i (i.id)}
-					<div class="i" style="--c:{yr.areaOf(i.area).color}"><span class="star">★</span><div><span class="t">{i.title}</span>{#if i.detail}<small>{i.detail}</small>{/if}</div></div>
+					<div class="i" style="--c:{yr.areaOf(i.area).color}"><span class="star">★</span><div><span class="t"><RichText text={i.title} /></span>{#if i.detail}<small><RichText text={i.detail} /></small>{/if}</div></div>
 				{/each}
-				{#each c.note as i (i.id)}<p class="note" style="--c:{yr.areaOf(i.area).color}">{i.title}</p>{/each}
+				{#each c.note as i (i.id)}<p class="note" style="--c:{yr.areaOf(i.area).color}"><RichText text={i.title} /></p>{/each}
 				{#if c.empty}<p class="none">Nothing planned</p>{/if}
 			</div>
 			<button class="add" aria-label="Add to {yr.fmtDay(c.day, { weekday: 'long' })}" on:click={() => dispatch('open', c.day)}><Plus size={14} /> Add</button>

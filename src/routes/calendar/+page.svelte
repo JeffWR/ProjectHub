@@ -9,6 +9,7 @@
 	import WeekView from '$lib/components/WeekView.svelte';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import * as yr from '$lib/year';
+	import RichText from '$lib/math/RichText.svelte';
 
 	const today = yr.toDay(new Date());
 	let items = [];
@@ -219,7 +220,7 @@
 			<div class="stats">
 				{#each [next, race].filter(Boolean) as it (it.id)}
 					<button class="stat" style="--c:{yr.areaOf(it.area).color}" on:click={() => openDay(it.day)}>
-						<b>{yr.countdown(it, today)}</b><small>{it.title}</small>
+						<b>{yr.countdown(it, today)}</b><small><RichText text={it.title} /></small>
 					</button>
 				{/each}
 			</div>
@@ -303,7 +304,7 @@
 						{#each dayTraining as t (t.id)}
 							<div class="it" class:done={t.done} style="--c:{yr.areaOf('tri').color}">
 								<button class="ck" aria-label="Mark {t.title || t.sport} {t.done ? 'not done' : 'done'}" on:click={() => toggleTraining(t)}>{#if t.done}<Check size={14} />{/if}</button>
-								<div class="tx"><span>{t.title || t.sport}</span><small>{[yr.sessionLine(t), 'from your Training plan'].filter(Boolean).join(' · ')}</small></div>
+								<div class="tx"><span><RichText text={t.title || t.sport} /></span><small><RichText text={[yr.sessionLine(t), 'from your Training plan'].filter(Boolean).join(' · ')} /></small></div>
 							</div>
 						{/each}
 					</section>
@@ -316,7 +317,7 @@
 								{#if s.kind === 'plan'}
 									<button class="ck" aria-label={it.done ? `Mark ${it.title} not done` : `Mark ${it.title} done`} on:click={() => toggle(it)}>{#if it.done}<Check size={14} />{/if}</button>
 								{/if}
-								<div class="tx"><span>{it.title}</span><small>{sub(it)}</small></div>
+								<div class="tx"><span><RichText text={it.title} /></span><small><RichText text={sub(it)} /></small></div>
 								<button class="rm" aria-label="Delete {it.title}" on:click={() => remove(it)}><X size={16} /></button>
 							</div>
 						{:else}
@@ -325,7 +326,7 @@
 					</section>
 				{/each}
 				{#if removed}
-					<p class="undo" role="status">Removed "{removed.title}". <button class="link" on:click={undo}>Undo</button></p>
+					<p class="undo" role="status">Removed "<RichText text={removed.title} />". <button class="link" on:click={undo}>Undo</button></p>
 				{/if}
 
 				{#if state === 'ready'}
