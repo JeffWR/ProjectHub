@@ -22,3 +22,16 @@ export const addItem = (it) => q(supabase.from('year_items').insert(it).select(C
 export const setDone = (id, done) =>
 	q(supabase.from('year_items').update({ done }).eq('id', id).select(COLS).single());
 export const deleteItem = (id) => q(supabase.from('year_items').delete().eq('id', id));
+
+// ── the Training plan's sessions (supabase-training.sql), shown in the week view ──
+/** Sessions from one day to another. Empty when Training isn't set up for this user. */
+export async function loadTraining(from, to) {
+	const { data, error } = await supabase
+		.from('training_plan')
+		.select('id,date,sport,title,target_minutes,done')
+		.gte('date', from)
+		.lte('date', to)
+		.order('created_at');
+	return error ? [] : (data ?? []);
+}
+export const setTrainingDone = (id, done) => q(supabase.from('training_plan').update({ done }).eq('id', id));

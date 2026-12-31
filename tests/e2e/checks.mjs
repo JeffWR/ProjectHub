@@ -161,17 +161,33 @@ export const checks = {
 		ok(w('training_plan', 'PATCH')[0]?.body.done === true, 'ticking it marks the plan session done');
 	},
 	'calendar': async ({ page, go, ok, w, settle, tables }) => {
+		tables.training_plan = [{ id: 'tp1', date: localDay(), sport: 'bike', title: 'Sample ride', target_minutes: 75, done: false }];
 		await go('/calendar');
+		ok(await page.locator('.week .col').count() === 7 && await page.locator('.week .col.today').count() === 1, 'opens on this week, seven days');
+		ok(/bike · 1h 15m/.test(await page.locator('.col.today').innerText()), 'the Training plan session shows on its day');
+		await page.getByRole('button', { name: 'Mark Sample ride done' }).click(); await settle();
+		ok(w('training_plan', 'PATCH')[0]?.body.done === true, 'ticking a session saves it');
+		const before = await page.locator('h1').innerText();
+		await page.getByRole('button', { name: 'Next week' }).click(); await settle();
+		ok(await page.locator('h1').innerText() !== before && await page.locator('.col.today').count() === 0, 'next week moves on');
+		await page.getByRole('button', { name: 'Today', exact: true }).click(); await settle();
+		ok(await page.locator('h1').innerText() === before, 'Today comes back');
 		const contest = tables.year_items[0];
-		const y = Number(contest.day.slice(0, 4));
-		ok(await page.locator('h1').innerText() === String(y), 'opens on the year of the next landmark');
-		ok(await page.locator('.d').count() === (new Date(y, 1, 29).getMonth() === 1 ? 366 : 365), 'every day of the year is on the page');
 		ok(await page.locator('.stat').first().innerText().then((t) => /3 days/.test(t) && /Sample contest/.test(t)), 'the countdown names the next landmark');
-		const cell = page.locator(`[data-day="${contest.day}"]`);
+
+		await page.getByRole('radio', { name: 'Year' }).click();
+		const y = Number(contest.day.slice(0, 4));
+		ok(await page.locator('h1').innerText() === String(y), 'Year opens on the year of the next landmark');
+		ok(await page.locator('.d').count() === (new Date(y, 1, 29).getMonth() === 1 ? 366 : 365), 'every day of the year is on the page');
+		const cell = page.locator(`.d[data-day="${contest.day}"]`);
 		ok(await cell.locator('.dots i').count() === 1 && await cell.locator('.star').count() === 1, 'a day shows its plan dot and win star');
+		await cell.focus();
+		await page.keyboard.press('ArrowRight');
+		ok(await page.evaluate(() => document.activeElement?.dataset.day) !== contest.day, 'arrow keys move between days');
 		await cell.click();
+		ok(await page.locator(`.week [data-day="${contest.day}"]`).count() === 1, 'a day in the year opens in its week');
 		ok(await page.locator('.panel .it').count() === 3, 'the day panel lists the landmark, plan and win');
-		await page.getByRole('button', { name: 'Mark Sample review done' }).click(); await settle();
+		await page.locator('.panel').getByRole('button', { name: 'Mark Sample review done' }).click(); await settle();
 		ok(w('year_items', 'PATCH')[0]?.body.done === true, 'ticking a plan saves it');
 		await page.getByRole('radio', { name: 'Win' }).click();
 		await page.getByLabel('Title').fill('First place');
@@ -184,15 +200,12 @@ export const checks = {
 		ok(w('year_items', 'POST').at(-1)?.body.id === 'y3', 'Undo puts the same item back');
 		await page.keyboard.press('Escape');
 		ok(await page.locator('.panel').count() === 0, 'Escape closes the day');
-		await page.keyboard.press('ArrowRight');
-		const at = await page.evaluate(() => document.activeElement?.dataset.day);
-		ok(at > contest.day, 'arrow keys move between days');
 	},
 	'calendar-nosetup': async ({ page, go, ok, tables }) => {
 		delete tables.year_items;
 		await go('/calendar');
 		ok(await page.getByText('supabase-year.sql').count() === 1, 'a missing table says what to run');
-		ok(await page.locator('.d').count() >= 365, 'the year still shows');
+		ok(await page.locator('.week .col').count() === 7, 'the week still shows');
 	},
 	'career': async ({ page, go, ok, w, settle, tables }) => {
 		await go('/career');

@@ -42,3 +42,18 @@ test('upcoming keeps a landmark until its last day; countdown reads plainly', ()
 	assert.equal(y.countdown(run, '2027-01-07'), 'Tomorrow');
 	assert.equal(y.countdown(run, '2027-01-01'), '7 days');
 });
+
+test('weeks run Monday to Sunday and read plainly', () => {
+	const w = y.weekDays('2027-01-03'); // a Sunday
+	assert.deepEqual([w[0], w[6], w.length], ['2026-12-28', '2027-01-03', 7]);
+	assert.equal(y.weekLabel(w), 'Dec 28 to Jan 3, 2027');
+	assert.equal(y.weekLabel(y.weekDays('2027-01-04')), 'Jan 4 to 10, 2027');
+	assert.equal(y.weekDays('2027-03-14')[6], '2027-03-14'); // the clocks change that day
+});
+
+test('a training session reads as sport and length', () => {
+	assert.equal(y.sessionLine({ sport: 'bike', title: 'Long ride', target_minutes: 75 }), 'bike · 1h 15m');
+	assert.equal(y.sessionLine({ sport: 'swim', title: '', target_minutes: 45 }), '45 min');
+	assert.equal(y.sessionLine({ sport: 'rest', title: 'Rest day', target_minutes: null }), 'rest');
+	assert.equal(y.sessionLine({ sport: 'other', title: 'Flex day', target_minutes: 0 }), '');
+});
