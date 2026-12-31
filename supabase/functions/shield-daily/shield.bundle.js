@@ -223,7 +223,7 @@ function capacity(ctx, date = ctx.date) {
     const h = Number(last.sleep_hours);
     const hit = RULES.sleep.find((r2) => h < r2.under);
     const cut = hit ? Math.round(room * (1 - hit.keep)) : 0;
-    signals.push({ kind: "sleep", text: `Slept ${h.toFixed(1)} h`, minutes: -cut });
+    signals.push({ kind: "sleep", text: `Slept ${h.toFixed(1)} h`, minutes: 0 - cut });
     room -= cut;
     const before = nights.filter((s) => s.date < date).slice(0, 14);
     const r = RULES.recovery;
@@ -252,7 +252,7 @@ function capacity(ctx, date = ctx.date) {
   const raceNext = (ctx.training ?? []).some((t) => t.date === next && isRace(t)) || (ctx.landmarks ?? []).some((l) => isRaceDay(l, next));
   if (race || raceNext) {
     const c = Math.round(room * (1 - (race ? RULES.race.day : RULES.race.dayBefore)));
-    signals.push({ kind: "race", text: race ? "Race day" : "Race tomorrow", minutes: -c });
+    signals.push({ kind: "race", text: race ? "Race day" : "Race tomorrow", minutes: 0 - c });
     room -= c;
   } else {
     const over = today.reduce((s, t) => s + (t.target_minutes || 0), 0) - RULES.floor.train;
@@ -270,7 +270,7 @@ function capacity(ctx, date = ctx.date) {
     const { from, to, share: share2 } = RULES.awake;
     const cap = Math.round(((to - from) * 60 - busy) * share2);
     const c = Math.max(0, Math.round(room - cap));
-    signals.push({ kind: "calendar", text: `${fmtMinutes(busy)} on your calendar`, minutes: -c });
+    signals.push({ kind: "calendar", text: `${fmtMinutes(busy)} on your calendar`, minutes: 0 - c });
     room -= c;
   }
   room = Math.max(0, Math.round(room / 5) * 5);
