@@ -60,3 +60,16 @@ Shield offers it on the first day it fits. `not_before` keeps it off until a dat
 
 `npm run test:unit` (engine, lessons, the bundle), `tests/sql/run-shield.sh` (tables, access,
 the cron job on a local Postgres), `npm run e2e -- --only today`.
+
+## This design: the morning edition
+
+**Philosophy: a day should have an end.** Shield prints one edition each morning and never adds
+to it. The lead lesson is on the page in full, like a front page, so opening Today is the same
+as starting to study. When the last line is read, the day is done.
+
+- The first unfinished lesson is always open; finishing it opens the next.
+- The margin holds the floor, "pick N of these" and what is held. Opening a floor item shows
+  what it delivers: the role with what to mention, or two problems.
+- **Back issues** (arrows, top right) keep missed days readable. A missed lesson is simply next
+  in line tomorrow, so nothing piles up.
+- Files: `src/lib/components/shield/Delivery.svelte`, `src/lib/shield/archive.js`.

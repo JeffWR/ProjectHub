@@ -162,6 +162,43 @@ export const checks = {
 		await settle();
 		ok(w('training_plan', 'PATCH')[0]?.body.done === true, 'ticking it marks the plan session done');
 	},
+	'today-edition': async ({ page, go, ok, w, settle, tables }) => {
+		const y = new Date(Date.now() - 864e5).toLocaleDateString('en-CA');
+		tables.hq_events = [];
+		tables.shield_days = [{ date: y, plan: { v: 1, date: y, headline: 'An older day', signals: [], floor: [], lessons: [{ ref: 'study:beta-202/basics/paths', key: 'beta-202/basics/paths', course: 'Beta 202', topic: 'Basics', title: 'Paths', minutes: 20, why: '' }], recall: [], picks: { n: 0, minutes: 0, options: [] }, held: [{ ref: 'ask:z', title: 'Old ask', reason: '' }] } }];
+		await go('/today');
+		const ed = page.locator('.edition');
+		ok(await ed.locator('article').count() >= 1 && await ed.locator('article.open').count() === 1, 'the lead lesson is printed open');
+		ok(await ed.locator('article.open .katex').count() >= 2 && !/\\sigma|\$/.test(await ed.locator('article.open').innerText()), 'its equations are typeset, no LaTeX source');
+		ok(await ed.locator('article.open .ans').count() === 0, 'solutions start hidden');
+		await ed.locator('article.open .show').first().click();
+		ok(await ed.locator('article.open .ans').count() === 1, 'Show solution shows it');
+		ok(w('shield_days', 'POST')[0]?.body.plan?.lessons?.length >= 1, 'the day is saved once made');
+		const first = await ed.locator('article.open strong').first().innerText();
+		await ed.getByRole('button', { name: 'Done with this lesson' }).click(); await settle();
+		ok(w('shield_marks', 'POST')[0]?.body.ref.startsWith('study:'), 'finishing a lesson saves it');
+		ok(await ed.locator('article.open strong').first().innerText() !== first, 'the next lesson opens');
+		await ed.getByRole('button', { name: 'Pick', exact: true }).first().click(); await settle();
+		ok(w('shield_marks', 'POST').some((x) => x.body.mark === 'picked') && await ed.getByRole('button', { name: 'Picked' }).count() === 1, 'a pick saves');
+		await ed.getByRole('button', { name: /Held for later/ }).click();
+		ok(/Needs 3 h 20 min/.test(await ed.locator('.held').innerText()), 'the held ask says why');
+		await ed.locator('.held').getByRole('button', { name: 'Drop' }).first().click(); await settle();
+		ok(await ed.locator('.held').getByRole('button', { name: 'Undo' }).count() === 1, 'dropping can be undone');
+		await ed.getByRole('button', { name: 'Older issue' }).click(); await settle();
+		ok(/Back issue/.test(await ed.locator('h2').innerText()) && /Paths/.test(await ed.locator('article').innerText()), 'yesterday can be read as a back issue');
+		ok(await ed.getByText('Every day').count() === 0, 'a back issue asks for nothing');
+		await ed.getByRole('button', { name: 'Today', exact: true }).click(); await settle();
+		ok(await ed.locator('h2').innerText() === 'Morning edition', 'and back to today');
+	},
+	'today-nosetup': async ({ page, go, ok, w, settle, tables }) => {
+		for (const t of ['shield_days', 'shield_marks', 'shield_asks', 'wellness_daily']) delete tables[t];
+		await go('/today');
+		ok(await page.locator('.edition article').count() >= 1, 'works before the SQL is run');
+		await page.getByRole('button', { name: /^Mark done: 20 min of skills/ }).click(); await settle();
+		ok(w('shield_marks').length === 0, 'nothing is written to a missing table');
+		await go('/today');
+		ok(await page.getByRole('button', { name: /^Mark not done: 20 min of skills/ }).count() === 1, 'the tick survives a reload in this tab');
+	},
 	'calendar': async ({ page, go, ok, w, settle, tables }) => {
 		tables.training_plan = [{ id: 'tp1', date: localDay(), sport: 'bike', title: 'Sample ride', target_minutes: 75, done: false }];
 		await go('/calendar');
