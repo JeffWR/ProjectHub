@@ -2,8 +2,10 @@
 	// The side panel of the Study map: for a course or topic, its overview and the list of
 	// what is inside; for a subtopic, its resources (video, visual, reading, study session)
 	// and its notes (explanation, check questions, exam-style problems, traps).
+	import RichText from '$lib/math/RichText.svelte';
 	import { createEventDispatcher } from 'svelte';
 	import { renderMarkdown } from '$lib/study/tree/markdown.js';
+	import { typeset, loadTypeset } from '$lib/math/render.js';
 	import {
 		X,
 		CirclePlay,
@@ -30,7 +32,8 @@
 	export let color = 'var(--color-primary)';
 
 	const dispatch = createEventDispatcher();
-	const md = (s) => renderMarkdown(s ?? '');
+	loadTypeset();
+	$: md = (s) => renderMarkdown(s ?? '', $typeset);
 	const host = (u) => {
 		try {
 			return new URL(u).hostname.replace(/^www\./, '');
@@ -58,14 +61,16 @@
 	<header>
 		<nav class="crumbs" aria-label="Path">
 			{#each crumbs.slice(0, -1) as k (k.node_key)}
-				<button type="button" on:click={() => dispatch('select', k.node_key)}>{k.title}</button>
+				<button type="button" on:click={() => dispatch('select', k.node_key)}
+					><RichText text={k.title} /></button
+				>
 				<ChevronRight size={12} />
 			{/each}
 		</nav>
 		<button type="button" class="close" title="Close" on:click={() => dispatch('close')}
 			><X size={16} /></button
 		>
-		<h2>{node.title}</h2>
+		<h2><RichText text={node.title} /></h2>
 	</header>
 
 	<div class="body">
@@ -79,7 +84,7 @@
 						on:click={() => dispatch('play', a.id)}
 					>
 						<span class="pl"><Play size={14} /></span>
-						<span class="t">{a.title}</span>
+						<span class="t"><RichText text={a.title} /></span>
 					</button>
 				{/each}
 			</div>
@@ -106,13 +111,14 @@
 						<a class="card" href={c.video.url} target="_blank" rel="noopener noreferrer">
 							<span class="ic"><CirclePlay size={18} /></span>
 							<span class="txt">
-								<strong>{c.video.title ?? 'Intro video'}</strong>
+								<strong><RichText text={c.video.title ?? 'Intro video'} /></strong>
 								<span class="muted small"
 									>{[c.video.channel, c.video.timestamp && `watch ${c.video.timestamp}`]
 										.filter(Boolean)
 										.join(' · ') || host(c.video.url)}</span
 								>
-								{#if c.video.note}<span class="muted small">{c.video.note}</span>{/if}
+								{#if c.video.note}<span class="muted small"><RichText text={c.video.note} /></span
+									>{/if}
 							</span>
 							<ExternalLink size={14} />
 						</a>
@@ -126,8 +132,10 @@
 						<a class="card" href={c.visual.url} target="_blank" rel="noopener noreferrer">
 							<span class="ic"><Sparkles size={18} /></span>
 							<span class="txt">
-								<strong>{c.visual.name}</strong>
-								<span class="muted small">{rest(c.visual.md) || host(c.visual.url)}</span>
+								<strong><RichText text={c.visual.name} /></strong>
+								<span class="muted small"
+									><RichText text={rest(c.visual.md) || host(c.visual.url)} /></span
+								>
 							</span>
 							<ExternalLink size={14} />
 						</a>
@@ -139,12 +147,14 @@
 						</div>
 					{/if}
 					{#if c.lecture}
-						<p class="muted small">{c.lecture}</p>
+						<p class="muted small"><RichText text={c.lecture} /></p>
 					{/if}
 					{#each c.sessions ?? [] as s (s.name)}
 						<details class="card session">
 							<summary
-								><span class="ic"><NotebookPen size={18} /></span><strong>{s.name}</strong></summary
+								><span class="ic"><NotebookPen size={18} /></span><strong
+									><RichText text={s.name} /></strong
+								></summary
 							>
 							<div class="md">{@html md(s.md)}</div>
 						</details>
@@ -156,7 +166,7 @@
 				<h3>Notes</h3>
 				{#each notes as s (s.title)}
 					<details class="note" open={s.open}>
-						<summary>{s.title}</summary>
+						<summary><RichText text={s.title} /></summary>
 						<div class="md">{@html md(s.md)}</div>
 					</details>
 				{/each}
@@ -169,7 +179,7 @@
 						<li>
 							<button type="button" on:click={() => dispatch('select', k.node_key)}>
 								<span class="dot"></span>
-								<span class="t">{k.title}</span>
+								<span class="t"><RichText text={k.title} /></span>
 								{#if k.children.length}<span class="muted small">{count(k)}</span>{/if}
 								<ChevronRight size={14} />
 							</button>
@@ -452,8 +462,7 @@
 		text-transform: none;
 		letter-spacing: 0;
 	}
-	.md :global(code),
-	.md :global(.math) {
+	.md :global(code) {
 		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 		font-size: 0.85em;
 		background: var(--surface-hover);
@@ -461,8 +470,7 @@
 		border-radius: 5px;
 		color: var(--text-primary);
 	}
-	.md :global(pre),
-	.md :global(.math-block) {
+	.md :global(pre) {
 		margin: 6px 0 10px;
 		padding: 10px 12px;
 		border-radius: 10px;
@@ -472,6 +480,10 @@
 		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 		font-size: 0.82rem;
 		white-space: pre-wrap;
+		color: var(--text-primary);
+	}
+	.md :global(.math-block) {
+		margin: 6px 0 10px;
 		color: var(--text-primary);
 	}
 	.md :global(pre code) {
@@ -491,6 +503,7 @@
 		margin: 6px 0 10px;
 	}
 	.md :global(table) {
+		overflow-wrap: normal; /* it scrolls sideways, so words stay whole */
 		border-collapse: collapse;
 		font-size: 0.82rem;
 	}

@@ -1,4 +1,5 @@
 <script>
+    import RichText from '$lib/math/RichText.svelte';
     import { onMount } from 'svelte';
     import { ChevronLeft, ChevronRight } from 'lucide-svelte';
     import { isSameDay } from '$lib/utils/statsUtils';
@@ -69,7 +70,7 @@
                 >
                     <div class="ev-content">
                         <span class="ev-time stat-label">{t.timeRange}</span>
-                        <span class="ev-title">{t.label}</span>
+                        <span class="ev-title"><RichText text={t.label} /></span>
                     </div>
                 </div>
             {/each}

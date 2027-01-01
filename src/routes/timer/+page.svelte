@@ -1,4 +1,5 @@
 <script>
+	import RichText from '$lib/math/RichText.svelte';
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
 	import { timer } from '$lib/stores/timer';
@@ -205,7 +206,7 @@
 				<div class="task-pill">
 					{#if activeTask}
 						<span class="active-dot"></span> Working on
-						<strong class="task-title">{activeTask.title}</strong>
+						<strong class="task-title"><RichText text={activeTask.title} /></strong>
 					{:else}
 						<span class="inactive">No task in focus. <a href="/tasks">Pick one</a> or just start.</span>
 					{/if}
@@ -273,7 +274,7 @@
 		<div class="focus-inner" in:fly={{ y: 28, duration: 700, delay: 380 }}>
 			<div class="focus-label">
 				{#if activeTask}
-					<span>{activeTask.title}</span>
+					<span><RichText text={activeTask.title} /></span>
 				{:else}
 					Focus Mode
 				{/if}

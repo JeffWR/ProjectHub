@@ -1,5 +1,6 @@
 <script>
 	// text: a short written answer, checked by the Tutor against key ideas.
+	import RichText from '$lib/math/RichText.svelte';
 	import { createEventDispatcher } from 'svelte';
 	export let activity;
 	export let locked = false;
@@ -10,7 +11,7 @@
 	const key = (e) => (e.key === 'Enter' && (e.metaKey || e.ctrlKey) ? submit() : null);
 </script>
 
-<p class="prompt">{activity.prompt}</p>
+<p class="prompt"><RichText text={activity.prompt} /></p>
 <textarea
 	bind:value={text}
 	rows="3"

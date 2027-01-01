@@ -1,5 +1,6 @@
 <script>
 	// explain: a short lesson. "Got it" counts as done (ungraded).
+	import RichText from '$lib/math/RichText.svelte';
 	import { createEventDispatcher } from 'svelte';
 	export let activity;
 	export let locked = false;
@@ -7,9 +8,9 @@
 </script>
 
 <div class="explain">
-	{#if activity.title}<h4>{activity.title}</h4>{/if}
-	<p class="body">{activity.body}</p>
-	{#if activity.example}<p class="example">{activity.example}</p>{/if}
+	{#if activity.title}<h4><RichText text={activity.title} /></h4>{/if}
+	<p class="body"><RichText text={activity.body} /></p>
+	{#if activity.example}<p class="example"><RichText text={activity.example} /></p>{/if}
 	{#if !locked}
 		<button class="sbtn primary" on:click={() => dispatch('answer', { response: { read: true } })}
 			>Got it</button

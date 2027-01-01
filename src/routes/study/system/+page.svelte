@@ -2,6 +2,7 @@
 	// /study/system: the study system's control room (Academics department). Nothing here is
 	// needed day to day; Today shows the blocks. This is where Jeff can see what each
 	// agent did, tell them something in plain words, retune a spec, or move a run time.
+	import RichText from '$lib/math/RichText.svelte';
 	import { onMount } from 'svelte';
 	import { user } from '$lib/stores/auth';
 	import { addToast } from '$lib/stores/toast';
@@ -168,14 +169,14 @@
 				<!-- Modules -->
 				{#each sys.modules as m (m.id)}
 					<section class="card">
-						<h3>{m.title} <span class="muted small">{m.meta?.term ?? ''}</span></h3>
+						<h3><RichText text={m.title} /> <span class="muted small">{m.meta?.term ?? ''}</span></h3>
 						<p class="muted small">
 							{m.items} items · {m.seen} seen · {m.due} due today · priority {m.priority}
 						</p>
 						<div class="units">
 							{#each m.units as u}
 								<div class="unit">
-									<span class="u-title">{u.title}</span>
+									<span class="u-title"><RichText text={u.title} /></span>
 									<span class="u-bar"><span style="width: {pct(u.strength)}%"></span></span>
 									<span class="muted small">{u.seen}/{u.items}</span>
 								</div>
@@ -203,7 +204,7 @@
 					{#each sys.directives as d (d.id)}
 						<div class="directive">
 							<div>
-								<span>{d.text}</span>
+								<span><RichText text={d.text} /></span>
 								<span class="muted tiny">
 									{#if d.params?.units}focus {d.params.units.join(', ')}{/if}
 									{#if d.until_date}
@@ -282,7 +283,7 @@
 									<span class="muted tiny">{r.reason} · {ago(r.created_at)}</span></span
 								>
 								<span class="muted small"
-									>{r.status === 'failed' ? r.error : (r.output?.summary ?? r.status)}</span
+									><RichText text={r.status === 'failed' ? r.error : (r.output?.summary ?? r.status)} /></span
 								>
 							</div>
 						</div>
