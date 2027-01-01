@@ -5,7 +5,6 @@
 	import { createEventDispatcher } from 'svelte';
 	import { Check, Plus } from 'lucide-svelte';
 	import * as yr from '$lib/year/core.js';
-	import RichText from '$lib/math/RichText.svelte';
 
 	export let days = []; // seven 'YYYY-MM-DD'
 	export let map = new Map(); // yr.byDay(items)

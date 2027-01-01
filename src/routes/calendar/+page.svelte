@@ -10,7 +10,6 @@
 	import WeekView from '$lib/components/WeekView.svelte';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import * as yr from '$lib/year';
-	import RichText from '$lib/math/RichText.svelte';
 
 	const today = yr.toDay(new Date());
 	let items = [];
