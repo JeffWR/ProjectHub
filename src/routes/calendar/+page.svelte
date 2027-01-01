@@ -2,6 +2,7 @@
 	// Calendar: a week at a time, or the whole year on one screen. Click a day to plan it, mark a
 	// landmark or log a win; a day in the year opens in its week. In the year view, wide screens
 	// show a row per month and phones turn the grid so months are columns.
+	import RichText from '$lib/math/RichText.svelte';
 	import { tick } from 'svelte';
 	import { ChevronLeft, ChevronRight, X, Check, Shield } from 'lucide-svelte';
 	import { user } from '$lib/stores/auth';
@@ -9,7 +10,6 @@
 	import WeekView from '$lib/components/WeekView.svelte';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import * as yr from '$lib/year';
-	import RichText from '$lib/math/RichText.svelte';
 
 	const today = yr.toDay(new Date());
 	let items = [];

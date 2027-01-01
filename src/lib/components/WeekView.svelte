@@ -1,10 +1,10 @@
 <script>
 	// One week of the calendar: a column per day (stacked on phones) with its landmarks,
 	// training sessions, plans and wins. The Calendar page owns the data and the day panel.
+	import RichText from '$lib/math/RichText.svelte';
 	import { createEventDispatcher } from 'svelte';
 	import { Check, Plus } from 'lucide-svelte';
 	import * as yr from '$lib/year/core.js';
-	import RichText from '$lib/math/RichText.svelte';
 
 	export let days = []; // seven 'YYYY-MM-DD'
 	export let map = new Map(); // yr.byDay(items)
