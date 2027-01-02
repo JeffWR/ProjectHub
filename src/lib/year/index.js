@@ -35,3 +35,23 @@ export async function loadTraining(from, to) {
 	return error ? [] : (data ?? []);
 }
 export const setTrainingDone = (id, done) => q(supabase.from('training_plan').update({ done }).eq('id', id));
+
+// ── the week grid: timed blocks in hq_events (supabase-today.sql), the table Today reads ──
+const EV = 'id,title,start,end,kind,source';
+/** Blocks that overlap from one ISO time to another. */
+export const loadEvents = async (from, to) =>
+	(await q(supabase.from('hq_events').select(EV).lt('start', to).gt('end', from).order('start'))) ?? [];
+export const addEvent = (ev) => q(supabase.from('hq_events').insert(ev).select(EV).single());
+export const updateEvent = (id, patch) => q(supabase.from('hq_events').update(patch).eq('id', id).select(EV).single());
+export const deleteEvent = (id) => q(supabase.from('hq_events').delete().eq('id', id));
+
+// ── the modules' tasks, each read on its own so one missing table hides only its tasks ──
+const rows = async (promise) => {
+	const { data, error } = await promise;
+	return error ? [] : (data ?? []);
+};
+/** The Study planner's plans for these days (the latest per day wins). */
+export const loadStudyPlans = (from, to) =>
+	rows(supabase.from('study_plans').select('id,date,blocks,created_at').gte('date', from).lte('date', to));
+/** Career rows with a date that can land on the calendar. */
+export const loadCareer = () => rows(supabase.from('career_applications').select('id,company,role,status,follow_up,closes_on'));
