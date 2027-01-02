@@ -65,7 +65,6 @@ export const ORG = {
 			],
 			// /study is the map of every course (hover a topic for its path, click for its
 			// notes). The agents' control room was archived 2027-01-01: archive/routes/study/system.
-			widgets: ['src/lib/components/academic/PlanCard.svelte (on Today)'],
 			lib: 'src/lib/study/',
 			sql: 'supabase-study.sql, supabase-study-tree.sql, supabase-academic.sql',
 			workers: [

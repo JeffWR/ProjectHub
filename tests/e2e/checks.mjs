@@ -356,19 +356,16 @@ export const checks = {
 			pace: { flag: 'behind', days_remaining: 30, topics_remaining: 19, projected_finish_date: null }, warnings: ['A sample warning.'] } }];
 		tables.academic_sessions = [{ topic_id: 'stats120b-T02', day, status: 'finished' }];
 		await go('/today');
-		const card = page.locator('.card.plan');
-		ok(/Behind/.test(await card.innerText()) && /A sample warning/.test(await card.innerText()), 'the study plan shows its pace and warnings');
-		ok(await card.locator('.item .katex').count() === 1 && await card.locator('.item.over').count() === 1, "today's items show, and a finished one is ticked");
-		ok(await page.locator('.delivery a[href^="/study/session?course=stats120b"]').count() >= 1, 'Shield gives them a place in the day');
-		await card.scrollIntoViewIfNeeded(); await shot('card');
-		await page.locator('.top-nav a[title="Lecture"]').click(); await settle();
-		ok(await page.locator('.list section').count() === 1 && await page.locator('.list section a').count() === 2, 'the Lecture tab lists what is planned');
+		await page.locator('.delivery a[href="/study/session"]').first().click(); await settle();
+		const list = page.locator('.list');
+		ok(new URL(page.url()).pathname === '/study/session' && await list.count() === 1, "a lecture in the day opens the Lecture page");
+		ok(/Behind/.test(await list.innerText()) && /A sample warning/.test(await list.innerText()), 'which shows the pace and warnings');
+		ok(await list.locator('a').count() === 2 && await list.locator('a .katex').count() === 1 && await list.locator('a.over').count() === 1, "and what is planned, with a finished one ticked");
 		await shot('lectures');
-		await page.locator('.list section a').first().click(); await settle();
-		ok(/topic=stats120b-T01/.test(page.url()), 'and opens a lecture');
+		await list.locator('a').first().click(); await settle();
+		ok(/course=stats120b&topic=stats120b-T01/.test(page.url()), 'clicking one opens its session');
 		await go('/today');
-		await card.locator('.item').first().click(); await settle();
-		ok(/\/study\/session\?course=stats120b&topic=stats120b-T01/.test(page.url()), 'an item opens its session');
+		ok(await page.getByText('Study plan').count() === 0, 'Today has no study card of its own');
 	},
 	'study-session': async ({ page, go, ok, settle, tables, shot }) => {
 		tables.study_tree_nodes = [

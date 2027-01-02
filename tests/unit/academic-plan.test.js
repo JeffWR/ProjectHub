@@ -57,10 +57,10 @@ test('a planned course shows only its own items, on its own days', () => {
 	assert.ok(!day.pace.some((p) => p.course === 'Stats 120B'));
 });
 
-test('its item comes first, gets a time and opens its session', () => {
+test('its item comes first, gets a time and opens the Lecture page', () => {
 	const day = schedule(levelWeek(context()), context());
 	assert.equal(day.lessons[0].ref, 'class:stats120b-T01');
-	assert.equal(day.lessons[0].href, '/study/session?course=stats120b&topic=stats120b-T01');
+	assert.equal(day.lessons[0].href, '/study/session');
 	assert.ok(day.slots.some((s) => s.ref === 'class:stats120b-T01'));
 	assert.ok(!day.floor.some((f) => f.from?.key.startsWith('stats120b')));
 });
