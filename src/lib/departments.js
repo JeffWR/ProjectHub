@@ -17,7 +17,7 @@
 // personas, voices and pay) lives in the database and src/lib/company.js; branch slugs
 // there use the same ids as departments here, and /hq/company shows both.
 
-import { Activity, Clapperboard, CalendarDays, ListTodo, Timer, BarChart3, CalendarRange, GraduationCap, Briefcase } from 'lucide-svelte';
+import { Activity, Clapperboard, CalendarDays, ListTodo, Timer, BarChart3, CalendarRange, GraduationCap, Presentation, Briefcase } from 'lucide-svelte';
 
 export const ORG = {
 	ceo: { name: 'Jeff', page: '/today' },
@@ -59,7 +59,10 @@ export const ORG = {
 			// Agents build the material, plan blocks into free calendar time and grade
 			// answers; the old held Study page (PR 7) asked for typed-in courses.
 			status: 'live',
-			pages: [{ href: '/study', label: 'Study', icon: GraduationCap }],
+			pages: [
+				{ href: '/study', label: 'Study', icon: GraduationCap },
+				{ href: '/study/session', label: 'Lecture', icon: Presentation }
+			],
 			// /study is the map of every course (hover a topic for its path, click for its
 			// notes); the agents' control room moved to /study/system.
 			widgets: [

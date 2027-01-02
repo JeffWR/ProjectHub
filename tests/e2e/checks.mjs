@@ -375,6 +375,12 @@ export const checks = {
 		ok(await card.locator('.item .katex').count() === 1 && await card.locator('.item.over').count() === 1, "today's items show, and a finished one is ticked");
 		ok(await page.locator('.delivery a[href^="/study/session?course=stats120b"]').count() >= 1, 'Shield gives them a place in the day');
 		await card.scrollIntoViewIfNeeded(); await shot('card');
+		await page.locator('.top-nav a[title="Lecture"]').click(); await settle();
+		ok(await page.locator('.list section').count() === 1 && await page.locator('.list section a').count() === 2, 'the Lecture tab lists what is planned');
+		await shot('lectures');
+		await page.locator('.list section a').first().click(); await settle();
+		ok(/topic=stats120b-T01/.test(page.url()), 'and opens a lecture');
+		await go('/today');
 		await card.locator('.item').first().click(); await settle();
 		ok(/\/study\/session\?course=stats120b&topic=stats120b-T01/.test(page.url()), 'an item opens its session');
 	},

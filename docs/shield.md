@@ -54,7 +54,8 @@ time to `academic_plan`. While that week is current (7 days from its date), Shie
 a place in the day and leaves the rest of that course alone. Without a current plan, Shield picks
 that course's lessons itself again.
 
-- An item opens `/study/session`: the topic's notes next to a session with Claude. It ticks itself
+- An item opens `/study/session` (the Lecture tab, which lists the week when opened by itself): the
+  topic's notes next to a session with Claude. It ticks itself
   when the session is finished.
 - The page talks to the `academic-tutor` edge function, which holds the Claude key, checks for the
   HQ admin, and saves the conversation in `academic_sessions` after every reply.

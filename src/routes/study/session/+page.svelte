@@ -1,6 +1,6 @@
 <script>
-	// /study/session?course=…&topic=…: one study session with Claude, next to the notes from
-	// the Study map. Everything said is saved on the server after each reply, so closing the
+	// /study/session: the week's lectures. With ?course=…&topic=… it is one of them: a study
+	// session with Claude, next to the notes from the Study map. Everything said is saved on the server after each reply, so closing the
 	// tab loses nothing. The conversation runs in supabase/functions/academic-tutor.
 	import RichText from '$lib/math/RichText.svelte';
 	import { tick } from 'svelte';
@@ -13,6 +13,7 @@
 	import { toLesson } from '$lib/shield/lesson.js';
 	import { renderMarkdown } from '$lib/study/tree/markdown.js';
 	import { typeset, loadTypeset } from '$lib/math/render.js';
+	import LectureList from '$lib/components/academic/LectureList.svelte';
 	import Lesson from '$lib/components/shield/Lesson.svelte';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import '$lib/components/study/study.css';
@@ -48,7 +49,7 @@
 		item = session = null;
 		notes = [];
 		error = '';
-		if (!c || !t) return (error = 'Open a study item from Today.');
+		if (!c || !t) return; // the list of lectures shows instead
 		loadNotes(noteKeys(t));
 		try {
 			({ item, session } = await openSession(c, t));
@@ -144,10 +145,12 @@
 	const MARK = { right: 'Right', partly: 'Partly right', wrong: 'Wrong' };
 </script>
 
-<svelte:head><title>Study session · ProjectHub</title></svelte:head>
+<svelte:head><title>Lecture · ProjectHub</title></svelte:head>
 
 {#if !$user}
 	<div class="center"><h2>Sign in to study</h2></div>
+{:else if !course || !topic}
+	<LectureList />
 {:else if !item}
 	<div class="center">
 		<p role={error ? 'alert' : undefined}>{error || 'Loading…'}</p>
