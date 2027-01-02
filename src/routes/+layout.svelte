@@ -173,7 +173,7 @@
 
 	{#if hydrated && !$user && !guestBannerClosed}
 		<div class="guest-banner" role="status">
-			<span>Your tasks are only saved in this browser.</span>
+			<span>You aren't signed in.</span>
 			<button class="guest-cta" on:click={() => (showSettings = true)}>
 				Create a free account
 			</button>

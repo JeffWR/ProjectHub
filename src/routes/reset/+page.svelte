@@ -30,7 +30,7 @@
 		saving = false;
 		if (error) return addToast(error.message, 'error');
 		addToast('Password updated. You are signed in.', 'success');
-		goto('/tasks');
+		goto('/today');
 	}
 </script>
 

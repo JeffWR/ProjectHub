@@ -22,8 +22,8 @@ process.env.TZ = tz; // fixtures and checks use the same zone as the browser
 const { mockSupabase, MOCK_URL } = await import('./mock.mjs');
 const { checks } = await import('./checks.mjs');
 const shots = !process.argv.includes('--no-shots');
-const PORT = 5199;
-const PAGES = ['/today', '/calendar', '/tasks', '/timer', '/stats', '/training', '/career', '/content', '/hq', '/hq/company', '/hq/company/ironman', '/hq/meeting'];
+const PORT = Number(process.env.E2E_PORT || 5199);
+const PAGES = ['/today', '/calendar', '/training', '/career', '/content', '/hq', '/hq/company', '/hq/company/ironman', '/hq/meeting'];
 
 // 1. dev server with the fake Supabase
 const vite = spawn(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), 'dev', '--port', String(PORT), '--strictPort'], {
@@ -39,6 +39,7 @@ await new Promise((ok, fail) => {
 const BASE = `http://localhost:${PORT}`;
 
 let failed = 0;
+if (shots) mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 try {
 	// 2. click checks
@@ -65,8 +66,10 @@ try {
 		};
 		const w = (table, method) => writes.filter((x) => x.table === table && (!method || x.method === method));
 		const settle = () => page.waitForTimeout(700);
+		// a picture of a state the page list below can't reach
+		const shot = (n) => shots && page.screenshot({ path: path.join(OUT, `${name}-${n}.png`) });
 		try {
-			await fn({ page, go, ok, w, settle, tables });
+			await fn({ page, go, ok, w, settle, tables, shot });
 		} catch (e) {
 			ok(false, 'threw ' + (process.env.E2E_DEBUG ? e.message : e.message.split('\n')[0]));
 		}
@@ -76,7 +79,6 @@ try {
 
 	// 3. screenshots
 	if (shots) {
-		mkdirSync(OUT, { recursive: true });
 		for (const [w, h, dpr] of [[1440, 900, 1], [390, 844, 2]]) {
 			const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, timezoneId: tz });
 			await context.route(/va\.vercel-scripts\.com/, (r) => r.abort());

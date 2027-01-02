@@ -10,6 +10,7 @@
 	import * as study from '$lib/study/core';
 	import { AGENT_INFO, AGENTS } from '$lib/study/agents/index.js';
 	import { checkSpec, readSettings } from '$lib/study/spec.js';
+	import LearningCard from '$lib/components/study/LearningCard.svelte';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import TimeField from '$lib/components/ui/TimeField.svelte';
 	import '$lib/components/study/study.css';
@@ -166,6 +167,9 @@
 
 		<div class="grid">
 			<div class="col">
+				<!-- Its blocks for today -->
+				<LearningCard />
+
 				<!-- Modules -->
 				{#each sys.modules as m (m.id)}
 					<section class="card">

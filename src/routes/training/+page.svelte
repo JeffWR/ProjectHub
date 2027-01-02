@@ -79,6 +79,9 @@
 	$: hasStrava = list.some((a) => a.strava_id);
 	$: daysLeft = data?.settings?.race_date ? tw.dayNo(data.settings.race_date) - today : null;
 	$: season = tw.season(plan, today);
+	// Written by the coach into training_settings.goals: [{ label, time, bike, run, swim }], first is the target.
+	$: goals = Array.isArray(data?.settings?.goals) ? data.settings.goals : [];
+	const GOAL_LEGS = [['bike', 'bike'], ['run', 'run'], ['swim', 'swim']];
 
 	$: thisMon = tw.mondayOf(today);
 	let picked = null; // Monday of the week being looked at; null follows the current week
@@ -211,6 +214,16 @@
 						{:else if daysLeft === 0}Race day
 						{:else}<RichText text={data.settings.race_name} />, done{/if}
 					</h1>
+					{#if goals.length}
+						<table class="goals" aria-label="Race goals and the speeds they take">
+							{#each goals as g}
+								<tr>
+									<th><RichText text={g.label} /> <b><RichText text={g.time} /></b></th>
+									{#each GOAL_LEGS as [leg, name]}<td>{#if g[leg]}<RichText text={g[leg]} /> <small>{name}</small>{/if}</td>{/each}
+								</tr>
+							{/each}
+						</table>
+					{/if}
 					<p class="today">
 						<b>Today: <RichText text={todayLine.title + todayLine.done} />.</b>
 						<RichText text={todayLine.notes} /><br /><span>Tomorrow: <RichText text={tomorrowLine.title} />.</span>
@@ -374,6 +387,12 @@
 	}
 	h1 span { color: var(--color-primary); }
 	.set-race { padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: var(--color-primary); text-align: left; }
+	.goals { margin-top: 12px; border-spacing: 0; font-size: 0.875rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
+	.goals th { padding: 0 20px 0 0; font-weight: 500; text-align: left; white-space: nowrap; color: var(--text-secondary); }
+	.goals td { padding: 0 16px 0 0; white-space: nowrap; }
+	.goals b { font-weight: 600; color: var(--text-primary); }
+	.goals tr:first-child b { color: var(--color-primary); }
+	.goals small { font-size: inherit; color: var(--text-secondary); }
 	.today { max-width: 27em; margin-top: 14px; line-height: 1.45; }
 	.today b { font-weight: 600; }
 	.today span { color: var(--text-secondary); }
@@ -540,6 +559,10 @@
 		.training { padding: 0 16px 24px; }
 		.scene { min-height: 0; }
 		h1 { font-size: 2.6rem; }
+		.goals { font-size: 0.75rem; }
+		.goals th { padding-right: 8px; }
+		.goals td { padding-right: 6px; }
+		.goals td:last-child small { display: none; }
 		.today { max-width: none; margin-top: 8px; font-size: 0.875rem; }
 		.nums { gap: 26px; }
 		.days { grid-template-columns: minmax(0, 1fr); gap: 0; }

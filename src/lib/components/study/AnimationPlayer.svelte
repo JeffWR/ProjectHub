@@ -14,7 +14,10 @@
 	export let list = [];
 	/** is the page showing this full screen? */
 	export let full = false;
+	/** part of a page rather than over one: no close or full screen, and keys work only inside it */
+	export let bare = false;
 
+	let root;
 	const dispatch = createEventDispatcher();
 	const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	let canvas;
@@ -77,6 +80,7 @@
 	}
 	function key(e) {
 		if (e.target.closest?.('input, textarea')) return;
+		if (bare && !root.contains(e.target)) return;
 		if (e.key === ' ' && !e.target.closest?.('button, a, summary')) toggle();
 		else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') go(step + 1);
 		else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') go(step - 1);
@@ -89,6 +93,7 @@
 
 <div
 	class="anim"
+	bind:this={root}
 	transition:fade={{ duration: reduced ? 0 : 180 }}
 	role="group"
 	aria-label={player.title}
@@ -112,15 +117,17 @@
 				>
 			</span>
 		{/if}
-		<button
-			type="button"
-			title={full ? 'Leave full screen' : 'Full screen'}
-			on:click={() => dispatch('full')}
-			>{#if full}<Minimize2 size={15} />{:else}<Maximize2 size={15} />{/if}</button
-		>
-		<button type="button" title="Close (Esc)" on:click={() => dispatch('close')}
-			><X size={18} /></button
-		>
+		{#if !bare}
+			<button
+				type="button"
+				title={full ? 'Leave full screen' : 'Full screen'}
+				on:click={() => dispatch('full')}
+				>{#if full}<Minimize2 size={15} />{:else}<Maximize2 size={15} />{/if}</button
+			>
+			<button type="button" title="Close (Esc)" on:click={() => dispatch('close')}
+				><X size={18} /></button
+			>
+		{/if}
 	</header>
 	<div class="screen"><canvas bind:this={canvas}></canvas></div>
 	<footer>

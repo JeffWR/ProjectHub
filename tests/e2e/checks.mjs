@@ -122,6 +122,7 @@ export const checks = {
 		ok(await page.locator('form.add-plan-form').count() === 0, 'no hand-entry plan form (the coach agent writes it)');
 		ok(await page.getByRole('button', { name: /Connect Strava|Sync now/ }).count() === 1, 'Strava connect / sync shown');
 		ok(/days to /.test(await page.locator('h1').innerText()), 'race countdown is the headline');
+		ok(/Goal sub 5:30\s+19\.5 mph bike/.test(await page.locator('.goals').innerText()), 'race goals show with their speeds');
 		ok(/Sample Half in 23d/.test(await page.locator('.season').innerText()), 'next race in the plan shows');
 		ok(await page.locator('.days > li').count() === 7 && await page.locator('.days .bar:not(.plan)').count() > 0, 'the week shows done sessions');
 		ok(await page.locator('.scrub input').count() === 1, 'latest session opens as a flyover');
@@ -149,16 +150,53 @@ export const checks = {
 	},
 	'today': async ({ page, go, ok, w, settle, tables }) => {
 		await go('/today');
-		ok(await page.locator('.tl-event').count() >= 1, 'calendar blocks show on the schedule');
+		ok(await page.locator('.delivery .ev.event').count() >= 1, 'calendar events show on the schedule');
 		ok(await page.getByRole('button', { name: /Add block/ }).count() === 0, 'no hand-entry of blocks (calendar fills it)');
 	},
-	'today-plan': async ({ page, go, ok, w, settle }) => {
+	'today-plan': async ({ page, go, ok, w, settle, tables }) => {
+		tables.training_activities = []; // nothing from Strava yet, so it waits for a tap
 		await go('/today');
-		const row = page.locator('.plan-row').first();
-		ok(await row.count() === 1, "today's Training-plan session shows on Today");
-		await row.locator('.plan-check').click();
+		const run = tables.training_plan.find((t) => t.date === localDay());
+		const tick = page.getByRole('button', { name: `Mark done: ${run.title.replace(/^Key: /, '')}` }).first();
+		ok(await tick.count() === 1, "today's Training-plan session shows on Today");
+		await tick.click();
 		await settle();
 		ok(w('training_plan', 'PATCH')[0]?.body.done === true, 'ticking it marks the plan session done');
+	},
+	'today-week': async ({ page, go, ok, w, settle, tables }) => {
+		tables.hq_events = [];
+		tables.training_activities = [];
+		await go('/today');
+		const tp = page.locator('.delivery');
+		const plan = w('shield_days', 'POST')[0]?.body.plan;
+		ok(plan?.week.length === 7 && plan.week.every((d) => d.lessons.length <= 4) && Array.isArray(plan.slots), 'the week and the times are saved with the day');
+		ok(await tp.locator('.next h2').count() === 1 && /^(Now|Next)/.test(await tp.locator('.next .when').innerText()), 'one next thing at the top');
+		const go_ = await tp.locator('.next a.go').getAttribute('href');
+		ok(!go_ || /^\/(study\?node=|career|training|tasks|calendar)/.test(go_) || /^https?:/.test(go_), 'it opens where the work is done');
+		ok(await tp.locator('article').count() === 0, 'no whole lessons on Today');
+		ok(await tp.locator('.sched .ev:not(.event)').count() + await tp.locator('.sched .row').count() >= plan.floor.length + plan.lessons.length, 'every part of today has a time, or is listed as having none');
+		ok(await tp.locator('.sched a[href^="/study?node="]').count() >= 1 || await tp.locator('.next a[href^="/study?node="]').count() >= 1, 'lessons link to the Learning page');
+		ok(/planned of/.test(await tp.locator('.budget').getAttribute('aria-label')) && (await tp.locator('.budget').innerText()).trim() === '', 'the day budget is one line with no text');
+		ok(await tp.locator('.wd').count() === 7 && /^Today/.test(await tp.locator('.wd').first().innerText()), 'seven days beside it, today first, one row each');
+		ok(/in parts: .* today/.test(await tp.locator('.held').innerText()), 'work too big for one day is split over the week');
+		const part = tp.locator('.picks .prow', { hasText: 'a part of 3 h 20 min' }).first();
+		await part.getByRole('button', { name: 'Pick', exact: true }).click(); await settle();
+		ok(w('shield_marks', 'POST').some((x) => /^part:\d+:ask:ask2$/.test(x.body.ref) && x.body.mark === 'picked'), "today's part can be picked");
+		const next = plan.week.findIndex((d, i) => i && d.lessons.length);
+		await tp.locator('.wd').nth(next).click(); await settle();
+		ok(await tp.locator('.dl a[href^="/study?node="]').count() === plan.week[next].lessons.length, "a later day's lessons open from its row");
+		ok(await tp.locator('.month .pace').count() >= 1, 'the pace of each course shows under the month');
+		ok(await tp.locator('.month .mrow').count() === 2 && await tp.locator('.month .md').count() >= 28, 'the month is two rows of dots');
+		ok(await tp.locator('.board > section').count() === 7, 'three columns of even cards: week, agents, month | today | next, picks, moved');
+	},
+	'today-nosetup': async ({ page, go, ok, w, settle, tables }) => {
+		for (const t of ['shield_days', 'shield_marks', 'shield_asks', 'wellness_daily']) delete tables[t];
+		await go('/today');
+		ok(await page.locator('.delivery .wd').count() === 7, 'works before the SQL is run');
+		await page.getByRole('button', { name: /^Mark done: 20 min of skills/ }).first().click(); await settle();
+		ok(w('shield_marks').length === 0, 'nothing is written to a missing table');
+		await go('/today');
+		ok(await page.getByRole('button', { name: /^Mark not done: 20 min of skills/ }).count() >= 1, 'the tick survives a reload in this tab');
 	},
 	'calendar': async ({ page, go, ok, w, settle, tables }) => {
 		tables.training_plan = [{ id: 'tp1', date: localDay(), sport: 'bike', title: 'Sample ride', target_minutes: 75, done: false }];
@@ -279,7 +317,8 @@ export const checks = {
 		await page.getByTitle('Draft script').first().click(); await settle();
 		ok(w('hq_orders', 'POST').length === 1, 'Script sends an HQ order');
 	},
-	'study-animations': async ({ page, go, ok, settle }) => {
+	'study-animations': async ({ page, go, ok, settle, tables }) => {
+		delete tables.study_tree_nodes; // the committed outline draws the map
 		await go('/study');
 		await page.locator('g.node[aria-label="Max Flow"] .hit').click(); await settle();
 		ok(await page.locator('.anims button').count() === 2, 'the notes panel lists both Max Flow animations');
@@ -335,18 +374,209 @@ export const checks = {
 		ok(drawn.math > 0, 'equations in a course animation are drawn in math type');
 		ok(drawn.raw === 0, 'no LaTeX source is painted on the canvas');
 	},
-	'today-math': async ({ page, go, ok, settle, tables }) => {
-		const day = new Date().toLocaleDateString('en-CA');
-		const item = (id, activity) => ({ id, module_id: 'm1', key: id, unit: 'ch1', kind: 'question', position: 1, est_seconds: 60, tags: [], activity, retired: false });
-		tables.study_agents = ['analysis', 'content', 'planner', 'tutor'].map((slug) => ({ slug, name: slug, impl: 'dummy-v1', spec_md: '', version: 1 }));
-		for (const t of ['study_schedule', 'study_runs', 'study_mastery', 'study_directives', 'study_attempts', 'study_modules']) tables[t] = [];
-		tables.study_items = [item('i1', { type: 'mcq', prompt: 'The MLE $\\hat{\\lambda}$ for Exponential(λ) is…', choices: ['1/x̄', '$\\bar{x}$'], answer: 0, explanation: 'ℓ = n log λ − λΣxᵢ' })];
-		tables.study_plans = [{ id: 'p1', date: day, notes: '', created_at: new Date().toISOString(), blocks: [{ id: 'b1', title: 'Estimate θ̂', module_title: 'Stats', minutes: 5, reason: '', steps: ['i1'] }] }];
+	'today-academic': async ({ page, go, ok, settle, tables, shot }) => {
+		const day = localDay();
+		const item = (topic_id, title) => ({ day, topic_id, activity: 'learn', title, minutes: 30, why: 'next in order' });
+		tables.academic_plan = [{ course_id: 'stats120b', plan: { date: day, week: [item('stats120b-T01', 'Estimate $\\hat{\\theta}$'), item('stats120b-T02', 'Second topic')],
+			pace: { flag: 'behind', days_remaining: 30, topics_remaining: 19, projected_finish_date: null }, warnings: ['A sample warning.'] } }];
+		tables.academic_sessions = [{ topic_id: 'stats120b-T02', day, status: 'finished' }];
 		await go('/today');
-		await page.locator('.learn .block').click(); await settle();
-		const dialog = page.getByRole('dialog');
-		ok(await dialog.locator('.prompt .katex').count() === 2 && await dialog.locator('.choice .katex').count() === 2, 'question and choices are typeset');
-		await dialog.locator('.choice').first().click(); await settle();
-		ok(await dialog.locator('.feedback .katex').count() >= 1, 'the explanation is typeset');
+		await page.locator('.delivery a[href="/study/session"]').first().click(); await settle();
+		const list = page.locator('.list');
+		ok(new URL(page.url()).pathname === '/study/session' && await list.count() === 1, "a lecture in the day opens the Lecture page");
+		ok(/Behind/.test(await list.innerText()) && /A sample warning/.test(await list.innerText()), 'which shows the pace and warnings');
+		ok(await list.locator('a').count() === 2 && await list.locator('a .katex').count() === 1 && await list.locator('a.over').count() === 1, "and what is planned, with a finished one ticked");
+		await shot('lectures');
+		await list.locator('a').first().click(); await settle();
+		ok(/course=stats120b&topic=stats120b-T01/.test(page.url()), 'clicking one opens its session');
+		await go('/today');
+		ok(await page.getByText('Study plan').count() === 0, 'Today has no study card of its own');
+	},
+	'study-session': async ({ page, go, ok, settle, tables, shot }) => {
+		const B = '```';
+		const LESSON = `**Maximum likelihood** picks the parameter that makes your data least surprising.
+
+Think of a detective: which suspect would most likely leave exactly these clues?
+---
+Ten light bulbs lasted $\\bar{x} = 2$ years on average, with lifetimes $X_i \\sim \\text{Exp}(\\lambda)$. **Before you touch it**, guess: where is the peak? Then drag the guess slider to find it.
+
+${B}graph
+likelihood
+model: exponential
+mean: 2
+n: 10
+${B}
+---
+**The recipe**
+
+1. Write the likelihood $L(\\lambda) = \\prod_i f(x_i; \\lambda)$.
+2. Take logs: products become sums.
+3. Set the derivative to zero and check it is a maximum.
+
+$$\\ell(\\lambda) = n \\ln \\lambda - \\lambda \\sum_{i=1}^n x_i$$
+
+${B}show
+video 1
+${B}
+
+${B}ask choice
+Where was the peak of the likelihood?
+- At $\\lambda = 2$
+- At $\\lambda = 1/2$
+- It depends on $n$
+${B}
+
+${B}ask many
+Which of these are true about $\\hat{\\lambda} = 1/\\bar{X}$?
+- It is the MLE of $\\lambda$
+- It is unbiased
+- It is consistent
+${B}
+
+${B}ask number
+If $\\bar{x} = 0.8$, what is $\\hat{\\lambda}$? Two decimals.
+${B}
+
+${B}ask text
+Set up only: write $\\ell(p)$ for $n$ Bernoulli trials with $k$ successes.
+${B}`;
+		const ROUND2 = `**3 of 4.** 1 right, 2 wrong, 3 right, 4 right.
+
+**2.** $1/\\bar{X}$ is biased: $E[1/\\bar{X}] \\ne 1/E[\\bar{X}]$. One rule: a function of an unbiased estimator is usually biased.
+
+${B}ask choice
+True or false: $\\hat{\\sigma}^2 = \\frac1n \\sum (X_i - \\bar{X})^2$ is unbiased.
+- True
+- False
+${B}`;
+		tables.study_tree_nodes = [
+			{ node_key: 'stats-120b/point-estimation/maximum-likelihood', course: 'Demo', title: 'Sample notes', content: { solves: 'Why $\\hat{\\theta}$ matters.', video: { url: 'https://www.youtube.com/watch?v=sampleVideo', title: 'Sample video', channel: 'Sample channel' }, sections: [{ heading: 'Idea', md: 'The mean is $\\bar{x}$.' }] } }
+		];
+		await page.route(/youtube/, (r) => r.fulfill({ contentType: 'text/html', body: '<body style="background:#222;color:#999;font:20px sans-serif">video</body>' }));
+		// stand-ins for the browser's voice and microphone
+		await page.addInitScript(() => {
+			window.said = [];
+			Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => [{ name: 'Test', lang: 'en-US' }], cancel() {}, addEventListener() {}, speak(u) { window.said.push(u.text); setTimeout(() => u.onend?.(), 5); } } });
+			window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
+			window.SpeechRecognition = class { start() { window.mic = this; } stop() { window.mic = null; this.onend?.(); } };
+			window.hear = (t) => window.mic?.onresult({ results: [[{ transcript: t }]] });
+		});
+		const asked = [];
+		let s = null; // what the server has saved
+		let drop = false;
+		await page.route(/functions\/v1\/academic-tutor/, async (route) => {
+			const b = JSON.parse(route.request().postData() || '{}');
+			asked.push(b);
+			const json = (x, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(x) });
+			const lines = (...x) => route.fulfill({ status: 200, contentType: 'application/x-ndjson', headers: { 'Access-Control-Allow-Origin': '*' }, body: x.map((e) => JSON.stringify(e) + '\n').join('') });
+			if (b.action === 'open') return json({ item: { title: 'Maximum likelihood $\\hat{\\theta}$', activity: 'learn', content_type: 'lecture' }, session: s });
+			if (b.action === 'stop') return json({ ok: true });
+			if (/busy/.test(b.text ?? '')) return lines({ t: 'error', message: 'Claude is busy right now. Send it again in a moment.' });
+			const turn = (s?.turn ?? 0) + 1;
+			const messages = [...(s?.messages ?? []), ...(s ? [{ role: 'user', text: b.text || 'Please wrap up now.' }] : []), { role: 'assistant', text: /^Question/.test(b.text ?? '') ? 'Think about what $n$ does to the **width** of the curve, not its peak.' : turn === 1 ? LESSON : ROUND2 }];
+			s = { session_id: 's1', status: 'open', turn, messages, result: null };
+			if (b.wrap_up) s = { ...s, status: 'finished', result: { questions: [{ question: 'Mean of $x$', first_try: 'wrong', final: 'right' }, { question: 'Variance', first_try: 'right', final: 'right' }], feedback: 'Review $s^2$.' } };
+			if (drop) return lines({ t: 'text', v: 'half a rep' });
+			return lines({ t: 'text', v: 'x' }, { t: 'wait' }, { t: 'done', ...s });
+		});
+		const open = () => go('/study/session?course=stats120b&topic=stats120b-T09');
+		const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+		const button = (name) => page.getByRole('button', { name, exact: true });
+		const view = (name) => page.getByRole('radio', { name, exact: true }).click();
+		await open();
+		await page.locator('iframe').waitFor();
+		ok(/youtube-nocookie\.com\/embed\/sampleVideo/.test(await page.locator('iframe').getAttribute('src')), "the topic's video plays on the page");
+		await shot('1-start');
+		ok(await page.locator('.words .katex').count() > 0, 'with the notes beside it');
+		await view('Animation'); await page.locator('.anim canvas').waitFor(); await page.waitForTimeout(2500);
+		await shot('2-animation');
+		await view('Graph');
+		ok(await page.locator('.graph svg path.line').count() > 0, 'there is an animation and a graph to try before starting');
+		ok(asked.every((b) => b.action === 'open'), 'nothing is sent to Claude before Start');
+
+		// one thing at a time
+		await button('Start').click(); await settle();
+		ok(asked.at(-1).topic_id === 'stats120b-T09' && asked.at(-1).day === localDay() && asked.at(-1).media.videos[0] === 'Sample video' && asked.at(-1).media.animation.length > 3, 'Claude is told what the page can show');
+		ok(await page.locator('.graph').count() === 0 && /detective/.test(await page.locator('.screen').innerText()), 'the lecture opens on one idea');
+		await shot('3-idea');
+		await button('Next').click(); await settle();
+		const graph = page.locator('.side .graph');
+		await graph.getByLabel('your guess for λ').fill('0.5'); await settle();
+		ok(/That's the peak/.test(await graph.innerText()), 'the peak can be found by hand');
+		await shot('4-graph');
+		await button('Next').click(); await settle();
+		await shot('5-recipe');
+		await button('Next').click(); await settle();
+		ok(/Question 1 of 4/.test(await page.locator('.screen').innerText()) && await button('Next').isVisible(), 'questions come one at a time');
+		await page.keyboard.press('b');
+		ok(await page.getByRole('radio', { name: /^B/ }).getAttribute('aria-checked') === 'true', 'a choice can be picked with its letter');
+		await shot('6-choice');
+		await button('Give me a hint').click(); await settle();
+		ok(asked.at(-1).text === 'Question about 1: Give me a hint' && /width/.test(await page.locator('.chat').innerText()), 'a hint can be asked for beside the problem');
+		ok(/Question 1 of 4/.test(await page.locator('.screen').innerText()) && await page.getByRole('radio', { name: /^B/ }).getAttribute('aria-checked') === 'true', 'and the problem and the answer stay where they are');
+		await shot('6b-hint');
+		await button('Next').click(); await settle();
+		await page.getByRole('checkbox').nth(0).click(); await page.getByRole('checkbox').nth(2).click(); await button("I'm guessing").click();
+		await button('Next').click(); await settle();
+		await page.getByLabel('Answer', { exact: true }).fill('1.25'); await page.getByLabel('Answer', { exact: true }).press('Enter'); await settle();
+		const box = page.getByLabel('Answer', { exact: true });
+		await box.fill('k ln p + (n-k) ln(1-p) '); await button('σ²').click(); await settle();
+		ok(/σ²$/.test(await box.inputValue()), 'symbols can be tapped in');
+		await box.fill('k ln p + $(n-k) \\ln(1-p)$'); await settle();
+		ok(await page.locator('.preview .katex').count() > 0, 'and typed maths shows as it will be read');
+		await shot('7-text');
+		await open();
+		for (let i = 0; i < 6; i++) await button('Next').click();
+		ok(/ln p/.test(await box.inputValue()), 'answers not sent yet survive a reload');
+		await button('Send my answers').click(); await settle();
+		ok(asked.at(-1).text === '1) B. At $\\lambda = 1/2$\n2) A. It is the MLE of $\\lambda$; C. It is consistent (a guess)\n3) 1.25\n4) k ln p + $(n-k) \\ln(1-p)$', 'all the answers go together, numbered');
+		ok(/3 of 4/.test(await page.locator('.screen').innerText()), 'and the marks come back');
+		await shot('8-marked');
+		await button('Earlier in this lecture').click(); await settle();
+		ok(await page.locator('.mine').count() === 2, 'what was said before is one tap away');
+
+		// asking something, and failures
+		const own = page.getByLabel('Your question');
+		await own.fill('busy'); await own.press('Enter'); await settle();
+		ok(/busy/.test(await page.getByRole('alert').innerText()) && await own.inputValue() === 'busy', 'a failed message says why and keeps what was typed');
+		drop = true;
+		await own.fill('lost'); await own.press('Enter');
+		await page.waitForTimeout(3500); await settle();
+		drop = false;
+		ok(s.turn === 4 && await page.getByRole('alert').count() === 0 && /width/.test(await page.locator('.chat').innerText()) && /3 of 4/.test(await page.locator('.screen').innerText()), 'a reply saved after the connection dropped is picked up');
+
+		// side by side
+		await view('Side by side'); await settle();
+		ok(await page.locator('aside .katex').count() > 0 && await page.locator('section .ask').count() === 1 && await page.locator('.mine').count() === 3, 'the same session, with the notes beside it');
+		await shot('9-side');
+		await page.locator('section .sbtn', { hasText: 'Watch' }).first().click(); await settle();
+		ok(await page.locator('aside iframe').count() === 1, 'a video Claude mentions opens beside the chat');
+
+		// out loud
+		await view('Talk'); await settle(); await page.waitForTimeout(300);
+		ok(/3 of 4/.test(await page.evaluate(() => window.said.join(' '))), 'Talk reads the screen out loud');
+		await button('Next').click(); await settle(); await page.waitForTimeout(400);
+		const said = await page.evaluate(() => window.said.join(' '));
+		ok(/σ hat/.test(said) && /B: False/.test(said) && !/[$\\]/.test(said), 'with equations and choices in words');
+		await page.evaluate(() => window.hear('b')); await settle();
+		ok(await page.getByRole('radio', { name: /^B/ }).getAttribute('aria-checked') === 'true', 'and takes a spoken answer');
+		await shot('10-talk');
+
+		// a phone
+		await page.setViewportSize({ width: 390, height: 844 }); await settle();
+		ok(await fits(), 'nothing runs off the side of a phone');
+		await shot('11-phone-talk');
+		await button('Back').click(); await settle(); await shot('11b-phone-chat');
+		await view('Side by side'); await settle();
+		ok(await page.locator('aside').isHidden() && await page.locator('section .ask').isVisible() && await fits(), 'a phone shows the session first');
+		await shot('12-phone-side');
+		await view('Watch and read'); await settle();
+		ok(await page.locator('aside').isVisible() && await page.locator('section .ask').isHidden() && await fits(), 'with the rest one tap away');
+		await view('Session');
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await button('Wrap up').click(); await settle();
+		ok(asked.at(-1).wrap_up === true && asked.at(-1).text === 'B. False' && /1 of 2 right the first time, 2 by\s+the end/.test(await page.locator('.result').innerText()), 'wrapping up sends what was answered and shows the result');
+		ok(await page.locator('.result .katex').count() === 2 && await page.locator('.ask').count() === 0, 'and ends the conversation');
+		await shot('13-result');
 	},
 };
