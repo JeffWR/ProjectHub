@@ -518,7 +518,7 @@ ${B}`;
 		for (let i = 0; i < 6; i++) await button('Next').click();
 		ok(/ln p/.test(await box.inputValue()), 'answers not sent yet survive a reload');
 		await button('Send my answers').click(); await settle();
-		ok(asked.at(-1).text === '1) B. At $\\lambda = 1/2$\n2) A. It is the MLE of $\\lambda$; C. It is consistent ? (a guess)\n3) 1.25\n4) k ln p + $(n-k) \\ln(1-p)$', 'all the answers go together, numbered');
+		ok(asked.at(-1).text === '1) B. At $\\lambda = 1/2$\n2) A. It is the MLE of $\\lambda$; C. It is consistent (a guess)\n3) 1.25\n4) k ln p + $(n-k) \\ln(1-p)$', 'all the answers go together, numbered');
 		ok(/3 of 4/.test(await page.locator('.screen').innerText()), 'and the marks come back');
 		await shot('8-marked');
 		await button('Earlier in this lecture').click(); await settle();

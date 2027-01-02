@@ -150,7 +150,7 @@ export function answerText(asks, values) {
 			? v.pick.map((i) => `${letter(i)}. ${a.options[i]}`).join('; ')
 			: v.text.trim();
 		const why = v.why.trim();
-		return said + (v.guess ? ' ? (a guess)' : '') + (why ? `\n${a.options.length ? 'Because' : 'Working'}: ${why}` : '');
+		return said + (v.guess ? ' (a guess)' : '') + (why ? `\n${a.options.length ? 'Because' : 'Working'}: ${why}` : '');
 	};
 	if (asks.length === 1) return one(asks[0], values[0]);
 	return asks.map((a, i) => `${i + 1}) ${one(a, values[i])}`).join('\n');

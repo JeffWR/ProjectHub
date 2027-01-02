@@ -59,6 +59,8 @@
 	const sees = (p) => (p.type === 'graph' && KINDS[p.kind]) || (p.type === 'show' && (p.what === 'video' ? media.videos[p.n - 1] : media.animation));
 	$: visual = (here?.parts ?? []).filter(sees);
 	$: words = (here?.parts ?? []).filter((p) => !sees(p));
+	// a short idea on its own is set large, so it holds the screen
+	$: big = wide && here && !here.ask && !visual.length && here.parts.map((p) => p.text ?? '').join('').length < 420;
 	$: split = wide && visual.length > 0;
 	$: thinking = busy && asides.at(-1)?.role === 'user';
 	$: here = list[Math.min(at, list.length - 1)];
@@ -146,7 +148,7 @@
 				<p class="wait" role="status">{earlier.length ? 'Claude is reading your answer…' : 'Claude is getting the lecture ready…'}</p>
 			{:else if here}
 				{#key `${shown}/${at}`}
-					<div class="screen" aria-live="polite">
+					<div class="screen" class:big aria-live="polite">
 						<Parts parts={split ? words : here.parts} {media} />
 						{#if here.ask}
 							{#if writing || asks.length > 1}<small class="count">Question {nth}{writing ? '' : ` of ${asks.length}`}</small>{/if}
@@ -258,6 +260,11 @@
 		min-width: 0;
 		font-size: 1.12rem;
 		animation: in 0.25s ease-out;
+	}
+	.screen.big {
+		font-size: 1.45rem;
+		gap: 24px;
+		padding-right: 4%;
 	}
 	@keyframes in {
 		from {

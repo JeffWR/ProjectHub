@@ -50,7 +50,7 @@ test('answers are sent as one message that reads on its own', () => {
 	const asks = parse(MSG).filter((p) => p.type === 'ask');
 	const v = (x) => ({ ...blank(), ...x });
 	assert.equal(answerText(asks, [v({ pick: [0] }), v({ text: 'σ²/n' })]), '1) A. $\\mu$\n2) σ²/n');
-	assert.equal(answerText([asks[0]], [v({ pick: [1], guess: true, why: 'it shrinks' })]), 'B. $\\mu/n$ ? (a guess)\nBecause: it shrinks');
+	assert.equal(answerText([asks[0]], [v({ pick: [1], guess: true, why: 'it shrinks' })]), 'B. $\\mu/n$ (a guess)\nBecause: it shrinks');
 	assert.equal(answerText([asks[0]], [v({ skip: true })]), "I don't know");
 	assert.equal(answerText([{ ...asks[0], kind: 'many' }], [v({ pick: [0, 1] })]), 'A. $\\mu$; B. $\\mu/n$');
 	assert.equal(answerText(asks, [v({ pick: [0] }), undefined]).split('\n')[1], '2) (no answer)');
