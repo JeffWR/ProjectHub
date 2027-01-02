@@ -161,6 +161,44 @@ function morningList(apps, today) {
   return { todo: [...urgent, ...fill], sent, skipped };
 }
 
+// src/lib/academic/plan.js
+var squash = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+var DAY = 864e5;
+var LABEL = { learn: "New topic", review: "Review", practice: "Practice" };
+var GO = { learn: "Learn it", review: "Review it", practice: "Practice" };
+var activityLabel = (a) => LABEL[a] ?? "Study";
+var isCurrent = (row, date) => {
+  const age = (Date.parse(date) - Date.parse(row?.plan?.date)) / DAY;
+  return age >= 0 && age < 7;
+};
+function activePlans(rows2, nodes, date) {
+  return (rows2 ?? []).filter((r) => isCurrent(r, date)).map((r) => ({
+    ...r,
+    course: nodes?.find((n) => squash(n.course) === squash(r.course_id))?.course ?? r.course_id
+  }));
+}
+var unplanned = (nodes, plans) => {
+  const taken = new Set((plans ?? []).map((p) => p.course));
+  return (nodes ?? []).filter((n) => !taken.has(n.course));
+};
+var LECTURES = "/study/session";
+function plannedLessons(plans, date) {
+  return (plans ?? []).flatMap(
+    (p) => (p.plan.week ?? []).filter((i) => i.day === date).map((i) => ({
+      key: i.topic_id,
+      ref: `class:${i.topic_id}`,
+      course: p.course,
+      topic: activityLabel(i.activity),
+      title: i.title,
+      minutes: i.minutes || 30,
+      why: i.why,
+      href: LECTURES,
+      go: GO[i.activity] ?? "Study it",
+      planned: true
+    }))
+  );
+}
+
 // src/lib/shield/engine.js
 var utc = (s) => /* @__PURE__ */ new Date(`${s}T12:00:00Z`);
 var addDays2 = (s, n) => {
@@ -399,7 +437,6 @@ function candidates(ctx) {
       priority: t.is_hero ? 1 : PRIORITY[t.priority] ?? 2,
       area: "Tasks",
       why: t.status === "inprogress" ? "already started" : "",
-      href: "/tasks",
       since: String(t.created_at ?? "").slice(0, 10)
     });
   }
@@ -510,7 +547,8 @@ function composeDay(ctx, { maxLessons = RULES.lessons.max } = {}) {
   }));
   const f = RULES.floor;
   let left = cap.room - f.apply - f.skills - f.train;
-  const lessons = [];
+  const lessons = plannedLessons(ctx.plans, date);
+  left -= lessons.reduce((s, l) => s + l.minutes, 0);
   for (const l of queue) {
     if (lessons.length >= RULES.lessons.min && l.minutes > left) break;
     lessons.push(l);
@@ -552,7 +590,7 @@ function composeDay(ctx, { maxLessons = RULES.lessons.max } = {}) {
     level: cap.level,
     signals: cap.signals,
     headline: headline(cap, lessons.length, n),
-    floor: floorItems(ctx, cap, lessons),
+    floor: floorItems(ctx, cap, lessons.filter((l) => !l.planned)),
     lessons,
     recall: recallToday(ctx),
     picks: { n, minutes: left, options },
@@ -583,7 +621,7 @@ async function loadContext(sb, o = {}) {
   const mine = (q) => o.userId ? q.eq("user_id", o.userId) : q;
   const from = `${addDays2(date, -1)}T00:00:00Z`;
   const to = `${addDays2(date, 9)}T00:00:00Z`;
-  const [sleep, training, acts, landmarks, apps, tasks, nodes, hqEvents, cal, marks, asks, saved] = await Promise.all([
+  const [sleep, training, acts, landmarks, apps, tasks, nodes, hqEvents, cal, marks, asks, saved, coursePlans, sessions] = await Promise.all([
     rows(
       sb.from("wellness_daily").select("date,sleep_hours,sleep_score,resting_hr,hrv").lte("date", date).order("date", { ascending: false }).limit(15),
       "sleep"
@@ -627,8 +665,15 @@ async function loadContext(sb, o = {}) {
     rows(
       mine(sb.from("shield_days").select("date,plan,made_by,created_at")).eq("date", date),
       "Shield day"
+    ),
+    // one person's tables, without a user_id: only the HQ admin can read them
+    rows(sb.from("academic_plan").select("course_id,published_at,plan"), "course plans"),
+    rows(
+      sb.from("academic_sessions").select("topic_id,day,status").eq("day", date),
+      "study sessions"
     )
   ]);
+  const plans = activePlans(coursePlans, nodes, date);
   const events = cal ? cal.filter(
     (e) => !e.all_day && ["planned", "done"].includes(e.status) && !["deadline", "milestone"].includes(e.kind)
   ).map((e) => ({ title: e.title, start: e.starts_at, end: e.ends_at, kind: e.kind })) : hqEvents ?? [];
@@ -647,7 +692,9 @@ async function loadContext(sb, o = {}) {
     landmarks: landmarks ?? [],
     apps: apps ?? [],
     tasks: tasks ?? [],
-    nodes: nodes ?? [],
+    nodes: unplanned(nodes, plans),
+    plans,
+    sessions: sessions ?? [],
     events,
     marks: [...marks ?? [], ...o.extraMarks ?? []],
     asks: asks ?? [],
@@ -706,16 +753,17 @@ function withProgress(ctx) {
 }
 function level(days, sizes) {
   const counts = days.map(() => 0);
-  const load = days.map(() => FLOOR);
+  const own = days.map((d) => d.planned ?? []);
+  const load = own.map((l) => FLOOR + l.reduce((s, x) => s + x.minutes, 0));
   let used = 0;
   const give = (i) => {
     load[i] += sizes[used++] ?? 25;
     counts[i]++;
   };
-  for (let i = 0; i < days.length && used < sizes.length; i++) give(i);
+  for (let i = 0; i < days.length && used < sizes.length; i++) if (!own[i].length) give(i);
   while (used < sizes.length) {
     const size = sizes[used];
-    const open = days.map((d, i) => ({ i, after: d.room ? (load[i] + size) / d.room : Infinity })).filter((x) => counts[x.i] < WEEK.perDay && x.after <= WEEK.upTo).sort((a, b) => a.after - b.after || a.i - b.i);
+    const open = days.map((d, i) => ({ i, after: d.room ? (load[i] + size) / d.room : Infinity })).filter((x) => counts[x.i] + own[x.i].length < WEEK.perDay && x.after <= WEEK.upTo).sort((a, b) => a.after - b.after || a.i - b.i);
     if (!open.length) break;
     give(open[0].i);
   }
@@ -738,6 +786,7 @@ function levelWeek(ctx0) {
         minutes: t.target_minutes
       })),
       flags: (ctx.landmarks ?? []).filter((l) => l.kind === "landmark" && l.day <= d && (l.end_day || l.day) >= d).map((l) => l.title),
+      planned: plannedLessons(ctx.plans, d),
       booked: []
     };
   });
@@ -751,12 +800,13 @@ function levelWeek(ctx0) {
     queue.map((l) => l.minutes)
   );
   const day = composeDay(ctx, { maxLessons: counts[0] });
-  let at = day.lessons.length;
+  let at = day.lessons.filter((l) => !l.planned).length;
   days[0].lessons = day.lessons;
   for (let i = 1; i < days.length; i++) {
-    days[i].lessons = queue.slice(at, at + counts[i]);
+    days[i].lessons = [...days[i].planned, ...queue.slice(at, at + counts[i])];
     at += counts[i];
   }
+  for (const d of days) delete d.planned;
   for (const d of days) d.load = FLOOR + d.lessons.reduce((s, l) => s + l.minutes, 0);
   const free = (d) => d.room - d.load;
   const book = (d, h, minutes, part) => {
@@ -831,8 +881,9 @@ function pace(ctx, days) {
     last.set(l.course, date);
     marks.push({ date, ref: `study:${l.key}`, mark: "done" });
   };
-  for (const d of days) for (const l of d.lessons) take(l, d.date);
-  const rate = days.reduce((s, d) => s + d.lessons.length, 0);
+  const mine = (d) => d.lessons.filter((l) => !l.planned);
+  for (const d of days) for (const l of mine(d)) take(l, d.date);
+  const rate = days.reduce((s, d) => s + mine(d).length, 0);
   for (let w = 1; rate && w <= 26; w++) {
     const from = addDays2(ctx.date, w * days.length);
     const next = nextLessons({ ...ctx, marks: [...marks] }, rate, from);

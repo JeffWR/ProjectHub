@@ -13,6 +13,7 @@ import {
 } from './engine.js';
 import { RULES } from './rules.js';
 import { lessonMinutes } from './lesson.js';
+import { plannedLessons } from '../academic/plan.js';
 
 export const WEEK = {
 	days: 7,
@@ -56,18 +57,19 @@ export function withProgress(ctx) {
 /** How many lessons each day takes. The next one always goes to the day with the most room to spare. */
 export function level(days, sizes) {
 	const counts = days.map(() => 0);
-	const load = days.map(() => FLOOR);
+	const own = days.map((d) => d.planned ?? []); // already there, from a course with its own plan
+	const load = own.map((l) => FLOOR + l.reduce((s, x) => s + x.minutes, 0));
 	let used = 0;
 	const give = (i) => {
 		load[i] += sizes[used++] ?? 25;
 		counts[i]++;
 	};
-	for (let i = 0; i < days.length && used < sizes.length; i++) give(i);
+	for (let i = 0; i < days.length && used < sizes.length; i++) if (!own[i].length) give(i);
 	while (used < sizes.length) {
 		const size = sizes[used];
 		const open = days
 			.map((d, i) => ({ i, after: d.room ? (load[i] + size) / d.room : Infinity }))
-			.filter((x) => counts[x.i] < WEEK.perDay && x.after <= WEEK.upTo)
+			.filter((x) => counts[x.i] + own[x.i].length < WEEK.perDay && x.after <= WEEK.upTo)
 			.sort((a, b) => a.after - b.after || a.i - b.i);
 		if (!open.length) break;
 		give(open[0].i);
@@ -95,6 +97,7 @@ export function levelWeek(ctx0) {
 			flags: (ctx.landmarks ?? [])
 				.filter((l) => l.kind === 'landmark' && l.day <= d && (l.end_day || l.day) >= d)
 				.map((l) => l.title),
+			planned: plannedLessons(ctx.plans, d),
 			booked: []
 		};
 	});
@@ -110,12 +113,13 @@ export function levelWeek(ctx0) {
 	const day = composeDay(ctx, { maxLessons: counts[0] });
 
 	// today holds what composeDay kept; the rest follows in order
-	let at = day.lessons.length;
+	let at = day.lessons.filter((l) => !l.planned).length;
 	days[0].lessons = day.lessons;
 	for (let i = 1; i < days.length; i++) {
-		days[i].lessons = queue.slice(at, at + counts[i]);
+		days[i].lessons = [...days[i].planned, ...queue.slice(at, at + counts[i])];
 		at += counts[i];
 	}
+	for (const d of days) delete d.planned;
 	for (const d of days) d.load = FLOOR + d.lessons.reduce((s, l) => s + l.minutes, 0);
 
 	const free = (d) => d.room - d.load;
@@ -201,8 +205,9 @@ export function pace(ctx, days) {
 		last.set(l.course, date);
 		marks.push({ date, ref: `study:${l.key}`, mark: 'done' });
 	};
-	for (const d of days) for (const l of d.lessons) take(l, d.date);
-	const rate = days.reduce((s, d) => s + d.lessons.length, 0);
+	const mine = (d) => d.lessons.filter((l) => !l.planned);
+	for (const d of days) for (const l of mine(d)) take(l, d.date);
+	const rate = days.reduce((s, d) => s + mine(d).length, 0);
 	for (let w = 1; rate && w <= 26; w++) {
 		const from = addDays(ctx.date, w * days.length);
 		const next = nextLessons({ ...ctx, marks: [...marks] }, rate, from);

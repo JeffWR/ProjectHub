@@ -20,6 +20,8 @@ const EXPLICIT = new RegExp(
 // links, [[wikilinks]] and renderMarkdown's code placeholders are never equations
 const KEEP = /(https?:\/\/\S+|\[\[[^\]]*\]\]|\u0000\d+\u0000)/;
 // $20/month … $: money, even though a second $ follows
+// $0.98$, $1/2$ or $3/n$ on its own is a number, not money
+const NUMBER = /^\d[\d,.]*(\/(\d[\d,.]*|[a-zA-Z]))?$/;
 const MONEY = /^\d[\d,.]*\s*([kKmMbB]\b|\/|[a-z]{2,}\b|[-–]\s*$|$)[^\\^_=]*$/;
 
 /**
@@ -46,7 +48,7 @@ export function splitMath(text, { plain = true } = {}) {
 	EXPLICIT.lastIndex = 0;
 	for (let m; (m = EXPLICIT.exec(s)); ) {
 		const [src, block, bracket, env, , paren, inline] = m;
-		if (inline != null && MONEY.test(inline) && !/^\d+$/.test(inline)) {
+		if (inline != null && MONEY.test(inline) && !NUMBER.test(inline)) {
 			EXPLICIT.lastIndex = m.index + 1;
 			continue;
 		}

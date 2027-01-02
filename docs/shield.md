@@ -47,6 +47,25 @@ The numbers are in `src/lib/shield/rules.js`. They are starting guesses, meant t
 3. For sleep, `supabase-wellness.sql` and `intervals-sync` need to be live too. Until then
    Shield plans every night as a normal one and says so.
 
+## A course with its own plan
+
+The academic engine is a separate program that plans a whole course and publishes one week at a
+time to `academic_plan`. While that week is current (7 days from its date), Shield gives its items
+a place in the day and leaves the rest of that course alone. Without a current plan, Shield picks
+that course's lessons itself again.
+
+- Its items open the Lecture page (`/study/session`), the only way into a session. It lists the week
+  with the pace and warnings; click a lecture for its notes next to a session with Claude. It ticks itself
+  when the session is finished.
+- The page talks to the `academic-tutor` edge function, which holds the Claude key, checks for the
+  HQ admin, and saves the conversation in `academic_sessions` after every reply.
+- Scores are worked out by the engine the next time it publishes, and change the plan then.
+- Code: `src/lib/academic/`, `src/lib/components/academic/LectureList.svelte`,
+  `supabase/functions/academic-tutor/`. Which notes go with which topic is in
+  `src/lib/academic/notes.js`.
+- To turn it on: run the engine's own `supabase/schema.sql`, then `supabase-academic.sql`; add the
+  secret `ANTHROPIC_API_KEY`; deploy `academic-tutor`; publish from the engine.
+
 ## An agent asking for time
 
 ```sql
