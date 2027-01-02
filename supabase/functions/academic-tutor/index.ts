@@ -5,7 +5,8 @@
  * POST with the signed-in user's JWT. Only the HQ admin may use it, because every message
  * costs money and the tables hold one person's course.
  *   { action: 'open', course_id, topic_id, session_id? }          the item, and its session
- *   { action: 'send', course_id, topic_id, day }                  start a session
+ *   { action: 'send', course_id, topic_id, day, media? }          start a session; media is what
+ *                                the page can show: { videos: [title], animation: title }
  *   { action: 'send', session_id, turn, day, text?, wrap_up? }    answer, or ask for the result
  *   { action: 'stop', session_id }                                leave without a score
  * 'send' answers with one JSON object per line while Claude writes:
