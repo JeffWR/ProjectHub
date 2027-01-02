@@ -1,4 +1,6 @@
 // Shared helpers for the Study map's canvas views (swarm, graph, war table).
+import { enableMath } from '../../math/canvas.js';
+
 export const TAU = Math.PI * 2;
 export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export const lerp = (a, b, u) => a + (b - a) * u;
@@ -58,7 +60,7 @@ export function resolveColor(el, css, fallback = '#ff8a3a') {
  * larger units, so its text and lines grow with the rest of the site. Returns a stop function.
  */
 export function runCanvas(canvas, view) {
-	const g = canvas.getContext('2d');
+	const g = enableMath(canvas.getContext('2d')); // labels typeset their equations
 	const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	let w = 0,
 		h = 0,

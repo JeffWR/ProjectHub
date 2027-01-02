@@ -13,8 +13,10 @@ says otherwise, or when the source itself is the content (code, an editor's text
   (`SE = σ/√n`, `θ̂ = 1/x̄`). The rules for what counts as math live in `src/lib/math/`, nowhere else.
 - When you write new content, write math as LaTeX between dollar signs. A real dollar sign
   next to math is `\$`.
-- Labels painted on a canvas can't hold a typeset equation: pass them through `mathToText`
-  so LaTeX source never shows, and prefer an HTML overlay when the label is an equation.
+- Canvas views (course animations, Swarm, Graph, War table) typeset too: `runCanvas` passes the
+  context through `enableMath` (`src/lib/math/canvas.js`), and `fillText` then draws equations.
+  A canvas that gets its context any other way must do the same. Data text that is shortened
+  before drawing goes through `mathToText` first, so a cut never leaves LaTeX source.
 - `tests/unit/math.test.js` fails when a page prints data text without RichText.
 
 ## Working on the code

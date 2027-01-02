@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import katex from 'katex';
 import { splitMath, hasMath } from '../../src/lib/math/split.js';
 import { makeTypeset } from '../../src/lib/math/render.js';
+import { enableMath } from '../../src/lib/math/canvas.js';
 import { mathToText } from '../../src/lib/math/text.js';
 import { renderMarkdown } from '../../src/lib/study/tree/markdown.js';
 import stats from '../../src/lib/study/packs/stats120b.js';
@@ -140,4 +141,23 @@ test('table cells and escaped stars', () => {
 	);
 	assert.equal(md('5 \\* 3 is \\*not\\* bold'), '<p>5 * 3 is *not* bold</p>');
 	same('T(n) = aT(n/b) + f(n)', 'T(n)=aT\\left(\\frac{n}{b}\\right)+f(n)');
+});
+
+test('labels drawn on a canvas', () => {
+	const label = (s, slash) =>
+		splitMath(s, { slash })
+			.filter((p) => p.tex != null)
+			.map((p) => squash(p.tex));
+	// small labels keep a fraction on one line
+	assert.deepEqual(label('SE = σ/√n', true), ['\\text{SE}=\\sigma/\\sqrt{n}']);
+	assert.match(label('SE = σ/√n', false)[0], /\\frac/);
+	same('density e⁻ʸ', 'e^{-y}');
+	same('1/(nI) shrinks', '\\frac{1}{nI}');
+	same('1 + 2 + ... + n = n(n+1)/2', '1+2+\\ldots+n=\\frac{n(n+1)}{2}');
+	same('± 2 standard errors');
+	assert.equal(label('p ± z·SE', true).length, 1);
+	// without a page to measure in, the context is left alone
+	const g = { fillText() {} };
+	assert.equal(enableMath(g).fillText, g.fillText);
+	assert.equal(g.fillText.math, undefined);
 });
