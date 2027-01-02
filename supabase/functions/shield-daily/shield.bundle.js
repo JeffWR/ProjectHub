@@ -437,7 +437,6 @@ function candidates(ctx) {
       priority: t.is_hero ? 1 : PRIORITY[t.priority] ?? 2,
       area: "Tasks",
       why: t.status === "inprogress" ? "already started" : "",
-      href: "/tasks",
       since: String(t.created_at ?? "").slice(0, 10)
     });
   }

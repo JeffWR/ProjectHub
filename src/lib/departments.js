@@ -17,7 +17,7 @@
 // personas, voices and pay) lives in the database and src/lib/company.js; branch slugs
 // there use the same ids as departments here, and /hq/company shows both.
 
-import { Activity, Clapperboard, CalendarDays, ListTodo, Timer, BarChart3, CalendarRange, GraduationCap, Presentation, Briefcase } from 'lucide-svelte';
+import { Activity, Clapperboard, CalendarDays, CalendarRange, GraduationCap, Presentation, Briefcase } from 'lucide-svelte';
 
 export const ORG = {
 	ceo: { name: 'Jeff', page: '/today' },
@@ -64,11 +64,8 @@ export const ORG = {
 				{ href: '/study/session', label: 'Lecture', icon: Presentation }
 			],
 			// /study is the map of every course (hover a topic for its path, click for its
-			// notes); the agents' control room moved to /study/system.
-			widgets: [
-				'src/lib/components/academic/PlanCard.svelte (on Today)',
-				'src/lib/components/study/LearningCard.svelte (on /study/system)'
-			],
+			// notes). The agents' control room was archived 2027-01-01: archive/routes/study/system.
+			widgets: ['src/lib/components/academic/PlanCard.svelte (on Today)'],
 			lib: 'src/lib/study/',
 			sql: 'supabase-study.sql, supabase-study-tree.sql, supabase-academic.sql',
 			workers: [
@@ -128,10 +125,8 @@ export const ORG = {
 const CEO_PAGES = [{ href: '/today', label: 'Today', icon: CalendarDays, personal: true }];
 // The original productivity app, open to every signed-in user.
 const CORE_PAGES = [
-	{ href: '/calendar', label: 'Calendar', icon: CalendarRange }, // the year (src/lib/year, supabase-year.sql)
-	{ href: '/tasks', label: 'Tasks', icon: ListTodo },
-	{ href: '/timer', label: 'Timer', icon: Timer },
-	{ href: '/stats', label: 'Stats', icon: BarChart3 }
+	{ href: '/calendar', label: 'Calendar', icon: CalendarRange } // the year (src/lib/year, supabase-year.sql)
+	// Tasks, Timer and Stats archived 2027-01-01: archive/routes.
 ];
 
 // Department and CEO pages are personal (agent HQ), so only HQ members see them.

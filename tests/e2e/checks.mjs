@@ -349,20 +349,6 @@ export const checks = {
 		const seen = await panel.evaluate((el) => { const c = el.cloneNode(true); c.querySelectorAll('.katex').forEach((k) => k.remove()); return c.textContent; });
 		ok(!/\\|\$\$|\^\{/.test(seen) && /\$5 and \$10/.test(seen), 'no LaTeX source is left, and money stays money');
 	},
-	'study-system-math': async ({ page, go, ok, settle, tables }) => {
-		const day = new Date().toLocaleDateString('en-CA');
-		const item = (id, activity) => ({ id, module_id: 'm1', key: id, unit: 'ch1', kind: 'question', position: 1, est_seconds: 60, tags: [], activity, retired: false });
-		tables.study_agents = ['analysis', 'content', 'planner', 'tutor'].map((slug) => ({ slug, name: slug, impl: 'dummy-v1', spec_md: '', version: 1 }));
-		for (const t of ['study_schedule', 'study_runs', 'study_mastery', 'study_directives', 'study_attempts', 'study_modules']) tables[t] = [];
-		tables.study_items = [item('i1', { type: 'mcq', prompt: 'The MLE $\\hat{\\lambda}$ for Exponential(λ) is…', choices: ['1/x̄', '$\\bar{x}$'], answer: 0, explanation: 'ℓ = n log λ − λΣxᵢ' })];
-		tables.study_plans = [{ id: 'p1', date: day, notes: '', created_at: new Date().toISOString(), blocks: [{ id: 'b1', title: 'Estimate θ̂', module_title: 'Stats', minutes: 5, reason: '', steps: ['i1'] }] }];
-		await go('/study/system');
-		await page.locator('.learn .block').click(); await settle();
-		const dialog = page.getByRole('dialog');
-		ok(await dialog.locator('.prompt .katex').count() === 2 && await dialog.locator('.choice .katex').count() === 2, 'question and choices are typeset');
-		await dialog.locator('.choice').first().click(); await settle();
-		ok(await dialog.locator('.feedback .katex').count() >= 1, 'the explanation is typeset');
-	},
 	'today-academic': async ({ page, go, ok, settle, tables, shot }) => {
 		const day = localDay();
 		const item = (topic_id, title) => ({ day, topic_id, activity: 'learn', title, minutes: 30, why: 'next in order' });

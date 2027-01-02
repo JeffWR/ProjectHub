@@ -252,7 +252,7 @@
 			<div class="section">
 				<h3>Your data</h3>
 				<p class="sub-text">
-					Only you can see your tasks and stats. Download a copy any time, or delete the account and
+					Only you can see your data. Download a copy any time, or delete the account and
 					everything in it.
 				</p>
 				<div class="data-actions">
@@ -297,7 +297,7 @@
 					<User size={48} strokeWidth={1.5} />
 				</div>
 				<h3>{isSignUp ? 'Create Account' : 'Sign In'}</h3>
-				<p>Save your tasks and stats across all your devices.</p>
+				<p>Save your data across all your devices.</p>
 
 				{#if showEmailVerification}
 					<div class="magic-sent">

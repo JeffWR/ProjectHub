@@ -47,7 +47,7 @@ the background.
 | Scheduler | `study_schedule`, `study_tick()` | Queue an agent at a set time (catching up once if missed) or when results land (`study_attempts` trigger) | Know what agents do. Run times are rows, not code |
 | Queue | `study_runs`, `study_claim_run()` | Hand one pending job to one runner (no double runs across tabs or machines) | |
 | Runner | `src/lib/study/runner.js` | Load the data an agent says it `needs`, call it, apply the effects it returns | Contain study logic. It takes a db adapter, so the same runner can move to the Mac or an edge function |
-| `/study/system` | `LearningCard.svelte`, `StudySession.svelte` | Show the plan's blocks, render each item by its activity type, save every attempt | Know any rules: types come from a registry |
+| Archived page | `archive/`: `LearningCard.svelte`, `StudySession.svelte` | Show the plan's blocks, render each item by its activity type, save every attempt | Know any rules: types come from a registry |
 
 ## Agents
 
@@ -128,7 +128,7 @@ agent.
 and its path back to the centre lights up; click it and the side panel shows its notes:
 what it solves, the intro video, a visual tool, reading, any ready-made study session,
 then the explanation, check questions, exam-style problems and traps. The agents'
-control room moved to `/study/system`.
+control room is in `archive/routes/study/system`, off the site since 2027-01-01.
 
 The notes live in the Obsidian vault (`<Course>/Research/00 Plan.md` plus one note per
 subtopic). `scripts/vault-to-tree.mjs` turns them into rows of `study_tree_nodes`

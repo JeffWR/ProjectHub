@@ -157,7 +157,7 @@
 							</div>
 						{/each}
 					{:else}
-						<p class="muted small">Nothing in focus — drag a task to the In Focus column.</p>
+						<p class="muted small">Nothing in focus.</p>
 					{/if}
 				</section>
 			</div>

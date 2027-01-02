@@ -1,8 +1,7 @@
 <script>
 	// /study: the Study map. Every course as one tree (course > topic > subtopic). Hover a
 	// node to see its path, click it for its notes: video, visual, reading, explanation,
-	// practice. Notes come from the vault through scripts/vault-to-tree.mjs; the agents'
-	// control room is at /study/system.
+	// practice. Notes come from the vault through scripts/vault-to-tree.mjs.
 	import { user } from '$lib/stores/auth';
 	import { page } from '$app/stores';
 	import { buildTree, pathTo, ROOT } from '$lib/study/tree/layout.js';
@@ -16,7 +15,7 @@
 	import { animationsFor, loadAnimations } from '$lib/study/viz/animations.js';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import '$lib/components/study/study.css';
-	import { Network, Shield, Settings2, Maximize2, Minimize2, Play } from 'lucide-svelte';
+	import { Network, Shield, Maximize2, Minimize2, Play } from 'lucide-svelte';
 
 	let data = null;
 	let error = '';
@@ -167,9 +166,6 @@
 						{#if full}<Minimize2 size={14} /> Exit full screen{:else}<Maximize2 size={14} /> Full screen{/if}
 					</button>
 				{/if}
-				<a class="sbtn" href="/study/system" title="Study agents, specs and schedule"
-					><Settings2 size={14} /> Agents</a
-				>
 			</div>
 		</header>
 
