@@ -32,8 +32,10 @@ export const unplanned = (nodes, plans) => {
 	return (nodes ?? []).filter((n) => !taken.has(n.course));
 };
 
+/** The Lecture page is the one way into a session: everything else on the site links to it. */
+export const LECTURES = '/study/session';
 export const sessionHref = (courseId, topicId) =>
-	`/study/session?course=${encodeURIComponent(courseId)}&topic=${encodeURIComponent(topicId)}`;
+	`${LECTURES}?course=${encodeURIComponent(courseId)}&topic=${encodeURIComponent(topicId)}`;
 
 /** One day's items as Shield lessons. `planned` marks them as not Shield's to move. */
 export function plannedLessons(plans, date) {
@@ -48,7 +50,7 @@ export function plannedLessons(plans, date) {
 				title: i.title,
 				minutes: i.minutes || 30,
 				why: i.why,
-				href: sessionHref(p.course_id, i.topic_id),
+				href: LECTURES,
 				go: GO[i.activity] ?? 'Study it',
 				planned: true
 			}))

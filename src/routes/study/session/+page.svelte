@@ -154,12 +154,12 @@
 {:else if !item}
 	<div class="center">
 		<p role={error ? 'alert' : undefined}>{error || 'Loading…'}</p>
-		{#if error}<a class="sbtn" href="/today">Back to Today</a>{/if}
+		{#if error}<a class="sbtn" href="/study/session">Back to lectures</a>{/if}
 	</div>
 {:else}
 	<div class="page">
 		<header>
-			<a class="back" href="/today" aria-label="Back to Today"><ArrowLeft size={18} /></a>
+			<a class="back" href="/study/session" aria-label="Back to lectures"><ArrowLeft size={18} /></a>
 			<div class="title">
 				<small>{activityLabel(item.activity)}</small>
 				<h1><RichText text={item.title} /></h1>
@@ -252,13 +252,13 @@
 								{/each}
 							</ul>
 							<div class="md">{@html md(session.result.feedback)}</div>
-							<a class="sbtn primary" href="/today">Back to Today</a>
+							<a class="sbtn primary" href="/study/session">Back to lectures</a>
 						</div>
 					{:else if over}
 						<div class="result">
 							<h2>Session left</h2>
 							<p>No score was saved. This topic stays in your plan.</p>
-							<a class="sbtn primary" href="/today">Back to Today</a>
+							<a class="sbtn primary" href="/study/session">Back to lectures</a>
 						</div>
 					{/if}
 				</div>

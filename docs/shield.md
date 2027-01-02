@@ -54,14 +54,14 @@ time to `academic_plan`. While that week is current (7 days from its date), Shie
 a place in the day and leaves the rest of that course alone. Without a current plan, Shield picks
 that course's lessons itself again.
 
-- An item opens `/study/session` (the Lecture tab, which lists the week when opened by itself): the
-  topic's notes next to a session with Claude. It ticks itself
+- Its items open the Lecture page (`/study/session`), the only way into a session. It lists the week
+  with the pace and warnings; click a lecture for its notes next to a session with Claude. It ticks itself
   when the session is finished.
 - The page talks to the `academic-tutor` edge function, which holds the Claude key, checks for the
   HQ admin, and saves the conversation in `academic_sessions` after every reply.
 - Scores are worked out by the engine the next time it publishes, and change the plan then.
-- Code: `src/lib/academic/`, `src/lib/components/academic/PlanCard.svelte` (pace and warnings on
-  Today), `supabase/functions/academic-tutor/`. Which notes go with which topic is in
+- Code: `src/lib/academic/`, `src/lib/components/academic/LectureList.svelte`,
+  `supabase/functions/academic-tutor/`. Which notes go with which topic is in
   `src/lib/academic/notes.js`.
 - To turn it on: run the engine's own `supabase/schema.sql`, then `supabase-academic.sql`; add the
   secret `ANTHROPIC_API_KEY`; deploy `academic-tutor`; publish from the engine.

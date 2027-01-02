@@ -181,7 +181,7 @@ var unplanned = (nodes, plans) => {
   const taken = new Set((plans ?? []).map((p) => p.course));
   return (nodes ?? []).filter((n) => !taken.has(n.course));
 };
-var sessionHref = (courseId, topicId) => `/study/session?course=${encodeURIComponent(courseId)}&topic=${encodeURIComponent(topicId)}`;
+var LECTURES = "/study/session";
 function plannedLessons(plans, date) {
   return (plans ?? []).flatMap(
     (p) => (p.plan.week ?? []).filter((i) => i.day === date).map((i) => ({
@@ -192,7 +192,7 @@ function plannedLessons(plans, date) {
       title: i.title,
       minutes: i.minutes || 30,
       why: i.why,
-      href: sessionHref(p.course_id, i.topic_id),
+      href: LECTURES,
       go: GO[i.activity] ?? "Study it",
       planned: true
     }))
