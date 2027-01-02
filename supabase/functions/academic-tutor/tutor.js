@@ -4,6 +4,8 @@
 // Pure of Deno and Supabase: index.ts passes in the database calls and the Claude client,
 // and the unit tests pass in stand-ins.
 
+import { pageNote } from './page.js';
+
 export const MODEL = 'claude-opus-5-6';
 const MAX_TOKENS = 16000; // room for one reply, including Claude's thinking
 const MAX_BAD = 3; // unusable results in a row before giving up
@@ -166,7 +168,7 @@ export function createTutor({ db, send, now = () => new Date() }) {
 					course_id: body.course_id,
 					topic_id: body.topic_id,
 					activity: item.activity,
-					instructions: item.instructions,
+					instructions: `${item.instructions}\n\n${pageNote(body.media)}`,
 					day
 				}));
 			return { s, day, messages: [{ role: 'user', content: OPENING }] };
