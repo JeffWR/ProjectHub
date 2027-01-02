@@ -201,10 +201,66 @@ export const checks = {
 	'calendar': async ({ page, go, ok, w, settle, tables }) => {
 		tables.training_plan = [{ id: 'tp1', date: localDay(), sport: 'bike', title: 'Sample ride', target_minutes: 75, done: false }];
 		await go('/calendar');
-		ok(await page.locator('.week .col').count() === 7 && await page.locator('.week .col.today').count() === 1, 'opens on this week, seven days');
-		ok(/bike · 1h 15m/.test(await page.locator('.col.today').innerText()), 'the Training plan session shows on its day');
+		ok(await page.locator('.wv .col').count() === 7 && await page.locator('.wv .col.today').count() === 1, 'opens on this week, seven days');
+		ok(await page.getByRole('button', { name: /^Add$/ }).count() === 0, 'no Add buttons: the grid is how you add');
+		const strip = page.locator(`.cell[data-cell="${localDay()}"]`);
+		ok(/Sample ride/.test(await strip.innerText()), 'the Training plan session waits in its day\'s task strip');
 		await page.getByRole('button', { name: 'Mark Sample ride done' }).click(); await settle();
 		ok(w('training_plan', 'PATCH')[0]?.body.done === true, 'ticking a session saves it');
+		ok(await page.locator('.col.today .blk').count() === tables.hq_events.length, "today's blocks from hq_events are on the grid");
+
+		// drag down today's column from 1:30 to 2:45 PM, name it, pick Career, press Enter
+		const col = page.locator('.col.today');
+		const box = await col.boundingBox();
+		const y = (min) => box.y + (box.height * min) / 1440;
+		const x = box.x + box.width / 2;
+		await page.mouse.move(x, y(13 * 60 + 35));
+		await page.mouse.down();
+		await page.mouse.move(x, y(14 * 60), { steps: 4 });
+		await page.mouse.move(x, y(14 * 60 + 40), { steps: 4 });
+		ok(/1:30 to 2:45 PM/.test(await col.locator('.ghost').innerText()), 'the block follows the drag in quarter hours');
+		await page.mouse.up();
+		ok(await page.getByLabel('Block name').evaluate((el) => el === document.activeElement), 'letting go opens the name box, ready to type');
+		ok(await page.locator('.editor select, .editor input[type=time]').count() === 0, 'no time to type: the drag set it');
+		await page.keyboard.type('Sample deep work');
+		await page.getByRole('radio', { name: 'Career' }).click();
+		await page.getByLabel('Block name').press('Enter'); await settle();
+		const made = w('hq_events', 'POST')[0]?.body;
+		const at = (iso) => new Date(iso).getHours() * 60 + new Date(iso).getMinutes();
+		ok(made?.title === 'Sample deep work' && made.kind === 'work' && made.source === 'calendar', 'it saves with its name and category');
+		ok(made && at(made.start) === 810 && at(made.end) === 885 && dayOf(made.start) === localDay(), 'at the time dragged, on that day');
+		const blk = col.locator('.blk', { hasText: 'Sample deep work' });
+		ok(await blk.count() === 1, 'the new block is on the grid');
+
+		// drag it an hour later, then stretch it
+		const b = await blk.boundingBox();
+		await page.mouse.move(b.x + b.width / 2, b.y + 8);
+		await page.mouse.down();
+		await page.mouse.move(b.x + b.width / 2, b.y + 8 + box.height / 24, { steps: 6 });
+		await page.mouse.up(); await settle();
+		const moved = w('hq_events', 'PATCH')[0];
+		ok(moved && at(moved.body.start) === 870 && at(moved.body.end) === 945, 'dragging a block moves it and keeps its length');
+		const b2 = await col.locator('.blk', { hasText: 'Sample deep work' }).boundingBox();
+		await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height - 2);
+		await page.mouse.down();
+		await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height - 2 + box.height / 48, { steps: 4 });
+		await page.mouse.up(); await settle();
+		const grown = w('hq_events', 'PATCH')[1];
+		ok(grown && at(grown.body.start) === 870 && at(grown.body.end) === 975, 'dragging its bottom edge changes how long it is');
+
+		// a click opens it to rename or delete, with Undo
+		await col.locator('.blk', { hasText: 'Sample deep work' }).click();
+		await page.getByRole('button', { name: 'Delete block' }).click(); await settle();
+		ok(w('hq_events', 'DELETE').length === 1 && await col.locator('.blk', { hasText: 'Sample deep work' }).count() === 0, 'delete takes it off the grid');
+		await page.getByRole('button', { name: 'Undo' }).click(); await settle();
+		ok(w('hq_events', 'POST').at(-1)?.body.title === 'Sample deep work', 'Undo puts it back');
+
+		// a task from the strip gets a time with one tap, and leaves the strip
+		await strip.locator('.chip.task', { hasText: 'Sample ride' }).locator('.tb').click(); await settle();
+		const ride = w('hq_events', 'POST').at(-1)?.body;
+		ok(ride?.source === 'training:tp1' && ride.kind === 'training' && at(ride.end) - at(ride.start) === 75, 'a tapped task takes a 75-minute block of the day');
+		ok(!/Sample ride/.test(await strip.innerText()) && await col.locator('.blk', { hasText: 'Sample ride' }).count() === 1, 'it moves from the strip to the grid');
+
 		const before = await page.locator('h1').innerText();
 		await page.getByRole('button', { name: 'Next week' }).click(); await settle();
 		ok(await page.locator('h1').innerText() !== before && await page.locator('.col.today').count() === 0, 'next week moves on');
@@ -214,9 +270,9 @@ export const checks = {
 		ok(await page.locator('.stat').first().innerText().then((t) => /3 days/.test(t) && /Sample exam/.test(t)), 'the countdown names the next landmark, not a student contest');
 
 		await page.getByRole('radio', { name: 'Year' }).click();
-		const y = Number(contest.day.slice(0, 4));
-		ok(await page.locator('h1').innerText() === String(y), 'Year opens on the year of the next landmark');
-		ok(await page.locator('.d').count() === (new Date(y, 1, 29).getMonth() === 1 ? 366 : 365), 'every day of the year is on the page');
+		const yy = Number(contest.day.slice(0, 4));
+		ok(await page.locator('h1').innerText() === String(yy), 'Year opens on the year of the next landmark');
+		ok(await page.locator('.d').count() === (new Date(yy, 1, 29).getMonth() === 1 ? 366 : 365), 'every day of the year is on the page');
 		const cell = page.locator(`.d[data-day="${contest.day}"]`);
 		ok(await cell.locator('.dots i').count() === 1 && await cell.locator('.star').count() === 1, 'a day shows its plan dot and win star');
 		ok(await cell.locator('.nt').count() === 1, 'a student contest is only a small mark in the year');
@@ -224,9 +280,9 @@ export const checks = {
 		await page.keyboard.press('ArrowRight');
 		ok(await page.evaluate(() => document.activeElement?.dataset.day) !== contest.day, 'arrow keys move between days');
 		await cell.click();
-		ok(await page.locator(`.week [data-day="${contest.day}"]`).count() === 1, 'a day in the year opens in its week');
+		ok(await page.locator(`.wv [data-day="${contest.day}"]`).count() === 1, 'a day in the year opens in its week');
 		ok(await page.locator('.panel .it').count() === 4 && await page.locator('.panel').getByRole('heading', { name: 'Notes' }).count() === 1, 'the day panel lists the landmark, note, plan and win');
-		ok(await page.locator(`.col:has([data-day="${contest.day}"]) .note`).innerText() === 'Sample student contest', 'the week shows it as a small note');
+		ok(await page.locator(`.cell[data-cell="${contest.day}"] .note`).innerText() === 'Sample student contest', 'the week shows it as a small note');
 		await page.locator('.panel').getByRole('button', { name: 'Mark Sample review done' }).click(); await settle();
 		ok(w('year_items', 'PATCH')[0]?.body.done === true, 'ticking a plan saves it');
 		await page.getByRole('radio', { name: 'Win' }).click();
@@ -236,16 +292,18 @@ export const checks = {
 		ok(add?.kind === 'win' && add.day === contest.day && add.title === 'First place', 'a win is saved on the open day');
 		await page.getByRole('button', { name: 'Delete Sample review' }).click(); await settle();
 		ok(w('year_items', 'DELETE').length === 1 && await page.getByText('Removed "Sample review"').count() === 1, 'delete removes it and offers Undo');
-		await page.getByRole('button', { name: 'Undo' }).click(); await settle();
+		await page.locator('.panel').getByRole('button', { name: 'Undo' }).click(); await settle();
 		ok(w('year_items', 'POST').at(-1)?.body.id === 'y3', 'Undo puts the same item back');
 		await page.keyboard.press('Escape');
 		ok(await page.locator('.panel').count() === 0, 'Escape closes the day');
 	},
 	'calendar-nosetup': async ({ page, go, ok, tables }) => {
 		delete tables.year_items;
+		delete tables.hq_events;
 		await go('/calendar');
 		ok(await page.getByText('supabase-year.sql').count() === 1, 'a missing table says what to run');
-		ok(await page.locator('.week .col').count() === 7, 'the week still shows');
+		ok(await page.getByText('supabase-today.sql').count() === 1, 'missing time blocks say what to run');
+		ok(await page.locator('.wv .col').count() === 7, 'the week still shows');
 	},
 	'career': async ({ page, go, ok, w, settle, tables }) => {
 		await go('/career');

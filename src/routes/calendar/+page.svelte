@@ -1,7 +1,9 @@
 <script>
-	// Calendar: a week at a time, or the whole year on one screen. Click a day to plan it, mark a
-	// landmark or log a win; a day in the year opens in its week. In the year view, wide screens
-	// show a row per month and phones turn the grid so months are columns.
+	// Calendar: a week at a time, or the whole year on one screen. The week is a time grid:
+	// drag down a day to make a block, and drag the modules' tasks onto it to give them a time.
+	// Click a day's name to plan it, mark a landmark or log a win; a day in the year opens in
+	// its week. In the year view, wide screens show a row per month and phones turn the grid
+	// so months are columns.
 	import RichText from '$lib/math/RichText.svelte';
 	import { tick } from 'svelte';
 	import { ChevronLeft, ChevronRight, X, Check, Shield } from 'lucide-svelte';
@@ -10,6 +12,7 @@
 	import WeekView from '$lib/components/WeekView.svelte';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import * as yr from '$lib/year';
+	import * as wk from '$lib/year/week.js';
 
 	const today = yr.toDay(new Date());
 	let items = [];
@@ -20,6 +23,11 @@
 	let view = 'week';
 	let anchor = today; // any day of the week shown
 	let training = [];
+	let events = []; // hq_events in the week shown
+	let eventsState = 'ok'; // ok | nosetup
+	let studyPlans = [];
+	let career = [];
+	let removedBlock = null;
 	let sel = null; // the open day
 	let cursor = today; // the one day Tab lands on; arrows move it
 	let gridEl;
@@ -68,7 +76,8 @@
 	$: next = ahead[0];
 	$: race = ahead.find((i) => i.area === 'tri' && i !== next);
 	$: week = yr.weekDays(anchor);
-	$: if (state === 'ready' || state === 'nosetup') loadTraining(week[0]);
+	$: if (state === 'ready' || state === 'nosetup') loadWeek(week[0]);
+	$: tasks = wk.moduleTasks({ days: week, training, studyPlans, apps: career, today });
 	$: dayTraining = training.filter((t) => t.date === sel);
 	$: open = sel ? yr.onDay(map, sel) : null;
 
@@ -83,12 +92,32 @@
 		};
 	}
 
-	let trainingFrom = '';
-	async function loadTraining(from) {
-		if (from === trainingFrom) return;
-		trainingFrom = from;
-		const rows = await yr.loadTraining(from, yr.addDays(from, 6));
-		if (from === trainingFrom) training = rows; // a slower, older week never replaces a newer one
+	let weekFrom = '';
+	let careerLoaded = false;
+	async function loadWeek(from) {
+		if (from === weekFrom) return;
+		weekFrom = from;
+		const to = yr.addDays(from, 6);
+		const start = wk.toRange(from, 0, 0).start;
+		const end = wk.toRange(yr.addDays(from, 7), 0, 0).start;
+		const [t, ev, sp, ca] = await Promise.all([
+			yr.loadTraining(from, to),
+			yr.loadEvents(start, end).then(
+				(rows) => ({ rows }),
+				(e) => ({ rows: [], err: e })
+			),
+			yr.loadStudyPlans(from, to),
+			careerLoaded ? null : yr.loadCareer()
+		]);
+		if (from !== weekFrom) return; // a slower, older week never replaces a newer one
+		training = t;
+		events = ev.rows;
+		eventsState = ev.err ? 'nosetup' : 'ok';
+		studyPlans = sp;
+		if (ca) {
+			career = ca;
+			careerLoaded = true;
+		}
 	}
 	async function toggleTraining(t) {
 		try {
@@ -96,6 +125,64 @@
 			training = training.map((x) => (x.id === t.id ? { ...x, done: !t.done } : x));
 		} catch (e) {
 			addToast(`Couldn't save: ${e.message}`, 'error');
+		}
+	}
+
+	// ── blocks on the week grid (hq_events): shown at once, put back if the save fails ──
+	async function saveBlock({ id, title, kind, day, start, end, source }) {
+		const when = wk.toRange(day, start, end);
+		const before = events;
+		if (id) {
+			events = events.map((e) => (e.id === id ? { ...e, title, kind, ...when } : e));
+			try {
+				const row = await yr.updateEvent(id, { title, kind, ...when });
+				events = events.map((e) => (e.id === id ? row : e));
+			} catch (e) {
+				events = before;
+				addToast(`Couldn't save: ${e.message}`, 'error');
+			}
+			return;
+		}
+		const tmp = { id: `tmp-${Date.now()}`, title, kind, source: source || 'calendar', ...when };
+		events = [...events, tmp];
+		try {
+			const row = await yr.addEvent({ title, kind, source: tmp.source, ...when });
+			events = events.map((e) => (e.id === tmp.id ? row : e));
+		} catch (e) {
+			events = events.filter((x) => x.id !== tmp.id);
+			addToast(`Couldn't save: ${e.message}`, 'error');
+		}
+	}
+	function placeTask({ task, day, start }) {
+		const len = Math.max(wk.STEP, Math.min(240, wk.snap(task.minutes)));
+		saveBlock({
+			title: task.title,
+			kind: task.kind,
+			day,
+			start,
+			end: Math.min(wk.DAY_MIN, start + len),
+			source: task.key
+		});
+	}
+	async function removeBlock(id) {
+		const ev = events.find((e) => e.id === id);
+		if (!ev) return;
+		events = events.filter((e) => e.id !== id);
+		try {
+			await yr.deleteEvent(id);
+			removedBlock = ev;
+		} catch (e) {
+			events = [...events, ev];
+			addToast(`Couldn't delete: ${e.message}`, 'error');
+		}
+	}
+	async function undoBlock() {
+		const { id, ...ev } = removedBlock;
+		removedBlock = null;
+		try {
+			events = [...events, await yr.addEvent(ev)];
+		} catch (e) {
+			addToast(`Couldn't put it back: ${e.message}`, 'error');
 		}
 	}
 	function move(n) {
@@ -242,7 +329,28 @@
 		</div>
 
 		{#if view === 'week'}
-			<WeekView days={week} {map} {training} {today} {sel} {filter} on:open={(e) => openDay(e.detail)} on:toggle={(e) => toggle(e.detail)} on:train={(e) => toggleTraining(e.detail)} />
+			{#if eventsState === 'nosetup'}
+				<p class="notice">Time blocks aren't set up yet. Run <code>supabase-today.sql</code> in the Supabase SQL editor, then reload.</p>
+			{/if}
+			{#if removedBlock}
+				<p class="undo bar-undo" role="status">Removed "<RichText text={removedBlock.title} />". <button class="link" on:click={undoBlock}>Undo</button> <button class="link" on:click={() => (removedBlock = null)}>Dismiss</button></p>
+			{/if}
+			<WeekView
+				days={week}
+				{map}
+				{events}
+				{tasks}
+				{today}
+				{sel}
+				{filter}
+				canSave={eventsState === 'ok'}
+				on:open={(e) => openDay(e.detail)}
+				on:toggle={(e) => toggle(e.detail)}
+				on:train={(e) => toggleTraining(e.detail)}
+				on:save={(e) => saveBlock(e.detail)}
+				on:remove={(e) => removeBlock(e.detail)}
+				on:place={(e) => placeTask(e.detail)}
+			/>
 		{:else}
 			<section class="board" aria-busy={state === 'loading'}>
 				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -714,6 +822,9 @@
 	}
 	.rm:hover {
 		color: var(--text-primary);
+	}
+	.bar-undo {
+		margin: 0 0 10px;
 	}
 	.none,
 	.undo {
