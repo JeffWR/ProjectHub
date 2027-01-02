@@ -75,8 +75,23 @@ of three others on top.
   picks, and a block whose time passed unfinished moves to the next free time.
 - **The day budget** (from option 3) is one thin line under the card: planned against what the day
   can hold, green for done. The numbers show on hover.
-- **The week** (option 5, `src/lib/shield/week.js`) sits beside the day, one row a day with a single
-  bar for how full it is. A row opens that day's lessons and booked work.
+- **The week** (option 5, `src/lib/shield/week.js`) is one strip a day, 6 AM to 10 PM
+  (`src/lib/shield/strips.js`): calendar events at their times, and each day's lessons, training
+  and booked work placed around them the same way today is. A row opens that day's lessons.
+
+The page is three even columns (`Delivery.svelte`), with cards that line up row by row:
+
+| Left | Middle | Right |
+| --- | --- | --- |
+| This week | Today, as a vertical calendar | Next up, then the rest of the day, and the budget line |
+| Agents and PR reviews | (spans all three rows) | Pick from these: quick, bigger, and reviews waiting since before today |
+| The month as two rows of dots, and the course pace | | Moved to a better day, and done today |
+
+Above it, one tile per area (Academics, Training, Career, Project Hub), all the same size. Nothing
+here is typed in: the month's dots are the Calendar page's landmarks and plans
+(`src/lib/shield/month.js`), and the open pull requests come from GitHub's public API for the
+site's own repo (`src/lib/prs.js`; the repo name comes from Vercel's build). On a phone it is one
+column, next thing first.
 
 The level week itself: 21 lessons a week, each to the day with the most room to spare, at least one
 and at most four a day; past the first, a day stops at 85% full. Held work gets a booked day, and

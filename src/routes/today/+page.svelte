@@ -9,17 +9,7 @@
 	import * as td from '$lib/today';
 	import LearningCard from '$lib/components/study/LearningCard.svelte';
 	import Delivery from '$lib/components/shield/Delivery.svelte';
-	import {
-		Sun,
-		Dumbbell,
-		Target,
-		Bot,
-		Zap,
-		Shield,
-		Plus,
-		Clock,
-		ScrollText
-	} from 'lucide-svelte';
+	import { Sun, Target, Zap, Shield, Plus, ScrollText } from 'lucide-svelte';
 
 	let data = null;
 	let hqData = null;
@@ -53,15 +43,6 @@
 
 	// derived
 	$: focusTasks = $tasks.filter((t) => t.status === 'inprogress').slice(0, 3);
-	$: trainingEvents = data?.events.filter((e) => e.kind === 'training') ?? [];
-	$: workingOrders = (data?.activeOrders ?? []).filter((o) =>
-		['claimed', 'running'].includes(o.status)
-	);
-	$: tonightOrders = (data?.activeOrders ?? []).filter(
-		(o) => o.status === 'queued' && new Date(o.run_after) > new Date()
-	);
-	$: agentsById = Object.fromEntries((hqData?.agents ?? []).map((a) => [a.id, a]));
-
 	let now = new Date();
 	$: evs = data?.events ?? [];
 	onMount(() => {
@@ -69,19 +50,6 @@
 		return () => clearInterval(t);
 	});
 
-	// ── at a glance (header tiles) ──
-	$: current = evs.find((e) => new Date(e.start) <= now && new Date(e.end) > now);
-	$: nextEv = evs.find((e) => new Date(e.start) > now);
-	const until = (t) => {
-		const m = Math.round((new Date(t) - now) / 60000);
-		return m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)}h ${m % 60 ? `${m % 60}m` : ''}`.trim();
-	};
-	$: planMins =
-		(data?.plan ?? []).reduce((a, p) => a + (p.target_minutes || 0), 0) +
-		trainingEvents.reduce((a, e) => a + (new Date(e.end) - new Date(e.start)) / 60000, 0);
-	$: planDone = (data?.plan ?? []).filter((p) => p.done).length;
-	$: planTotal = (data?.plan ?? []).length;
-	$: unread = (hqData?.reports ?? []).filter((r) => !r.read);
 	$: recentReports = (hqData?.reports ?? []).slice(0, 4);
 
 	const fmtTime = (ts) =>
@@ -141,7 +109,9 @@
 		{#if loadError}
 			<h2>Setup needed</h2>
 			<p>{loadError}</p>
-			<p class="muted">Run <code>supabase-today.sql</code> in the Supabase SQL editor, then reload.</p>
+			<p class="muted">
+				Run <code>supabase-today.sql</code> in the Supabase SQL editor, then reload.
+			</p>
 		{:else}
 			<p>Loading…</p>
 		{/if}
@@ -153,40 +123,10 @@
 				<Sun size={18} />
 				<span class="daylabel">{dateLabel}</span>
 			</div>
-			<div class="glance">
-				<div class="tile">
-					<span class="t-label"><Clock size={13} /> {current ? 'Now' : 'Next up'}</span>
-					{#if current}
-						<strong><RichText text={current.title} /></strong>
-						<span class="muted small">until {fmtTime(current.end)}</span>
-					{:else if nextEv}
-						<strong><RichText text={nextEv.title} /></strong>
-						<span class="muted small">{until(nextEv.start)} · {fmtTime(nextEv.start)}</span>
-					{:else}
-						<strong>Nothing else today</strong>
-						<span class="muted small">calendar is clear</span>
-					{/if}
-				</div>
-				<div class="tile">
-					<span class="t-label"><Dumbbell size={13} /> Training</span>
-					<strong>{planMins ? `${Math.round(planMins)} min planned` : 'Rest day'}</strong>
-					<span class="muted small">{planTotal ? `${planDone} of ${planTotal} plan sessions done` : 'from your plan and calendar'}</span>
-				</div>
-				<div class="tile">
-					<span class="t-label"><Bot size={13} /> Agents</span>
-					<strong>{workingOrders.length} working</strong>
-					<span class="muted small">{tonightOrders.length} queued for tonight</span>
-				</div>
-				<div class="tile">
-					<span class="t-label"><ScrollText size={13} /> Reports</span>
-					<strong>{unread.length} new</strong>
-					<span class="muted small">{recentReports[0] ? `latest ${hq.ago(recentReports[0].created_at)}` : 'none yet'}</span>
-				</div>
-			</div>
 		</header>
 
 		<!-- The day Shield decided, with today's lessons (Shield node: src/lib/shield) -->
-		{#key $user.id}<Delivery userId={$user.id} />{/key}
+		{#key $user.id}<Delivery userId={$user.id} {hqData} />{/key}
 
 		<div class="grid">
 			<!-- ── COLUMN 1: learning blocks + focus ── -->
@@ -258,49 +198,12 @@
 						</button>
 					</div>
 				</section>
-				<!-- Agents working now -->
-				<section class="card">
-					<h3><Bot size={16} /> Agents</h3>
-					{#if workingOrders.length}
-						<h4>Working now</h4>
-						{#each workingOrders as o}
-							<div class="item">
-								<div class="item-main">
-									<span class="badge running">{o.status}</span>
-									<strong><RichText text={o.title} /></strong>
-									<span class="muted small"
-										>{agentsById[o.agent_id]?.name ?? o.skill}
-										· {hq.ago(o.claimed_at)}</span
-									>
-								</div>
-							</div>
-						{/each}
-					{:else}
-						<p class="muted small">No agents working right now.</p>
-					{/if}
-
-					{#if tonightOrders.length}
-						<h4>Due tonight</h4>
-						{#each tonightOrders as o}
-							<div class="item">
-								<div class="item-main">
-									<strong><RichText text={o.title} /></strong>
-									<span class="muted small"
-										>{agentsById[o.agent_id]?.name ?? o.skill}
-										· starts {hq.ago(o.run_after)}</span
-									>
-								</div>
-							</div>
-						{/each}
-					{/if}
-				</section>
-
 				{#if data.brief}
 					<!-- Morning brief -->
 					<section class="card">
 						<h3><Sun size={16} /> Morning Brief</h3>
-							<p class="brief-time muted small">{fmtTime(data.brief.created_at)}</p>
-							<pre class="brief-body"><RichText text={data.brief.body} /></pre>
+						<p class="brief-time muted small">{fmtTime(data.brief.created_at)}</p>
+						<pre class="brief-body"><RichText text={data.brief.body} /></pre>
 					</section>
 				{/if}
 
@@ -310,8 +213,12 @@
 					{#each recentReports as r (r.id)}
 						<div class="item report">
 							<div class="item-main">
-								<strong>{#if !r.read}<span class="unread"></span>{/if}<RichText text={r.title} /></strong>
-								<span class="muted small">{hq.ago(r.created_at)}{r.spent != null ? ` · used ${r.spent}%` : ''}</span>
+								<strong
+									>{#if !r.read}<span class="unread"></span>{/if}<RichText text={r.title} /></strong
+								>
+								<span class="muted small"
+									>{hq.ago(r.created_at)}{r.spent != null ? ` · used ${r.spent}%` : ''}</span
+								>
 							</div>
 						</div>
 					{:else}
@@ -321,7 +228,6 @@
 			</div>
 		</div>
 	</div>
-
 {/if}
 
 <style>
@@ -350,49 +256,9 @@
 		align-items: center;
 		gap: 8px;
 	}
-	.glance {
-		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 14px;
-	}
-	.tile {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		padding: 12px 16px;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-lg, 18px);
-		color: var(--text-primary);
-		text-decoration: none;
-		min-width: 0;
-	}
-	.tile strong {
-		font-size: 1rem;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.tile.link:hover {
-		border-color: var(--border-strong);
-	}
-	.t-label {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		font-size: 0.72rem;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		color: var(--text-muted);
-		font-weight: 600;
-	}
 	/* the last card in a side column takes the leftover height, so columns end flush */
 	.col > .card.grow {
 		flex: 1 0 auto;
-	}
-	a.item.report {
-		text-decoration: none;
-		color: inherit;
 	}
 	.unread {
 		display: inline-block;
@@ -423,7 +289,6 @@
 		min-height: 0;
 	}
 
-
 	.card {
 		background: var(--surface);
 		border: 1px solid var(--border);
@@ -433,20 +298,12 @@
 		flex-shrink: 0;
 	}
 
-
 	h3 {
 		display: flex;
 		align-items: center;
 		gap: 7px;
 		margin: 0 0 10px;
 		font-size: 0.95rem;
-	}
-	h4 {
-		margin: 14px 0 6px;
-		font-size: 0.75rem;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--text-muted);
 	}
 
 	/* ── brief ── */
@@ -463,7 +320,6 @@
 		max-height: 160px;
 		overflow-y: auto;
 	}
-
 
 	/* ── focus tasks ── */
 	.rules-list {
@@ -506,11 +362,6 @@
 		font-size: 0.88rem;
 	}
 
-
-
-
-
-
 	/* ── agents ── */
 	.item {
 		display: flex;
@@ -528,18 +379,6 @@
 		flex-direction: column;
 		gap: 2px;
 		font-size: 0.85rem;
-	}
-	.badge {
-		align-self: flex-start;
-		font-size: 0.65rem;
-		padding: 2px 7px;
-		border-radius: 20px;
-		background: var(--surface-hover);
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-	}
-	.badge.running {
-		background: rgba(110, 231, 160, 0.3);
 	}
 
 	/* ── capture ── */
@@ -685,18 +524,7 @@
 			min-height: 0;
 		}
 	}
-	@media (max-width: 1000px) {
-		.glance {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-	}
 	@media (max-width: 768px) {
-		.glance {
-			gap: 10px;
-		}
-		.tile {
-			padding: 10px 12px;
-		}
 		.today {
 			min-height: 0;
 			padding: 0 14px 90px;
