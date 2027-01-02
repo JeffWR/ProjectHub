@@ -8,17 +8,8 @@
 	import * as hq from '$lib/hq';
 	import * as td from '$lib/today';
 	import LearningCard from '$lib/components/study/LearningCard.svelte';
-	import {
-		Sun,
-		Dumbbell,
-		Target,
-		Bot,
-		Zap,
-		Shield,
-		Plus,
-		Clock,
-		ScrollText
-	} from 'lucide-svelte';
+	import Delivery from '$lib/components/shield/Delivery.svelte';
+	import { Sun, Target, Zap, Shield, Plus, ScrollText } from 'lucide-svelte';
 
 	let data = null;
 	let hqData = null;
@@ -52,81 +43,14 @@
 
 	// derived
 	$: focusTasks = $tasks.filter((t) => t.status === 'inprogress').slice(0, 3);
-	$: trainingEvents = data?.events.filter((e) => e.kind === 'training') ?? [];
-	$: workingOrders = (data?.activeOrders ?? []).filter((o) =>
-		['claimed', 'running'].includes(o.status)
-	);
-	$: tonightOrders = (data?.activeOrders ?? []).filter(
-		(o) => o.status === 'queued' && new Date(o.run_after) > new Date()
-	);
-	$: agentsById = Object.fromEntries((hqData?.agents ?? []).map((a) => [a.id, a]));
-
-	// ── timeline ──────────────────────────────────────────────────────────────
-	// The schedule shows only the part of the day that has something in it (plus now),
-	// stretched to the card's height, so there are no empty early-morning hours.
-	const MIN_HOURS = 8;
 	let now = new Date();
-	let tlAvail = 600; // card body height, bound below
-	const hourOf = (t) => new Date(t).getHours() + new Date(t).getMinutes() / 60;
 	$: evs = data?.events ?? [];
-	$: nowH = now.getHours() + now.getMinutes() / 60;
-	$: TL_START = (() => {
-		const first = evs.length ? Math.min(...evs.map((e) => hourOf(e.start))) : nowH;
-		return Math.max(0, Math.floor(Math.min(first, nowH)) - (Math.min(first, nowH) % 1 < 0.25 ? 1 : 0));
-	})();
-	$: TL_END = (() => {
-		const last = evs.length ? Math.max(...evs.map((e) => hourOf(e.end))) : nowH + 1;
-		let end = Math.min(24, Math.ceil(Math.max(last, nowH + 1)));
-		return Math.max(end, Math.min(24, TL_START + MIN_HOURS));
-	})();
-	$: TL_MINS = (TL_END - TL_START) * 60;
-	$: TL_PX_PER_MIN = Math.max(0.7, (tlAvail - 12) / TL_MINS);
-	$: TL_HEIGHT = TL_MINS * TL_PX_PER_MIN;
-	$: evTop = (ev) => Math.max(0, (hourOf(ev.start) - TL_START) * 60 * TL_PX_PER_MIN);
-	$: evH = (ev) => Math.max(22, ((new Date(ev.end) - new Date(ev.start)) / 60000) * TL_PX_PER_MIN);
-	$: nowY = nowH < TL_START || nowH > TL_END ? -1 : (nowH - TL_START) * 60 * TL_PX_PER_MIN;
-
-	let tlScroll;
-	let scrolledToNow = false;
-	// If the day doesn't fit, open the schedule at "an hour ago".
-	$: if (tlScroll && data && !scrolledToNow) {
-		scrolledToNow = true;
-		tlScroll.scrollTop = Math.max(0, (nowY >= 0 ? nowY : 0) - 60 * TL_PX_PER_MIN);
-	}
 	onMount(() => {
 		const t = setInterval(() => (now = new Date()), 60000);
 		return () => clearInterval(t);
 	});
 
-	// ── at a glance (header tiles) ──
-	$: current = evs.find((e) => new Date(e.start) <= now && new Date(e.end) > now);
-	$: nextEv = evs.find((e) => new Date(e.start) > now);
-	const until = (t) => {
-		const m = Math.round((new Date(t) - now) / 60000);
-		return m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)}h ${m % 60 ? `${m % 60}m` : ''}`.trim();
-	};
-	$: planMins =
-		(data?.plan ?? []).reduce((a, p) => a + (p.target_minutes || 0), 0) +
-		trainingEvents.reduce((a, e) => a + (new Date(e.end) - new Date(e.start)) / 60000, 0);
-	$: planDone = (data?.plan ?? []).filter((p) => p.done).length;
-	$: planTotal = (data?.plan ?? []).length;
-	$: unread = (hqData?.reports ?? []).filter((r) => !r.read);
 	$: recentReports = (hqData?.reports ?? []).slice(0, 4);
-
-	const KIND_COLOR = {
-		training: 'rgba(110,231,160,0.35)',
-		class: 'rgba(120,170,255,0.35)',
-		work: 'rgba(255,210,80,0.35)',
-		study: 'rgba(200,140,255,0.35)',
-		personal: 'rgba(255,140,80,0.35)'
-	};
-	const KIND_BORDER = {
-		training: 'rgba(110,231,160,0.7)',
-		class: 'rgba(120,170,255,0.7)',
-		work: 'rgba(255,210,80,0.7)',
-		study: 'rgba(200,140,255,0.7)',
-		personal: 'rgba(255,140,80,0.7)'
-	};
 
 	const fmtTime = (ts) =>
 		new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -171,6 +95,7 @@
 	});
 </script>
 
+<svelte:window on:shieldchange={refresh} />
 <svelte:head><title>Today · ProjectHub</title></svelte:head>
 
 {#if !$user}
@@ -184,7 +109,9 @@
 		{#if loadError}
 			<h2>Setup needed</h2>
 			<p>{loadError}</p>
-			<p class="muted">Run <code>supabase-today.sql</code> in the Supabase SQL editor, then reload.</p>
+			<p class="muted">
+				Run <code>supabase-today.sql</code> in the Supabase SQL editor, then reload.
+			</p>
 		{:else}
 			<p>Loading…</p>
 		{/if}
@@ -196,95 +123,16 @@
 				<Sun size={18} />
 				<span class="daylabel">{dateLabel}</span>
 			</div>
-			<div class="glance">
-				<div class="tile">
-					<span class="t-label"><Clock size={13} /> {current ? 'Now' : 'Next up'}</span>
-					{#if current}
-						<strong><RichText text={current.title} /></strong>
-						<span class="muted small">until {fmtTime(current.end)}</span>
-					{:else if nextEv}
-						<strong><RichText text={nextEv.title} /></strong>
-						<span class="muted small">{until(nextEv.start)} · {fmtTime(nextEv.start)}</span>
-					{:else}
-						<strong>Nothing else today</strong>
-						<span class="muted small">calendar is clear</span>
-					{/if}
-				</div>
-				<div class="tile">
-					<span class="t-label"><Dumbbell size={13} /> Training</span>
-					<strong>{planMins ? `${Math.round(planMins)} min planned` : 'Rest day'}</strong>
-					<span class="muted small">{planTotal ? `${planDone} of ${planTotal} plan sessions done` : 'from your plan and calendar'}</span>
-				</div>
-				<div class="tile">
-					<span class="t-label"><Bot size={13} /> Agents</span>
-					<strong>{workingOrders.length} working</strong>
-					<span class="muted small">{tonightOrders.length} queued for tonight</span>
-				</div>
-				<div class="tile">
-					<span class="t-label"><ScrollText size={13} /> Reports</span>
-					<strong>{unread.length} new</strong>
-					<span class="muted small">{recentReports[0] ? `latest ${hq.ago(recentReports[0].created_at)}` : 'none yet'}</span>
-				</div>
-			</div>
 		</header>
 
-		<div class="grid">
-			<!-- ── COLUMN 1: brief + training + focus ── -->
-			<div class="col">
-				<!-- Morning brief -->
-				<section class="card">
-					<h3><Sun size={16} /> Morning Brief</h3>
-					{#if data.brief}
-						<p class="brief-time muted small">{fmtTime(data.brief.created_at)}</p>
-						<pre class="brief-body"><RichText text={data.brief.body} /></pre>
-					{:else}
-						<p class="muted small">No daily brief yet — agents post one after overnight runs.</p>
-					{/if}
-				</section>
+		<!-- The day Shield decided, with today's lessons (Shield node: src/lib/shield) -->
+		{#key $user.id}<Delivery userId={$user.id} {hqData} />{/key}
 
+		<div class="grid">
+			<!-- ── COLUMN 1: learning blocks + focus ── -->
+			<div class="col">
 				<!-- Learning blocks (Academics department: src/lib/study) -->
 				<LearningCard />
-
-				<!-- Training -->
-				<section class="card">
-					<h3><Dumbbell size={16} /> Training Today</h3>
-					{#each data.plan ?? [] as p (p.id)}
-						<div class="plan-row" class:done={p.done}>
-							<button
-								class="plan-check"
-								title={p.done ? 'Mark not done' : 'Mark done'}
-								on:click={async () => {
-									try {
-										await td.setPlanDone(p.id, !p.done);
-										p.done = !p.done;
-										data = data;
-									} catch (e) {
-										addToast(e.message, 'error');
-									}
-								}}>{p.done ? '✓' : ''}</button
-							>
-							<div class="plan-body">
-								<strong><RichText text={p.title || p.sport} /></strong>
-								<span class="muted small">{p.sport} · {p.target_minutes} min · from your plan</span>
-							</div>
-						</div>
-					{/each}
-					{#if trainingEvents.length}
-						{#each trainingEvents as ev}
-							<div class="training-ev" style="border-left-color: {KIND_BORDER.training}">
-								<strong><RichText text={ev.title} /></strong>
-								<span class="muted small">{fmtTime(ev.start)} – {fmtTime(ev.end)}</span>
-								{#if ev.source}<span class="muted small">{ev.source}</span>{/if}
-							</div>
-						{/each}
-					{:else}
-						{#if !(data.plan ?? []).length}
-							<p class="muted small">
-								Nothing planned today. Add sessions on <a href="/training">Training</a> or a block in the timeline.
-							</p>
-						{/if}
-					{/if}
-				</section>
 
 				<!-- Focus tasks -->
 				<section class="card grow">
@@ -314,53 +162,7 @@
 				</section>
 			</div>
 
-			<!-- ── COLUMN 2: schedule timeline ── -->
-			<div class="col timeline-col">
-				<section class="card timeline-card">
-					<div class="timeline-header">
-						<h3><Clock size={16} /> Schedule</h3>
-						<span class="muted small" title="Agents copy your calendar here">from your calendar</span>
-					</div>
-
-					<div class="tl-scroll" bind:this={tlScroll} bind:clientHeight={tlAvail}>
-						<div class="tl-body" style="height: {TL_HEIGHT}px">
-							<!-- Hour labels + grid lines -->
-							{#each Array(TL_END - TL_START) as _, i}
-								{@const y = i * 60 * TL_PX_PER_MIN}
-								<div class="tl-hour" style="top: {y}px">
-									<span class="tl-hour-label"
-										>{String(TL_START + i).padStart(2, '0')}:00</span
-									>
-									<div class="tl-grid-line"></div>
-								</div>
-							{/each}
-
-							<!-- Now line -->
-							{#if nowY >= 0}
-								<div class="now-line" style="top: {nowY}px">
-									<div class="now-dot"></div>
-								</div>
-							{/if}
-
-							<!-- Events -->
-							{#each data.events as ev (ev.id)}
-								<div
-									class="tl-event"
-									style="top: {evTop(ev)}px; height: {evH(ev)}px;
-                       background: {KIND_COLOR[ev.kind]};
-                       border-left-color: {KIND_BORDER[ev.kind]}"
-								>
-									<span class="ev-title"><RichText text={ev.title} /></span>
-									<span class="ev-time muted">{fmtTime(ev.start)} – {fmtTime(ev.end)}</span>
-
-								</div>
-							{/each}
-						</div>
-					</div>
-				</section>
-			</div>
-
-			<!-- ── COLUMN 3: capture + agents + reports ── -->
+			<!-- ── COLUMN 2: capture + agents + reports ── -->
 			<div class="col">
 				<!-- Quick capture -->
 				<section class="card capture-card">
@@ -396,42 +198,14 @@
 						</button>
 					</div>
 				</section>
-				<!-- Agents working now -->
-				<section class="card">
-					<h3><Bot size={16} /> Agents</h3>
-					{#if workingOrders.length}
-						<h4>Working now</h4>
-						{#each workingOrders as o}
-							<div class="item">
-								<div class="item-main">
-									<span class="badge running">{o.status}</span>
-									<strong><RichText text={o.title} /></strong>
-									<span class="muted small"
-										>{agentsById[o.agent_id]?.name ?? o.skill}
-										· {hq.ago(o.claimed_at)}</span
-									>
-								</div>
-							</div>
-						{/each}
-					{:else}
-						<p class="muted small">No agents working right now.</p>
-					{/if}
-
-					{#if tonightOrders.length}
-						<h4>Due tonight</h4>
-						{#each tonightOrders as o}
-							<div class="item">
-								<div class="item-main">
-									<strong><RichText text={o.title} /></strong>
-									<span class="muted small"
-										>{agentsById[o.agent_id]?.name ?? o.skill}
-										· starts {hq.ago(o.run_after)}</span
-									>
-								</div>
-							</div>
-						{/each}
-					{/if}
-				</section>
+				{#if data.brief}
+					<!-- Morning brief -->
+					<section class="card">
+						<h3><Sun size={16} /> Morning Brief</h3>
+						<p class="brief-time muted small">{fmtTime(data.brief.created_at)}</p>
+						<pre class="brief-body"><RichText text={data.brief.body} /></pre>
+					</section>
+				{/if}
 
 				<!-- Latest reports -->
 				<section class="card grow">
@@ -439,8 +213,12 @@
 					{#each recentReports as r (r.id)}
 						<div class="item report">
 							<div class="item-main">
-								<strong>{#if !r.read}<span class="unread"></span>{/if}<RichText text={r.title} /></strong>
-								<span class="muted small">{hq.ago(r.created_at)}{r.spent != null ? ` · used ${r.spent}%` : ''}</span>
+								<strong
+									>{#if !r.read}<span class="unread"></span>{/if}<RichText text={r.title} /></strong
+								>
+								<span class="muted small"
+									>{hq.ago(r.created_at)}{r.spent != null ? ` · used ${r.spent}%` : ''}</span
+								>
 							</div>
 						</div>
 					{:else}
@@ -450,13 +228,10 @@
 			</div>
 		</div>
 	</div>
-
 {/if}
 
 <style>
 	.today {
-		height: 100%;
-		min-height: 640px;
 		width: 100%;
 		max-width: var(--page-max, 1360px);
 		margin: 0 auto;
@@ -464,8 +239,7 @@
 		flex-direction: column;
 		padding: 0 32px 24px;
 		box-sizing: border-box;
-		gap: 12px;
-		overflow: hidden;
+		gap: 14px;
 	}
 
 	.daybar {
@@ -482,49 +256,9 @@
 		align-items: center;
 		gap: 8px;
 	}
-	.glance {
-		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 14px;
-	}
-	.tile {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		padding: 12px 16px;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-lg, 18px);
-		color: var(--text-primary);
-		text-decoration: none;
-		min-width: 0;
-	}
-	.tile strong {
-		font-size: 1rem;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.tile.link:hover {
-		border-color: var(--border-strong);
-	}
-	.t-label {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		font-size: 0.72rem;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		color: var(--text-muted);
-		font-weight: 600;
-	}
 	/* the last card in a side column takes the leftover height, so columns end flush */
 	.col > .card.grow {
 		flex: 1 0 auto;
-	}
-	a.item.report {
-		text-decoration: none;
-		color: inherit;
 	}
 	.unread {
 		display: inline-block;
@@ -544,7 +278,7 @@
 		flex: 1;
 		min-height: 0;
 		display: grid;
-		grid-template-columns: 1fr 1.3fr 1fr;
+		grid-template-columns: 1fr 1fr;
 		gap: 14px;
 	}
 
@@ -553,12 +287,6 @@
 		flex-direction: column;
 		gap: 14px;
 		min-height: 0;
-		overflow-y: auto;
-	}
-
-	/* timeline column needs overflow visible on the col itself so card handles it */
-	.timeline-col {
-		overflow: visible;
 	}
 
 	.card {
@@ -570,26 +298,12 @@
 		flex-shrink: 0;
 	}
 
-	.timeline-card {
-		flex: 1;
-		min-height: 0;
-		display: flex;
-		flex-direction: column;
-	}
-
 	h3 {
 		display: flex;
 		align-items: center;
 		gap: 7px;
 		margin: 0 0 10px;
 		font-size: 0.95rem;
-	}
-	h4 {
-		margin: 14px 0 6px;
-		font-size: 0.75rem;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--text-muted);
 	}
 
 	/* ── brief ── */
@@ -605,18 +319,6 @@
 		color: var(--text-secondary);
 		max-height: 160px;
 		overflow-y: auto;
-	}
-
-	/* ── training ── */
-	.training-ev {
-		border-left: 3px solid;
-		padding: 6px 10px;
-		border-radius: 0 10px 10px 0;
-		background: rgba(110, 231, 160, 0.1);
-		margin-bottom: 6px;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
 	}
 
 	/* ── focus tasks ── */
@@ -660,104 +362,6 @@
 		font-size: 0.88rem;
 	}
 
-	/* ── timeline ── */
-	.timeline-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: 10px;
-		flex-shrink: 0;
-	}
-	.timeline-header h3 {
-		margin: 0;
-	}
-
-	.tl-scroll {
-		flex: 1;
-		overflow-y: auto;
-		position: relative;
-	}
-	.tl-body {
-		position: relative;
-		width: 100%;
-	}
-
-	.tl-hour {
-		position: absolute;
-		left: 0;
-		right: 0;
-		display: flex;
-		align-items: center;
-		gap: 6px;
-	}
-	.tl-hour-label {
-		font-size: 0.65rem;
-		color: var(--text-faint);
-		width: 36px;
-		flex-shrink: 0;
-		text-align: right;
-	}
-	.tl-grid-line {
-		flex: 1;
-		height: 1px;
-		background: var(--border);
-	}
-
-	.now-line {
-		position: absolute;
-		left: 42px;
-		right: 0;
-		height: 2px;
-		background: rgba(255, 80, 80, 0.7);
-		display: flex;
-		align-items: center;
-		z-index: 5;
-		pointer-events: none;
-	}
-	.now-dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: rgba(255, 80, 80, 0.9);
-		margin-left: -4px;
-	}
-
-	.tl-event {
-		position: absolute;
-		left: 44px;
-		right: 4px;
-		border-radius: 8px;
-		border-left: 3px solid;
-		padding: 4px 8px;
-		display: flex;
-		flex-direction: column;
-		gap: 1px;
-		overflow: hidden;
-		z-index: 2;
-	}
-	.tl-event:hover .ev-actions {
-		opacity: 1;
-	}
-	.ev-title {
-		font-size: 0.78rem;
-		font-weight: 600;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.ev-time {
-		font-size: 0.68rem;
-	}
-	.ev-actions {
-		position: absolute;
-		top: 3px;
-		right: 4px;
-		display: flex;
-		gap: 2px;
-		opacity: 0;
-		transition: opacity 0.15s;
-	}
-
 	/* ── agents ── */
 	.item {
 		display: flex;
@@ -775,18 +379,6 @@
 		flex-direction: column;
 		gap: 2px;
 		font-size: 0.85rem;
-	}
-	.badge {
-		align-self: flex-start;
-		font-size: 0.65rem;
-		padding: 2px 7px;
-		border-radius: 20px;
-		background: var(--surface-hover);
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-	}
-	.badge.running {
-		background: rgba(110, 231, 160, 0.3);
 	}
 
 	/* ── capture ── */
@@ -925,32 +517,14 @@
 		.grid {
 			grid-template-columns: 1fr 1fr;
 		}
-		.timeline-col {
-			grid-row: 1 / 3;
-		}
 	}
 	@media (max-width: 1000px) and (min-width: 769px) {
 		.today {
 			height: auto;
 			min-height: 0;
 		}
-		.timeline-col {
-			height: calc(100vh - 140px);
-			min-height: 560px;
-		}
-	}
-	@media (max-width: 1000px) {
-		.glance {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
 	}
 	@media (max-width: 768px) {
-		.glance {
-			gap: 10px;
-		}
-		.tile {
-			padding: 10px 12px;
-		}
 		.today {
 			min-height: 0;
 			padding: 0 14px 90px;
@@ -963,41 +537,5 @@
 		.col {
 			overflow-y: visible;
 		}
-		.timeline-col {
-			grid-row: auto;
-		}
-		.timeline-card {
-			height: 500px;
-		}
-	}
-	.plan-row {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		padding: 8px 10px;
-		margin-bottom: 8px;
-		border-radius: 10px;
-		background: var(--input-bg);
-		border: 1px solid var(--border);
-	}
-	.plan-row.done .plan-body {
-		opacity: 0.55;
-	}
-	.plan-check {
-		width: 22px;
-		height: 22px;
-		flex: 0 0 22px;
-		border-radius: 50%;
-		border: 2px solid var(--border-strong);
-		background: none;
-		color: var(--text-primary);
-		font-size: 12px;
-		line-height: 1;
-		cursor: pointer;
-		padding: 0;
-	}
-	.plan-body {
-		display: flex;
-		flex-direction: column;
 	}
 </style>
