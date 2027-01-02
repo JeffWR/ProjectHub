@@ -35,7 +35,6 @@ insert into storage.buckets (id, name, public)
 values ('hq-voice', 'hq-voice', false)
 on conflict (id) do nothing;
 
-drop function if exists public.hq_agent_company(text, boolean);
 create or replace function public.hq_agent_company(p_token text, p_mark boolean default false)
 returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -99,3 +98,6 @@ begin
 	end if;
 	return v;
 end $$;
+
+revoke all on function public.hq_agent_company(text, boolean) from public;
+grant execute on function public.hq_agent_company(text, boolean) to anon, authenticated;
