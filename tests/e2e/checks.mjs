@@ -122,6 +122,7 @@ export const checks = {
 		ok(await page.locator('form.add-plan-form').count() === 0, 'no hand-entry plan form (the coach agent writes it)');
 		ok(await page.getByRole('button', { name: /Connect Strava|Sync now/ }).count() === 1, 'Strava connect / sync shown');
 		ok(/days to /.test(await page.locator('h1').innerText()), 'race countdown is the headline');
+		ok(/Goal sub 5:30\s+19\.5 mph bike/.test(await page.locator('.goals').innerText()), 'race goals show with their speeds');
 		ok(/Sample Half in 23d/.test(await page.locator('.season').innerText()), 'next race in the plan shows');
 		ok(await page.locator('.days > li').count() === 7 && await page.locator('.days .bar:not(.plan)').count() > 0, 'the week shows done sessions');
 		ok(await page.locator('.scrub input').count() === 1, 'latest session opens as a flyover');

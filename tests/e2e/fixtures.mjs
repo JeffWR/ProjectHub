@@ -112,7 +112,7 @@ export const tables = {
   ],
   hq_memos: [{ id: 'mm1', user_id: U, from_slug: 'ironman-coach', to_slug: 'social', body: 'Saturday 8 AM climbs: best light for filming.', created_at: iso(daysAgo(0, 6)) }],
   hq_meetings: [],
-  training_settings: { user_id: U, race_name: 'Ironman (sample race)', race_date: localDay(new Date(now.getTime() + 196 * 86400000)), ftp: 215, threshold_pace: '4:45', css_pace: '1:38', max_hr: 188 },
+  training_settings: { user_id: U, race_name: 'Ironman (sample race)', race_date: localDay(new Date(now.getTime() + 196 * 86400000)), ftp: 215, threshold_pace: '4:45', css_pace: '1:38', max_hr: 188, goals: [{ label: 'Goal', time: 'sub 5:30', bike: '19.5 mph', run: '7.1 mph', swim: '1:55/100yd' }, { label: 'Must hit', time: 'sub 5:45', bike: '18.8 mph', run: '6.7 mph', swim: '2:00/100yd' }] },
   training_activities: acts,
   // last week, this week and the next two: one session a day, plus a race in three weeks
   training_plan: [

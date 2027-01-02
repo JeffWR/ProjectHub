@@ -48,6 +48,10 @@ create table if not exists public.training_settings (
     updated_at       timestamptz not null default now()
 );
 
+-- Race goals shown under the countdown, target first:
+-- [{"label": "Goal", "time": "sub 5:00", "bike": "21.7 mph", "run": "7.9 mph", "swim": "1:42/100yd"}]
+alter table public.training_settings add column if not exists goals jsonb;
+
 -- Strava OAuth tokens — written by the edge function, never exposed to the client.
 create table if not exists public.strava_tokens (
     user_id       uuid    primary key default auth.uid() references auth.users on delete cascade,
