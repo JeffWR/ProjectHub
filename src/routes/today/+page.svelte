@@ -7,7 +7,7 @@
 	import { addToast } from '$lib/stores/toast';
 	import * as hq from '$lib/hq';
 	import * as td from '$lib/today';
-	import LearningCard from '$lib/components/study/LearningCard.svelte';
+	import PlanCard from '$lib/components/academic/PlanCard.svelte';
 	import Delivery from '$lib/components/shield/Delivery.svelte';
 	import { Sun, Target, Zap, Shield, Plus, ScrollText } from 'lucide-svelte';
 
@@ -129,10 +129,10 @@
 		{#key $user.id}<Delivery userId={$user.id} {hqData} />{/key}
 
 		<div class="grid">
-			<!-- ── COLUMN 1: learning blocks + focus ── -->
+			<!-- ── COLUMN 1: study plan + focus ── -->
 			<div class="col">
-				<!-- Learning blocks (Academics department: src/lib/study) -->
-				<LearningCard />
+				<!-- The week the academic engine planned (src/lib/academic) -->
+				<PlanCard />
 
 				<!-- Focus tasks -->
 				<section class="card grow">

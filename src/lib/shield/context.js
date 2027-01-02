@@ -2,6 +2,7 @@
 // the morning job's service client (which passes `userId`, because it skips row security).
 // A table that isn't set up yet reads as empty, so Shield works with whatever is live.
 import { addDays, zoned, nextLessons, composeDay } from './engine.js';
+import { activePlans, unplanned } from '../academic/plan.js';
 
 export const TZ = 'America/Los_Angeles';
 const MISSING = new Set(['PGRST205', 'PGRST204', '42P01']);
@@ -26,7 +27,7 @@ export async function loadContext(sb, o = {}) {
 	// a day either side, so the time zone can't cut an evening off
 	const from = `${addDays(date, -1)}T00:00:00Z`;
 	const to = `${addDays(date, 9)}T00:00:00Z`;
-	const [sleep, training, acts, landmarks, apps, tasks, nodes, hqEvents, cal, marks, asks, saved] =
+	const [sleep, training, acts, landmarks, apps, tasks, nodes, hqEvents, cal, marks, asks, saved, coursePlans, sessions] =
 		await Promise.all([
 			rows(
 				sb
@@ -90,8 +91,15 @@ export async function loadContext(sb, o = {}) {
 			rows(
 				mine(sb.from('shield_days').select('date,plan,made_by,created_at')).eq('date', date),
 				'Shield day'
+			),
+			// one person's tables, without a user_id: only the HQ admin can read them
+			rows(sb.from('academic_plan').select('course_id,published_at,plan'), 'course plans'),
+			rows(
+				sb.from('academic_sessions').select('topic_id,day,status').eq('day', date),
+				'study sessions'
 			)
 		]);
+	const plans = activePlans(coursePlans, nodes, date);
 	const events = cal
 		? cal
 				.filter(
@@ -117,7 +125,9 @@ export async function loadContext(sb, o = {}) {
 		landmarks: landmarks ?? [],
 		apps: apps ?? [],
 		tasks: tasks ?? [],
-		nodes: nodes ?? [],
+		nodes: unplanned(nodes, plans),
+		plans,
+		sessions: sessions ?? [],
 		events,
 		marks: [...(marks ?? []), ...(o.extraMarks ?? [])],
 		asks: asks ?? [],

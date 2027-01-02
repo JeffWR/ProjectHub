@@ -62,9 +62,12 @@ export const ORG = {
 			pages: [{ href: '/study', label: 'Study', icon: GraduationCap }],
 			// /study is the map of every course (hover a topic for its path, click for its
 			// notes); the agents' control room moved to /study/system.
-			widgets: ['src/lib/components/study/LearningCard.svelte (on Today)'],
+			widgets: [
+				'src/lib/components/academic/PlanCard.svelte (on Today)',
+				'src/lib/components/study/LearningCard.svelte (on /study/system)'
+			],
 			lib: 'src/lib/study/',
-			sql: 'supabase-study.sql, supabase-study-tree.sql',
+			sql: 'supabase-study.sql, supabase-study-tree.sql, supabase-academic.sql',
 			workers: [
 				'content agent: lessons and questions per chapter (spec: src/lib/study/specs/content.md)',
 				'analysis agent: wakes on new answers, spaces reviews (specs/analysis.md)',

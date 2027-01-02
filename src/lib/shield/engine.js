@@ -11,6 +11,7 @@
 import { RULES } from './rules.js';
 import { lessonMinutes } from './lesson.js';
 import { morningList, followUpsDue, targetFor } from '../career/plan.js';
+import { plannedLessons, finishedRefs } from '../academic/plan.js';
 
 // ── days as "YYYY-MM-DD" strings, no time zones ──────────────────────────────
 const utc = (s) => new Date(`${s}T12:00:00Z`);
@@ -470,7 +471,9 @@ export function composeDay(ctx, { maxLessons = RULES.lessons.max } = {}) {
 	}));
 	const f = RULES.floor;
 	let left = cap.room - f.apply - f.skills - f.train; // training past 30 min is already out of the room
-	const lessons = [];
+	// a course with its own plan comes first, and always fits: its days were already counted out
+	const lessons = plannedLessons(ctx.plans, date);
+	left -= lessons.reduce((s, l) => s + l.minutes, 0);
 	for (const l of queue) {
 		if (lessons.length >= RULES.lessons.min && l.minutes > left) break;
 		lessons.push(l);
@@ -513,7 +516,7 @@ export function composeDay(ctx, { maxLessons = RULES.lessons.max } = {}) {
 		level: cap.level,
 		signals: cap.signals,
 		headline: headline(cap, lessons.length, n),
-		floor: floorItems(ctx, cap, lessons),
+		floor: floorItems(ctx, cap, lessons.filter((l) => !l.planned)),
 		lessons,
 		recall: recallToday(ctx),
 		picks: { n, minutes: left, options },
@@ -554,6 +557,7 @@ export function liveStatus(day, ctx) {
 	if (planned.length && planned.every((t) => t.done)) auto.train = 'from Training';
 	else if ((ctx.activities ?? []).some((a) => a.date === day.date && a.minutes >= 20))
 		auto.train = 'from Strava';
+	for (const ref of finishedRefs(ctx.sessions, day.date)) auto[ref] = 'from your study session';
 	for (const o of [...day.picks.options, ...day.held]) {
 		const [kind, id] = o.ref.split(':');
 		if (
@@ -583,7 +587,7 @@ export function liveStatus(day, ctx) {
 
 /** Done because a tool said so, so a tap here can't undo it. */
 export const isLocked = (live, ref) =>
-	['from Strava', 'from Tasks', 'from Calendar'].includes(live?.auto?.[ref]);
+	['from Strava', 'from Tasks', 'from Calendar', 'from your study session'].includes(live?.auto?.[ref]);
 
 /** A saved day is final, except when it was made before last night's sleep arrived and nothing on it has been touched. */
 export function shouldRecompose(day, ctx) {

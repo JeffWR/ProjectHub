@@ -349,18 +349,87 @@ export const checks = {
 		const seen = await panel.evaluate((el) => { const c = el.cloneNode(true); c.querySelectorAll('.katex').forEach((k) => k.remove()); return c.textContent; });
 		ok(!/\\|\$\$|\^\{/.test(seen) && /\$5 and \$10/.test(seen), 'no LaTeX source is left, and money stays money');
 	},
-	'today-math': async ({ page, go, ok, settle, tables }) => {
+	'study-system-math': async ({ page, go, ok, settle, tables }) => {
 		const day = new Date().toLocaleDateString('en-CA');
 		const item = (id, activity) => ({ id, module_id: 'm1', key: id, unit: 'ch1', kind: 'question', position: 1, est_seconds: 60, tags: [], activity, retired: false });
 		tables.study_agents = ['analysis', 'content', 'planner', 'tutor'].map((slug) => ({ slug, name: slug, impl: 'dummy-v1', spec_md: '', version: 1 }));
 		for (const t of ['study_schedule', 'study_runs', 'study_mastery', 'study_directives', 'study_attempts', 'study_modules']) tables[t] = [];
 		tables.study_items = [item('i1', { type: 'mcq', prompt: 'The MLE $\\hat{\\lambda}$ for Exponential(λ) is…', choices: ['1/x̄', '$\\bar{x}$'], answer: 0, explanation: 'ℓ = n log λ − λΣxᵢ' })];
 		tables.study_plans = [{ id: 'p1', date: day, notes: '', created_at: new Date().toISOString(), blocks: [{ id: 'b1', title: 'Estimate θ̂', module_title: 'Stats', minutes: 5, reason: '', steps: ['i1'] }] }];
-		await go('/today');
+		await go('/study/system');
 		await page.locator('.learn .block').click(); await settle();
 		const dialog = page.getByRole('dialog');
 		ok(await dialog.locator('.prompt .katex').count() === 2 && await dialog.locator('.choice .katex').count() === 2, 'question and choices are typeset');
 		await dialog.locator('.choice').first().click(); await settle();
 		ok(await dialog.locator('.feedback .katex').count() >= 1, 'the explanation is typeset');
+	},
+	'today-academic': async ({ page, go, ok, settle, tables, shot }) => {
+		const day = localDay();
+		const item = (topic_id, title) => ({ day, topic_id, activity: 'learn', title, minutes: 30, why: 'next in order' });
+		tables.academic_plan = [{ course_id: 'stats120b', plan: { date: day, week: [item('stats120b-T01', 'Estimate $\\hat{\\theta}$'), item('stats120b-T02', 'Second topic')],
+			pace: { flag: 'behind', days_remaining: 30, topics_remaining: 19, projected_finish_date: null }, warnings: ['A sample warning.'] } }];
+		tables.academic_sessions = [{ topic_id: 'stats120b-T02', day, status: 'finished' }];
+		await go('/today');
+		const card = page.locator('.card.plan');
+		ok(/Behind/.test(await card.innerText()) && /A sample warning/.test(await card.innerText()), 'the study plan shows its pace and warnings');
+		ok(await card.locator('.item .katex').count() === 1 && await card.locator('.item.over').count() === 1, "today's items show, and a finished one is ticked");
+		ok(await page.locator('.delivery a[href^="/study/session?course=stats120b"]').count() >= 1, 'Shield gives them a place in the day');
+		await card.scrollIntoViewIfNeeded(); await shot('card');
+		await card.locator('.item').first().click(); await settle();
+		ok(/\/study\/session\?course=stats120b&topic=stats120b-T01/.test(page.url()), 'an item opens its session');
+	},
+	'study-session': async ({ page, go, ok, settle, tables, shot }) => {
+		tables.study_tree_nodes = [
+			{ node_key: 'stats-120b/120a-review/common-distributions', course: 'Demo', title: 'Sample notes', content: { solves: 'Why $\\mu$ matters.', sections: [{ heading: 'Idea', md: 'The mean is $\\bar{x}$.' }] } }
+		];
+		const asked = [];
+		let s = null; // what the server has saved
+		let drop = false;
+		await page.route(/functions\/v1\/academic-tutor/, async (route) => {
+			const b = JSON.parse(route.request().postData() || '{}');
+			asked.push(b);
+			const json = (x, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(x) });
+			const lines = (...x) => route.fulfill({ status: 200, contentType: 'application/x-ndjson', headers: { 'Access-Control-Allow-Origin': '*' }, body: x.map((e) => JSON.stringify(e) + '\n').join('') });
+			if (b.action === 'open') return json({ item: { title: 'Estimate $\\hat{\\theta}$', activity: 'learn', content_type: 'lecture' }, session: s });
+			if (b.action === 'stop') return json({ ok: true });
+			if (b.text === 'busy') return lines({ t: 'error', message: 'Claude is busy right now. Send it again in a moment.' });
+			const turn = (s?.turn ?? 0) + 1;
+			const messages = [...(s?.messages ?? []), ...(s ? [{ role: 'user', text: b.text || 'Please wrap up now.' }] : []), { role: 'assistant', text: `**${turn}.** What is $\\bar{x}$?` }];
+			s = { session_id: 's1', status: 'open', turn, messages, result: null };
+			if (b.wrap_up) s = { ...s, status: 'finished', result: { questions: [{ question: 'Mean of $x$', first_try: 'wrong', final: 'right' }, { question: 'Variance', first_try: 'right', final: 'right' }], feedback: 'Review $s^2$.' } };
+			if (drop) return lines({ t: 'text', v: 'half a rep' });
+			return lines({ t: 'text', v: 'x' }, { t: 'wait' }, { t: 'done', ...s });
+		});
+		const open = () => go('/study/session?course=stats120b&topic=stats120b-T01');
+		await open();
+		ok(await page.locator('h1 .katex').count() === 1 && await page.locator('.notes .katex').count() >= 2, 'the topic and its notes are typeset');
+		ok(asked.every((b) => b.action === 'open'), 'nothing is sent to Claude before Start');
+		await page.getByRole('button', { name: 'Start', exact: true }).click(); await settle();
+		ok(asked.at(-1).topic_id === 'stats120b-T01' && asked.at(-1).day === localDay() && await page.locator('.log .katex').count() === 1, "Claude's first message shows, with its equation");
+		const box = page.getByLabel('Your answer');
+		await box.fill('the average'); await box.press('Enter'); await settle();
+		ok(asked.at(-1).turn === 1 && asked.at(-1).text === 'the average' && await page.locator('.mine').count() === 1 && await box.inputValue() === '', 'Enter sends the answer');
+		await box.fill('busy'); await box.press('Enter'); await settle();
+		ok(/busy/.test(await page.getByRole('alert').innerText()) && await box.inputValue() === 'busy', 'a failed message says why and keeps what was typed');
+		drop = true;
+		await box.fill('lost'); await box.press('Enter');
+		await page.locator('.mine', { hasText: 'lost' }).waitFor(); await page.waitForTimeout(3000); await settle();
+		ok(await page.locator('.mine').count() === 2 && await page.locator('.log .md').count() === 3 && await box.inputValue() === '', 'a reply saved after the connection dropped is picked up');
+		drop = false;
+		await open();
+		ok(await page.locator('.mine').count() === 2, 'a reload carries on where it was');
+		await shot('open');
+		await page.setViewportSize({ width: 390, height: 844 }); await settle();
+		ok(await page.locator('.notes').isHidden() && await page.locator('.chat').isVisible(), 'a phone shows the session first');
+		ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'and nothing runs off the side');
+		await shot('phone');
+		await page.getByRole('radio', { name: 'Notes' }).click(); await settle();
+		ok(await page.locator('.notes').isVisible() && await page.locator('.chat').isHidden(), 'with the notes one tap away');
+		await page.getByRole('radio', { name: 'Session' }).click();
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.getByRole('button', { name: 'Wrap up' }).click(); await settle();
+		ok(asked.at(-1).wrap_up === true && /1 of 2 right the first time, 2 by\s+the end/.test(await page.locator('.result').innerText()), 'wrapping up shows the result');
+		ok(await page.locator('.result .katex').count() === 2 && await box.count() === 0, 'and ends the conversation');
+		await shot('result');
 	},
 };

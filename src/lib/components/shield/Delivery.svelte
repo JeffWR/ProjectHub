@@ -178,7 +178,7 @@
 	function index(day) {
 		const out = {};
 		for (const l of day.lessons)
-			out[l.ref] = { ...l, kind: 'lesson', href: learn(l.key), go: 'Learn it' };
+			out[l.ref] = { ...l, kind: 'lesson', href: l.href ?? learn(l.key), go: l.go ?? 'Learn it' };
 		for (const f of day.floor)
 			out[f.ref] = {
 				...f,
@@ -387,7 +387,7 @@
 								<ul class="dl">
 									{#each d.lessons as l (l.ref)}
 										<li class:done={live.done.has(l.ref)}>
-											<a href={learn(l.key)}><b><RichText text={l.title} /></b></a>
+											<a href={l.href ?? learn(l.key)}><b><RichText text={l.title} /></b></a>
 											<small>{l.minutes} min · <RichText text={l.course} /></small>
 										</li>
 									{:else}<li><small>No lessons this day.</small></li>{/each}
