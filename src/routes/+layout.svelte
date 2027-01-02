@@ -306,6 +306,14 @@
 		font-family: inherit;
 	}
 
+	/* No scroll bars anywhere (Jeff, 2027-01-01): everything still scrolls, seamlessly */
+	:global(*) {
+		scrollbar-width: none !important;
+	}
+	:global(*::-webkit-scrollbar) {
+		display: none !important;
+	}
+
 	/* Checkboxes and sliders stay in-page; give them the theme's color, not the OS blue */
 	:global(input[type='checkbox']),
 	:global(input[type='radio']),

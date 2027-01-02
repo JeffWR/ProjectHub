@@ -185,6 +185,7 @@
 							max={c.max}
 							step={c.step}
 							value={v[c.key]}
+							style="--at: {((v[c.key] - c.min) / (c.max - c.min)) * 100}%"
 							aria-label={mathToText(c.label)}
 							on:input={(e) => {
 								pause();
@@ -373,8 +374,23 @@
 		width: 100%;
 		height: 28px;
 		margin: 0;
-		accent-color: var(--one);
+		appearance: none;
+		background: linear-gradient(to right, var(--one) var(--at), var(--border-strong) var(--at)) center / 100% 4px no-repeat;
 		cursor: pointer;
+	}
+	input::-webkit-slider-thumb {
+		appearance: none;
+		width: 18px;
+		height: 18px;
+		border-radius: 50%;
+		background: var(--one);
+	}
+	input::-moz-range-thumb {
+		width: 18px;
+		height: 18px;
+		border: 0;
+		border-radius: 50%;
+		background: var(--one);
 	}
 	.buttons {
 		display: flex;

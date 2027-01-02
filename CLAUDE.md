@@ -17,6 +17,15 @@ says otherwise, or when the source itself is the content (code, an editor's text
   so LaTeX source never shows, and prefer an HTML overlay when the label is an equation.
 - `tests/unit/math.test.js` fails when a page prints data text without RichText.
 
+## Design rules (Jeff, 2027-01-01)
+
+- No scroll bars, vertical or horizontal. `src/routes/+layout.svelte` hides them for the whole site;
+  don't style one back in. Things still scroll, so let content that continues be cut off visibly.
+- No emoji in designs: words or line icons (lucide). That includes text an AI writes for the page.
+- Use the space. On a wide screen put an explanation beside what it shows, not in a thin column.
+- Learning should feel effortless to use: test what someone knows, never how well they type or
+  find their way around. No copying and pasting answers.
+
 ## Working on the code
 
 - Before pushing: `npm run test:unit`, `npm run build`, `npm run e2e`.
