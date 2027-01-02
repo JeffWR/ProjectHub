@@ -114,7 +114,7 @@
 				p.type === 'md' ? spoken(p.text) : p.type === 'graph' ? 'Here is a graph to try.' : p.type === 'show' ? `Here is ${p.what === 'video' ? 'a video' : 'an animation'}.` : ''
 			),
 			s.ask && spoken(s.ask.q),
-			...(s.ask?.options ?? []).map((o, i) => `${letter(i)}: ${spoken(o)}.`)
+			...(s.ask?.options ?? []).map((o, i) => `${s.ask.kind === 'order' ? '' : `${letter(i)}: `}${spoken(o)}.`)
 		]
 			.filter(Boolean)
 			.join(' ');

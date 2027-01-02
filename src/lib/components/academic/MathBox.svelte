@@ -5,6 +5,8 @@
 	import RichText from '$lib/math/RichText.svelte';
 	import { hasMath } from '$lib/math/split.js';
 	import { canListen, listen } from '$lib/academic/voice.js';
+	import { asEquation } from '$lib/math/plain.js';
+	import { symbols, heardMath, newLine } from '$lib/academic/typing.js';
 	import { Mic, Square } from 'lucide-svelte';
 
 	export let value = '';
@@ -12,6 +14,10 @@
 	export let placeholder = '';
 	/** one line, for a number or a formula */
 	export let short = false;
+	/** everything typed here is one equation: templates to tap, and it shows typeset all the time */
+	export let equation = false;
+	/** fixed-width, Tab and Enter indent, and Enter doesn't send */
+	export let code = false;
 	export let rows = 4;
 	/** the symbols and the microphone */
 	export let tools = true;
@@ -21,6 +27,13 @@
 
 	const dispatch = createEventDispatcher();
 	const SYMBOLS = ['x̄', 'θ̂', 'μ', 'σ', 'σ²', 'λ', 'θ', 'α', 'β', '√', 'Σ', '∫', '∞', '≤', '≥', '²', '₀', '₁'];
+	// | is where typing goes on, or what was selected goes
+	const TEMPLATES = [
+		['a/b', '(|)/()', 'Fraction'], ['x²', '^2', 'Squared'], ['xⁿ', '^(|)', 'Power'], ['√', '√(|)', 'Square root'],
+		['Σ', 'Σ_{i=1}^{n} |', 'Sum'], ['∏', '∏_{i=1}^{n} |', 'Product'], ['∫', '∫_{|}^{} ', 'Integral'], ['e^', 'e^(|)', 'Exponential'],
+		...['x̄', 'θ̂', 'λ̂', 'μ', 'σ', 'λ', 'θ', 'α', 'β', '∞', '±', '≤', '≥'].map((s) => [s, s, s])
+	]; // prettier-ignore
+	$: lines = equation ? value.split('\n').filter((l) => l.trim()).map((l) => ({ l, tex: asEquation(symbols(l, true)) })) : [];
 	let box;
 	let stop = null;
 	let problem = '';
@@ -29,11 +42,24 @@
 	function insert(s) {
 		const a = box.selectionStart ?? value.length;
 		const b = box.selectionEnd ?? a;
-		value = value.slice(0, a) + s + value.slice(b);
-		requestAnimationFrame(() => {
-			box?.focus();
-			box?.setSelectionRange(a + s.length, a + s.length);
-		});
+		const put = s.replace('|', value.slice(a, b));
+		const at = a + (s.includes('|') ? s.indexOf('|') + (b - a) : s.length);
+		write(value.slice(0, a) + put + value.slice(b), at);
+		box.focus();
+	}
+	// into the box at once: waiting would put the next key typed in the wrong place
+	function write(text, at) {
+		box.value = text;
+		box.setSelectionRange(at, at);
+		value = text;
+	}
+	// "lambda " becomes λ as it is typed
+	function typed() {
+		if (code || !(equation || short)) return;
+		const at = box.selectionStart;
+		const now = box.value;
+		const before = symbols(now.slice(0, at));
+		if (before !== now.slice(0, at)) write(before + now.slice(at), before.length);
 	}
 	export function hear() {
 		if (!listens || stop) return;
@@ -41,7 +67,7 @@
 		const before = value.trim();
 		try {
 			stop = listen(
-				(said) => (value = [before, said].filter(Boolean).join(' ')),
+				(said) => (value = [before, equation || short ? heardMath(said) : said].filter(Boolean).join(' ')),
 				(p) => {
 					stop = null;
 					problem = p;
@@ -55,6 +81,11 @@
 	onDestroy(() => stop?.());
 
 	function key(e) {
+		if (code) {
+			if ((e.key !== 'Tab' && e.key !== 'Enter') || e.shiftKey || e.isComposing) return;
+			e.preventDefault();
+			return insert(e.key === 'Tab' ? '    ' : newLine(value.slice(0, box.selectionStart)));
+		}
 		// a phone's return key makes a new line; the button sends
 		if (e.key !== 'Enter' || e.shiftKey || e.isComposing || matchMedia('(pointer: coarse)').matches) return;
 		e.preventDefault();
@@ -65,12 +96,16 @@
 
 <div class="wrap">
 	{#if short}
-		<input type="text" bind:this={box} bind:value on:keydown={key} {placeholder} {disabled} aria-label={label} maxlength="400" autocomplete="off" />
+		<input type="text" bind:this={box} bind:value on:input={typed} on:keydown={key} {placeholder} {disabled} aria-label={label} maxlength="400" autocomplete="off" />
 	{:else}
-		<textarea bind:this={box} bind:value on:keydown={key} {rows} {placeholder} {disabled} aria-label={label} maxlength="4000"></textarea>
+		<textarea class:code spellcheck={code || equation ? 'false' : undefined} autocapitalize={code || equation ? 'off' : undefined} bind:this={box} bind:value on:input={typed} on:keydown={key} {rows} {placeholder} {disabled} aria-label={label} maxlength="4000"></textarea>
 	{/if}
-	{#if hasMath(value)}<p class="preview"><RichText text={value} /></p>{/if}
-	{#if tools || mic}
+	{#if equation}
+		<div class="typeset" aria-live="polite">
+			{#each lines as { l, tex }}<div><RichText text={tex ? `$${tex}$` : l} /></div>{:else}<span>Your equation shows here as you type</span>{/each}
+		</div>
+	{:else if !code && hasMath(value)}<p class="preview"><RichText text={value} /></p>{/if}
+	{#if (tools || mic) && !code}
 		<div class="tools">
 			{#if listens}
 				<button type="button" class="mic" class:on={stop} {disabled} on:click={() => (stop ? stop() : hear())}>
@@ -79,7 +114,7 @@
 			{/if}
 			{#if tools}
 				<div class="symbols" role="group" aria-label="Symbols">
-					{#each SYMBOLS as s}<button type="button" {disabled} on:click={() => insert(s)}>{s}</button>{/each}
+					{#each equation ? TEMPLATES : SYMBOLS.map((s) => [s, s, s]) as [face, put, name]}<button type="button" {disabled} aria-label={name} title={name} on:click={() => insert(put)}>{face}</button>{/each}
 				</div>
 			{/if}
 		</div>
@@ -109,6 +144,28 @@
 		font: inherit;
 		font-size: 1rem;
 		line-height: 1.5;
+	}
+	textarea.code {
+		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+		font-size: 0.94rem;
+		tab-size: 4;
+		white-space: pre;
+	}
+	.typeset {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 10px;
+		min-height: 64px;
+		padding: 10px 16px;
+		border: 1px dashed var(--border-strong);
+		border-radius: 12px;
+		font-size: 1.25rem;
+		overflow-x: auto;
+	}
+	.typeset span {
+		font-size: 0.9rem;
+		color: var(--text-muted);
 	}
 	input {
 		max-width: 380px;

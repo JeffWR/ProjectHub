@@ -424,6 +424,24 @@ True or false: $\\hat{\\sigma}^2 = \\frac1n \\sum (X_i - \\bar{X})^2$ is unbiase
 - True
 - False
 ${B}`;
+		const KINDS = `${B}ask order
+Put the derivation of $\\hat{\\lambda}$ in order.
+- Write $L(\\lambda) = \\lambda^n e^{-\\lambda \\sum x_i}$
+- Take logs: $n \\ln \\lambda - \\lambda \\sum x_i$
+- Set $n/\\lambda - \\sum x_i = 0$
+- Solve: $\\hat{\\lambda} = 1/\\bar{x}$
+${B}
+
+${B}ask equation
+Write $\\hat{\\lambda}$ in terms of $n$ and the $x_i$.
+${B}
+
+${B}ask code
+Finish this in Python. It returns the estimate.
+${B}python
+def mle(xs):
+${B}
+${B}`;
 		tables.study_tree_nodes = [
 			{ node_key: 'stats-120b/point-estimation/maximum-likelihood', course: 'Demo', title: 'Sample notes', content: { solves: 'Why $\\hat{\\theta}$ matters.', video: { url: 'https://www.youtube.com/watch?v=sampleVideo', title: 'Sample video', channel: 'Sample channel' }, sections: [{ heading: 'Idea', md: 'The mean is $\\bar{x}$.' }] } }
 		];
@@ -439,6 +457,7 @@ ${B}`;
 		const asked = [];
 		let s = null; // what the server has saved
 		let drop = false;
+		let first = LESSON;
 		await page.route(/functions\/v1\/academic-tutor/, async (route) => {
 			const b = JSON.parse(route.request().postData() || '{}');
 			asked.push(b);
@@ -448,7 +467,7 @@ ${B}`;
 			if (b.action === 'stop') return json({ ok: true });
 			if (/busy/.test(b.text ?? '')) return lines({ t: 'error', message: 'Claude is busy right now. Send it again in a moment.' });
 			const turn = (s?.turn ?? 0) + 1;
-			const messages = [...(s?.messages ?? []), ...(s ? [{ role: 'user', text: b.text || 'Please wrap up now.' }] : []), { role: 'assistant', text: /^Question/.test(b.text ?? '') ? 'Think about what $n$ does to the **width** of the curve, not its peak.' : turn === 1 ? LESSON : ROUND2 }];
+			const messages = [...(s?.messages ?? []), ...(s ? [{ role: 'user', text: b.text || 'Please wrap up now.' }] : []), { role: 'assistant', text: /^Question/.test(b.text ?? '') ? 'Think about what $n$ does to the **width** of the curve, not its peak.' : turn === 1 ? first : ROUND2 }];
 			s = { session_id: 's1', status: 'open', turn, messages, result: null };
 			if (b.wrap_up) s = { ...s, status: 'finished', result: { questions: [{ question: 'Mean of $x$', first_try: 'wrong', final: 'right' }, { question: 'Variance', first_try: 'right', final: 'right' }], feedback: 'Review $s^2$.' } };
 			if (drop) return lines({ t: 'text', v: 'half a rep' });
@@ -553,5 +572,35 @@ ${B}`;
 		ok(asked.at(-1).wrap_up === true && asked.at(-1).text === 'B. False' && /1 of 2 right the first time, 2 by\s+the end/.test(await page.locator('.result').innerText()), 'wrapping up sends what was answered and shows the result');
 		ok(await page.locator('.result .katex').count() === 2 && await page.locator('.ask').count() === 0, 'and ends the conversation');
 		await shot('13-result');
+
+		// answers that take no typing skill
+		s = null;
+		first = KINDS;
+		await page.evaluate(() => localStorage.removeItem('lecture-draft'));
+		await open(); await button('Start').click(); await settle(); await view('One at a time'); await settle();
+		const steps = page.getByRole('group', { name: 'Steps' }).getByRole('button');
+		ok(await steps.count() === 4 && !/Write/.test(await steps.first().innerText()), 'steps come mixed up');
+		for (const t of ['Write', 'Take logs', 'Set', 'Solve']) await steps.filter({ hasText: t }).click();
+		ok(/^\s*1/.test(await steps.filter({ hasText: 'Write' }).innerText()), 'and are put in order by tapping them');
+		await shot('14-order');
+		await button('Next').click(); await settle();
+		await box.pressSequentially('lambda hat = n/sum x_i'); await settle();
+		ok(await box.inputValue() === 'λ̂ = n/Σ x_i'.normalize('NFC'), 'words turn into symbols while typing');
+		ok(await page.locator('.typeset .katex .mfrac').count() === 1, 'and the equation shows as it will be read');
+		await shot('15-equation');
+		await box.fill('2'); await box.press('ControlOrMeta+a'); await button('Fraction').click(); await settle();
+		ok(await box.inputValue() === '(2)/()', 'a template goes around what is selected');
+		await box.fill('n/Σ x_i');
+		await page.setViewportSize({ width: 390, height: 844 }); await settle();
+		ok(await fits(), 'the equation box fits a phone');
+		await shot('15b-equation-phone');
+		await page.setViewportSize({ width: 1440, height: 900 }); await settle();
+		await button('Next').click(); await settle();
+		await box.pressSequentially('def mle(xs):\nreturn 1 / mean(xs)'); await settle();
+		ok(await box.inputValue() === 'def mle(xs):\n    return 1 / mean(xs)', 'code indents itself and Enter does not send it');
+		await shot('16-code');
+		await button('Send my answers').click(); await settle();
+		ok(/^1\) In this order: Write .* → Take logs.* → Set .* → Solve/.test(asked.at(-1).text) && /2\) n\/Σ x_i\n3\) \n```\ndef mle/.test(asked.at(-1).text), 'and it all goes to Claude as written');
+		ok(await page.evaluate(() => [...document.querySelectorAll('*')].every((e) => getComputedStyle(e).scrollbarWidth === 'none')), 'nothing on the page has a scroll bar');
 	},
 };

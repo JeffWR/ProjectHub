@@ -2,7 +2,7 @@
 // their own answer boxes, graphs, and the topic's animation or video. Claude marks them as
 // fenced blocks (supabase/functions/academic-tutor/page.js tells it how):
 //
-//   ```ask choice        also: many, number, text
+//   ```ask choice        also: many, order, number, equation, code, text
 //   What is $E[\bar X]$?
 //   - $\mu$
 //   - $\mu / n$
@@ -18,18 +18,23 @@
 //
 // Lines rather than JSON, because LaTeX is full of backslashes.
 
-export const ASK = ['choice', 'many', 'number', 'text'];
+import { shuffled, symbols } from './typing.js';
+
+export const ASK = ['choice', 'many', 'order', 'number', 'equation', 'code', 'text'];
+const LISTED = ['choice', 'many', 'order'];
 
 function ask(kind, lines) {
 	const options = [];
-	while ((kind === 'choice' || kind === 'many') && lines.length) {
+	while (LISTED.includes(kind) && lines.length) {
 		const m = /^\s*(?:[-*]|\(?[A-Ha-h][.)])\s+(.*\S)/.exec(lines.at(-1));
 		if (m) options.unshift(m[1]);
 		else if (lines.at(-1).trim()) break;
 		lines = lines.slice(0, -1);
 	}
 	// a choice without choices can still be answered, in words
-	return { type: 'ask', kind: options.length > 1 || !['choice', 'many'].includes(kind) ? kind : 'text', q: lines.join('\n').trim(), options };
+	const q = lines.join('\n').trim();
+	// Claude writes steps in the right order, so the page mixes them
+	return { type: 'ask', kind: options.length > 1 || !LISTED.includes(kind) ? kind : 'text', q, options: kind === 'order' ? shuffled(options, q) : options };
 }
 
 /** Claude is told not to use emoji. If one slips in, marks become words and the rest goes. */
@@ -60,7 +65,14 @@ export function parse(text, open = false) {
 			continue;
 		}
 		let j = i + 1;
-		while (j < lines.length && !/^\s*```\s*$/.test(lines[j])) j++;
+		// a question can have code of its own in it
+		for (let inside = false; j < lines.length; j++) {
+			if (/^\s*```\s*\w/.test(lines[j])) inside = true;
+			else if (/^\s*```\s*$/.test(lines[j])) {
+				if (!inside) break;
+				inside = false;
+			}
+		}
 		const body = lines.slice(i + 1, j);
 		flush();
 		if (j === lines.length && open) return [...out, { type: 'wait' }];
@@ -146,9 +158,11 @@ export function answerText(asks, values) {
 	const one = (a, v) => {
 		if (v?.skip) return "I don't know";
 		if (!answered(v)) return '(no answer)';
-		const said = a.options.length
+		if (a.kind === 'code') return `\n\`\`\`\n${v.text.replace(/\s+$/, '')}\n\`\`\`${v.guess ? '\n(a guess)' : ''}`;
+		const typed = a.kind === 'equation' ? symbols(v.text, true) : v.text;
+		const said = a.kind === 'order' ? `In this order: ${v.pick.map((i) => a.options[i]).join(' → ')}` : a.options.length
 			? v.pick.map((i) => `${letter(i)}. ${a.options[i]}`).join('; ')
-			: v.text.trim();
+			: typed.trim();
 		const why = v.why.trim();
 		return said + (v.guess ? ' (a guess)' : '') + (why ? `\n${a.options.length ? 'Because' : 'Working'}: ${why}` : '');
 	};

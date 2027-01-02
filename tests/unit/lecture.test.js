@@ -1,6 +1,9 @@
 // A lecture's pieces: questions, graphs, videos, and what is said out loud.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { asEquation } from '../../src/lib/math/plain.js';
+import { symbols, heardMath, newLine, shuffled } from '../../src/lib/academic/typing.js';
 import { parse, place, aside, shown, screens, blank, answered, answerText, embed } from '../../src/lib/academic/blocks.js';
 import { KINDS, settle, firstGraph, Phi, zFor, lgamma } from '../../src/lib/academic/graphs.js';
 import { GRAPHS, pageNote } from '../../supabase/functions/academic-tutor/page.js';
@@ -148,6 +151,44 @@ test('a question in the middle of a round leaves the round open', () => {
 	assert.deepEqual(at([Q, hint, A('Think of n.'), U('because')]), [4, 4, 0, false], 'answered, nothing back yet');
 	assert.deepEqual(at([Q, hint, A('Think of n.'), U('because'), A('Ri')], true), [4, 4, 0, true]);
 	assert.deepEqual(at([Q, hint, Q]), [2, 2, 0, false], 'a new round wins');
+});
+
+test('typing and saying maths takes no LaTeX', () => {
+	assert.equal(symbols('lambda '), 'λ ');
+	assert.equal(symbols('pi'), 'pi', 'could still become pivot');
+	assert.equal(symbols('pivot alphabet ', true), 'pivot alphabet ');
+	assert.equal(symbols('lambda hat = 1/xbar', true), 'λ̂ = 1/x̄'.normalize('NFC'));
+	assert.equal(symbols('\\lambda ', true), '\\lambda ');
+	assert.equal(heardMath('One over x bar'), '1/x̄'.normalize('NFC'));
+	assert.equal(heardMath('sigma squared over n'), 'σ^2/n');
+	assert.equal(heardMath('lambda hat equals n over the sum of x'), 'λ̂ = n/Σ x'.normalize('NFC'));
+	assert.equal(heardMath('zero point five'), '0.5');
+	assert.equal(heardMath('x bar plus or minus one point nine six sigma over the square root of n'), 'x̄ ± 1.96 σ/√n'.normalize('NFC'));
+	assert.equal(heardMath('e to the negative lambda x'), 'e^(-λ x)');
+	assert.equal(answerText([{ kind: 'equation', q: 'q', options: [] }], [{ ...blank(), text: 'lambda hat = n/sum x_i' }]), 'λ̂ = n/Σ x_i'.normalize('NFC'));
+	for (const t of ['1/λ^2', '2', 'E[X] = α/λ', 'n/Σ x_i', '√(p(1-p)/n)', 'Σ_{i=1}^{n} x_i', 'n ln λ - λ Σ x_i', 'λ^n e^(-λ Σ x_i)', 'x̄ ± 1.96 σ/√n', '∫_{0}^{∞} x f(x) dx', 'n choose k', 'H_0: μ = 5']) assert.ok(asEquation(t), t);
+	assert.equal(asEquation('(n)/('), null);
+});
+
+test('steps come mixed, code keeps its shape', () => {
+	const src = '```ask order\nDerive it.\n- one\n- two\n- three\n- four\n```';
+	const a = parse(src)[0];
+	assert.deepEqual([...a.options].sort(), ['four', 'one', 'three', 'two']);
+	assert.notDeepEqual(a.options, ['one', 'two', 'three', 'four']);
+	assert.deepEqual(parse(src)[0].options, a.options, 'the same every time');
+	for (let i = 0; i < 50; i++) assert.notDeepEqual(shuffled(['a', 'b'], `q${i}`), ['a', 'b']);
+	const pick = ['one', 'two', 'three', 'four'].map((x) => a.options.indexOf(x));
+	assert.equal(answerText([a], [{ ...blank(), pick }]), 'In this order: one → two → three → four');
+	const c = parse('```ask code\nFix this Python:\n```python\nx = 1\n```\nwithout a loop.\n```\nAfter.');
+	assert.deepEqual(c.map((p) => p.type), ['ask', 'md']);
+	assert.match(c[0].q, /x = 1[\s\S]*without a loop/);
+	assert.equal(answerText([c[0]], [{ ...blank(), text: 'def f():\n    return 1\n' }]), '\n```\ndef f():\n    return 1\n```');
+	assert.equal(newLine('    for x in y:'), '\n        ');
+	assert.equal(newLine('a\n  b'), '\n  ');
+});
+
+test('no page brings scroll bars back', () => {
+	assert.match(readFileSync('src/routes/+layout.svelte', 'utf8'), /scrollbar-width: none !important/);
 });
 
 test('a number alone between dollar signs is a number, and money is still money', () => {

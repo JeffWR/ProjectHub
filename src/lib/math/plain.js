@@ -92,6 +92,7 @@ class Reader {
 		this.frac = 0; // a fraction inside a fraction is written with a slash
 		this.bars = 0; // inside |…|
 		this.set = 0; // inside {…}, where x/a is a substitution, not a fraction
+		this.loose = false; // no prose around it, so a space is only a space: "n ln λ - λ Σ x"
 	}
 	peek(n = 0) {
 		return this.s[this.i + n] ?? '';
@@ -186,7 +187,7 @@ class Reader {
 		for (;;) {
 			const next = this.attempt(() => {
 				const spaced = this.skip();
-				if (left.isFrac && (!spaced || this.trails() || this.peek() in BIG)) {
+				if (left.isFrac && (!spaced || this.loose || this.trails() || this.peek() in BIG)) {
 					const r = this.run();
 					if (r) return { op: '', r };
 				}
@@ -231,13 +232,13 @@ class Reader {
 			const f = this.attempt(() => {
 				const spaced = this.skip();
 				const starred = prev.star && (this.peek() in GREEK || this.peek() === '√'); // z* σ
-				if (spaced && !prev.open && !starred && (under || !this.trails())) return null;
+				if (spaced && !prev.open && !starred && (under || !(this.loose || this.trails()))) return null;
 				// a/(b)c is a/b times c, and a sum or a log is never part of what is divided by
 				if (under && !prev.open && (first.group || this.peek() in BIG || this.trails()))
 					return null;
 				if (/\d/.test(this.peek()) && !prev.open) return null; // "x 2" / "a2"
 				const g = this.factor();
-				if (!g || (spaced && g.open && !g.fn && !prev.open)) return null;
+				if (!g || (spaced && g.open && !g.fn && !prev.open && !this.loose)) return null;
 				return g;
 			});
 			if (!f) break;
@@ -253,7 +254,7 @@ class Reader {
 		const inner = parts.length === 1 ? parts[0].inner : undefined;
 		const at = front ? ends[front - 1] : from;
 		const to = this.i;
-		const state = { depth: this.depth, frac: this.frac + 1, bars: this.bars, set: this.set };
+		const state = { depth: this.depth, frac: this.frac + 1, bars: this.bars, set: this.set, loose: this.loose };
 		return {
 			tex,
 			inner,
@@ -437,7 +438,7 @@ class Reader {
 				const applied =
 					/^[a-z][A-Za-z]\(/.test(rest()) && !/^(if|in|is|to|of|or|by|on|at|an|as)\(/.test(rest());
 				const integrand = /^[a-z]{2} d[a-z]\b/.test(rest());
-				if (!PRODUCTS.has(run) && !(run.length === 2 && (scripted || applied || integrand)))
+				if (!PRODUCTS.has(run) && !(run.length === 2 && (this.loose || scripted || applied || integrand)))
 					return null;
 				// nX̄², np: letters multiplied together, one at a time
 			} else if (/\d/.test(after)) return null; // T04, x2
@@ -587,6 +588,22 @@ export function wholeMath(s) {
 	const r = new Reader(s, 0);
 	const tex = r.expr();
 	return tex != null && r.i === s.length ? tex.trim() : null;
+}
+
+/** What someone typed in an equation box, where everything is meant as math: "1/λ^2", "2". */
+export function asEquation(s) {
+	const t = s.trim().replace(/(\w+) choose (\w+)/g, '\\binom{$1}{$2}');
+	// "H_0: μ = 5"
+	const named = /^([A-Z]_\w+) ?: ?(.+)$/.exec(t);
+	if (named) {
+		const [a, b] = [asEquation(named[1]), asEquation(named[2])];
+		return a && b && `${a}: ${b}`;
+	}
+	if (!t) return null;
+	const r = new Reader(t, 0);
+	r.loose = true;
+	const tex = r.expr();
+	return tex != null && r.i === t.length ? tex.trim() : null;
 }
 
 /** @returns {{ start: number, end: number, tex: string }[]} the equations found in plain text */

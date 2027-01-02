@@ -45,7 +45,7 @@
 			<div class="md">{#if numbers.size > 1}<b>{numbers.get(p)}.</b>{/if} {@html md(p.q)}</div>
 			{#if p.options.length}
 				<ul>
-					{#each p.options as o, j}<li><b>{letter(j)}.</b> <RichText text={o} /></li>{/each}
+					{#each p.options as o, j}<li>{#if p.kind !== 'order'}<b>{letter(j)}.</b> {/if}<RichText text={o} /></li>{/each}
 				</ul>
 			{/if}
 		</div>
