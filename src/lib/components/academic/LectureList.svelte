@@ -52,6 +52,7 @@
 			<p class="warn"><TriangleAlert size={15} /><span><RichText text={w} /></span></p>
 		{/each}
 	{/each}
+	<div class="days">
 	{#each days as [day, items] (day)}
 		<section>
 			<h2>{name(day)}</h2>
@@ -67,16 +68,23 @@
 			{/each}
 		</section>
 	{/each}
+	</div>
 	{#if note}<p>{note}</p>{/if}
 </div>
 
 <style>
 	.list {
 		width: 100%;
-		max-width: 760px;
+		max-width: 1560px;
 		margin: 0 auto;
 		padding: 10px 20px 24px;
 		box-sizing: border-box;
+	}
+	.days {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+		gap: 4px 28px;
+		align-items: start;
 	}
 	h1 {
 		margin: 0 0 18px;

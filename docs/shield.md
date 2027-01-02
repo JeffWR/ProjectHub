@@ -57,6 +57,10 @@ that course's lessons itself again.
 - Its items open the Lecture page (`/study/session`), the only way into a session. It lists the week
   with the pace and warnings; click a lecture for its notes next to a session with Claude. It ticks itself
   when the session is finished.
+- A lecture can be taken one thing at a time, side by side, or by voice, and switched midway. What
+  Claude can put on the page (questions, graphs, videos, animations) is described to it in
+  `academic-tutor/page.js` and read in `src/lib/academic/blocks.js`; the graphs are in `graphs.js`.
+  A unit test keeps the two lists of graphs the same.
 - The page talks to the `academic-tutor` edge function, which holds the Claude key, checks for the
   HQ admin, and saves the conversation in `academic_sessions` after every reply.
 - Scores are worked out by the engine the next time it publishes, and change the plan then.
